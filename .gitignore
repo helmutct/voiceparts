@@ -5,3 +5,4 @@ data/songs/
 data/logs/
 .DS_Store
 Thumbs.db
+.env
