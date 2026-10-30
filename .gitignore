@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+node_modules/
+data/songs/
+data/logs/
+.DS_Store
+Thumbs.db
