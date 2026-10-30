@@ -1,0 +1,632 @@
+<title>Visual VOICEPARTS ON STAGE</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&family=Nunito:wght@800;900&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+/* Layout: the video frame is the hero; controls above it, the rules it demonstrates beside it; stacks on phones */
+:root{
+  --bg:#f4f2f6; --fg:#1c1821; --muted:#5f5869; --panel:#ffffff; --line:#e0dbe6; --accent:#d4145a; --on-accent:#ffffff;
+  --stage-bg:#09080e;
+  --font-display:"Black Han Sans","Nunito",system-ui,sans-serif;
+  --font-body:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-rom:"Nunito","Nunito Sans",system-ui,sans-serif;
+  --font-han:"Jua","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --bg:#0f0d13; --fg:#f1eef5; --muted:#a69fb0; --panel:#19161f; --line:#2c2733; --accent:#ff5c93; --on-accent:#1a0610; color-scheme:dark; }
+}
+:root[data-theme="dark"]{ --bg:#0f0d13; --fg:#f1eef5; --muted:#a69fb0; --panel:#19161f; --line:#2c2733; --accent:#ff5c93; --on-accent:#1a0610; color-scheme:dark; }
+
+body{ background:var(--bg); color:var(--fg); font:15px/1.5 var(--font-body);
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); padding-block:22px 44px; }
+.page{ max-width:1180px; margin:0 auto; display:grid; gap:18px; }
+.head{ display:grid; gap:6px; }
+.eyebrow{ margin:0; font:700 12px var(--font-body); letter-spacing:.12em; text-transform:uppercase; color:var(--accent); }
+.head h1{ margin:0; font:400 clamp(26px, 4.2vw, 40px)/1.1 var(--font-display); letter-spacing:.01em; text-wrap:balance; }
+.head p.lede{ margin:0; color:var(--muted); max-width:68ch; }
+
+.toolbar{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+.seg{ display:inline-flex; border:1px solid var(--line); border-radius:999px; padding:3px; background:var(--panel); }
+.seg button{ border:0; background:transparent; color:var(--fg); font:700 13px var(--font-body); padding:6px 13px; border-radius:999px; cursor:pointer; }
+.seg button[aria-pressed="true"]{ background:var(--fg); color:var(--bg); }
+.field, .check{ display:inline-flex; align-items:center; gap:8px; font:700 13px var(--font-body); }
+.check{ cursor:pointer; }
+.check input{ accent-color:var(--accent); width:16px; height:16px; margin:0; }
+select{ font:700 13px var(--font-body); padding:6px 10px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--fg); }
+
+.demo{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,340px); gap:24px; align-items:start; }
+@media (max-width:880px){ .demo{ grid-template-columns:minmax(0,1fr); } }
+.stage-col{ display:grid; gap:12px; justify-items:center; min-width:0; }
+.stage-wrap{ position:relative; overflow:hidden; border-radius:18px; background:var(--stage-bg); box-shadow:0 18px 48px rgba(10,6,20,.28); max-width:100%; }
+.timebar{ display:flex; align-items:center; gap:10px; width:min(100%, 760px); }
+.timebar input{ flex:1; min-width:0; accent-color:var(--accent); }
+.time{ font-variant-numeric:tabular-nums; color:var(--muted); font-size:13px; white-space:nowrap; }
+.btn{ border:1px solid var(--line); background:var(--panel); color:var(--fg); border-radius:999px; padding:7px 14px; font:700 13px var(--font-body); cursor:pointer; white-space:nowrap; }
+.btn.primary{ background:var(--accent); border-color:var(--accent); color:var(--on-accent); min-width:78px; }
+.jumps{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; width:min(100%, 760px); }
+.jump{ border:1px solid var(--line); background:var(--panel); color:var(--fg); border-radius:999px; padding:5px 11px; font:700 12.5px var(--font-body); cursor:pointer; }
+.jump.is-now{ border-color:var(--accent); color:var(--accent); }
+:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
+
+.legend{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; display:grid; gap:12px; min-width:0; }
+.legend h2{ margin:0; font:700 12px var(--font-body); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.legend dl{ margin:0; display:grid; gap:11px; }
+.legend dt{ font-weight:700; }
+.legend dd{ margin:2px 0 0; color:var(--muted); font-size:14px; }
+.legend .note{ margin:0; padding-top:10px; border-top:1px solid var(--line); font-size:13px; color:var(--muted); }
+
+/* ---------- the video frame (design pixels; scaled to fit) ---------- */
+.stage{ position:absolute; left:0; top:0; transform-origin:0 0; overflow:hidden; background:var(--stage-bg); color:#fff; font-family:var(--font-rom); }
+.stage .bg{ position:absolute; inset:0; background:radial-gradient(120% 80% at 50% 0%, #1c1630 0%, #0a0910 62%); }
+.stage .blob{ position:absolute; border-radius:50%; filter:blur(120px); opacity:.5; animation:drift 16s ease-in-out infinite alternate; }
+.stage.v .b1{ left:-140px; top:180px; width:720px; height:720px; background:#5b3a99; }
+.stage.v .b2{ left:500px; top:880px; width:780px; height:780px; background:#1d6290; animation-duration:19s; }
+.stage.v .b3{ left:60px; top:1380px; width:660px; height:660px; background:#9a3a6c; animation-duration:22s; }
+.stage.h .b1{ left:-120px; top:-140px; width:1100px; height:1000px; background:#5b3a99; }
+.stage.h .b2{ left:1350px; top:280px; width:1200px; height:1100px; background:#1d6290; animation-duration:19s; }
+.stage.h .b3{ left:620px; top:820px; width:960px; height:820px; background:#9a3a6c; animation-duration:22s; }
+@keyframes drift{ from{ transform:translate(0,0) scale(1); } to{ transform:translate(90px,-70px) scale(1.12); } }
+.stage .tint{ position:absolute; inset:0; background-color:#ff5fa2; opacity:.34; transition:background-color .6s ease;
+  -webkit-mask-image:radial-gradient(70% 52% at 50% 40%, #000 0%, transparent 76%); mask-image:radial-gradient(70% 52% at 50% 40%, #000 0%, transparent 76%); }
+.stage .shade{ position:absolute; inset:0; background:linear-gradient(180deg, rgba(5,4,10,.4), rgba(5,4,10,.12) 42%, rgba(5,4,10,.6)); }
+
+.stage .portrait{ position:absolute; opacity:0; transition:opacity .3s ease; }
+.stage .portrait .ph{ position:absolute; inset:0; border-radius:inherit; display:grid; place-items:center; font:900 360px/1 var(--font-rom); color:rgba(255,255,255,.92); }
+.stage .portrait .pname{ position:absolute; left:0; right:0; bottom:40px; text-align:center; font:900 64px var(--font-rom); letter-spacing:.08em; text-shadow:0 4px 24px rgba(0,0,0,.6); }
+.stage .portrait .ptag{ position:absolute; left:0; right:0; top:34px; text-align:center; font:800 26px var(--font-rom); letter-spacing:.1em; color:rgba(255,255,255,.7); }
+.stage.v .portrait{ left:105px; top:525px; width:760px; height:760px; border-radius:50%; }
+.stage.v .portrait.show{ opacity:.2; }
+.stage.v .portrait .pname, .stage.v .portrait .ptag{ display:none; }
+.stage.h .portrait{ left:140px; top:290px; width:640px; height:780px; border-radius:40px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.45); }
+.stage.h .portrait.show{ opacity:1; }
+.stage.h .portrait .ph{ font-size:300px; }
+
+.stage .frame{ position:absolute; display:flex; justify-content:space-between; align-items:center; gap:20px; font:800 30px var(--font-rom); letter-spacing:.06em; color:rgba(255,255,255,.82); }
+.stage .frame .logo{ font:400 30px var(--font-display); letter-spacing:.05em; color:#fff; }
+.stage.v .frame{ left:70px; right:200px; top:272px; }
+.stage.h .frame{ left:110px; right:110px; top:64px; font-size:40px; }
+.stage.h .frame .logo{ font-size:40px; }
+.stage .progress{ position:absolute; height:6px; border-radius:6px; background:rgba(255,255,255,.16); overflow:hidden; }
+.stage .progress i{ display:block; height:100%; width:0; background:#fff; }
+.stage.v .progress{ left:70px; right:200px; top:344px; }
+.stage.h .progress{ left:110px; right:110px; bottom:76px; height:8px; }
+
+.stage .rail{ position:absolute; display:flex; justify-content:center; gap:30px; }
+.stage.v .rail{ left:70px; right:200px; top:400px; }
+.stage.h .rail{ left:0; right:0; bottom:128px; gap:56px; }
+.stage .av{ display:grid; justify-items:center; gap:10px; opacity:.42; filter:grayscale(.85) brightness(.9); transform-origin:50% 35%; transition:opacity .18s, filter .18s, transform .18s; }
+.stage .av .disc{ position:relative; width:118px; height:118px; border-radius:50%; display:grid; place-items:center; font:900 54px var(--font-rom); color:#fff; box-shadow:0 0 0 5px rgba(255,255,255,.22); transition:box-shadow .18s; }
+.stage .av .star{ position:absolute; right:-6px; top:-6px; width:44px; height:44px; border-radius:50%; background:#fff; color:#0b6e52; display:grid; place-items:center; font-size:28px; }
+.stage .av .nm{ font:900 26px var(--font-rom); letter-spacing:.08em; }
+.stage.h .av .disc{ width:150px; height:150px; font-size:66px; }
+.stage.h .av .nm{ font-size:32px; }
+.stage .av .eq{ display:flex; gap:6px; height:22px; align-items:flex-end; opacity:0; }
+.stage .av .eq i{ width:7px; height:100%; border-radius:4px; background:var(--mc); transform-origin:bottom; animation:eq .55s ease-in-out infinite alternate; }
+.stage .av .eq i:nth-child(2){ animation-delay:-.2s; }
+.stage .av .eq i:nth-child(3){ animation-delay:-.4s; }
+@keyframes eq{ from{ transform:scaleY(.25); } to{ transform:scaleY(1); } }
+.stage .av.on{ opacity:1; filter:none; transform:scale(1.22); }
+.stage .av.on .disc{ box-shadow:0 0 0 7px var(--mc), 0 0 50px 8px var(--mc); }
+.stage .av.on .eq{ opacity:1; }
+.stage .av.half{ opacity:.85; filter:grayscale(.2); }
+.stage .av.half .disc{ box-shadow:0 0 0 4px var(--mc); }
+.stage .av.ready{ opacity:.8; filter:none; }
+.stage .av.ready .disc{ animation:pulse .5s ease-in-out infinite alternate; }
+@keyframes pulse{ from{ box-shadow:0 0 0 4px var(--mc); } to{ box-shadow:0 0 0 10px var(--mc), 0 0 40px var(--mc); } }
+
+.stage .lyr, .stage .db{ position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+.stage.v .lyr, .stage.v .db{ left:70px; right:200px; top:660px; bottom:470px; gap:26px; }
+.stage.h .lyr, .stage.h .db{ left:880px; right:140px; top:250px; bottom:420px; gap:30px; }
+.stage .cur{ display:flex; flex-direction:column; align-items:center; gap:14px; padding:20px 30px; border-radius:32px; }
+.stage .cur.enter{ animation:rise .28s ease-out; }
+@keyframes rise{ from{ opacity:0; transform:translateY(44px); } to{ opacity:1; transform:none; } }
+.stage .cur.yours{ box-shadow:0 0 0 4px #3ff0b8, 0 0 70px rgba(63,240,184,.35); background:rgba(63,240,184,.07); }
+.stage .chips{ display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.stage .chip{ display:inline-flex; align-items:center; gap:10px; padding:6px 18px 6px 12px; border-radius:999px; background:rgba(10,8,16,.6); font:900 30px var(--font-rom); letter-spacing:.08em; }
+.stage .chip .dot{ width:18px; height:18px; border-radius:50%; }
+.stage.h .chip{ font-size:40px; }
+.stage.h .chip .dot{ width:24px; height:24px; }
+.stage .row{ display:flex; flex-wrap:wrap; justify-content:center; column-gap:.3em; row-gap:4px; line-height:1.15; }
+.stage .row.rom{ font:900 74px/1.15 var(--font-rom); }
+.stage .row.han{ font:400 52px/1.2 var(--font-han); }
+.stage.h .row.rom{ font-size:96px; }
+.stage.h .row.han{ font-size:66px; }
+.stage .w{ position:relative; display:inline-block; white-space:nowrap; transition:transform .12s ease-out; }
+.stage .w .b{ color:rgba(255,255,255,.93); text-shadow:0 4px 0 rgba(0,0,0,.3), 0 0 22px rgba(0,0,0,.6); }
+.stage .w .f{ position:absolute; left:0; top:0; white-space:nowrap; -webkit-clip-path:inset(-30% 100% -30% 0); clip-path:inset(-30% 100% -30% 0); }
+.stage .w .f.grad{ color:transparent; -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 0 14px rgba(255,255,255,.3)); }
+.stage .w.now{ transform:translateY(-6px) scale(1.05); }
+.stage .adl{ transition:opacity .2s; }
+.stage .adl .row.rom{ font-size:48px; font-style:italic; }
+.stage.h .adl .row.rom{ font-size:62px; }
+.stage .paren{ color:rgba(255,255,255,.6); }
+.stage .nxt{ display:flex; flex-direction:column; align-items:center; gap:8px; opacity:.48; }
+.stage .nxt .chip{ font-size:22px; padding:4px 14px 4px 10px; }
+.stage .nxt .chip .dot{ width:13px; height:13px; }
+.stage .nxt .row.rom{ font-size:44px; }
+.stage .nxt .row.han{ font-size:32px; }
+.stage.h .nxt .chip{ font-size:28px; }
+.stage.h .nxt .row.rom{ font-size:58px; }
+.stage.h .nxt .row.han{ font-size:42px; }
+
+.stage .cue{ position:absolute; display:flex; justify-content:center; align-items:center; gap:40px; pointer-events:none; }
+.stage.v .cue{ left:70px; right:200px; top:600px; }
+.stage.h .cue{ left:880px; right:140px; top:168px; }
+.stage .dots{ display:flex; gap:28px; opacity:0; transition:opacity .2s; }
+.stage .dots i{ width:36px; height:36px; border-radius:50%; background:var(--nc, #fff); box-shadow:0 0 26px var(--nc, #fff); transition:transform .2s, opacity .2s; }
+.stage .dots i.off{ opacity:.15; transform:scale(.6); }
+.stage .sv{ font:900 54px var(--font-rom); letter-spacing:.06em; padding:12px 36px; border-radius:999px; background:#3ff0b8; color:#04261c; opacity:0; transform:scale(.9); transition:opacity .2s, transform .2s; }
+.stage .sv.show{ opacity:1; transform:none; }
+.stage .db{ opacity:0; transition:opacity .3s; pointer-events:none; }
+.stage .db span{ font:400 116px/1 var(--font-display); letter-spacing:.08em; text-shadow:0 0 44px rgba(255,210,122,.75); animation:beat .45s ease-in-out infinite alternate; }
+.stage.v .db span{ font-size:104px; }
+@keyframes beat{ from{ transform:scale(1); } to{ transform:scale(1.06); } }
+
+.stage .intro, .stage .outro{ position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .35s; }
+.stage .intro{ display:grid; place-items:center; background:rgba(8,7,12,.74); }
+.stage .intro.show, .stage .outro.show{ opacity:1; }
+.stage .card{ display:grid; justify-items:center; gap:26px; text-align:center; }
+.stage.v .card{ transform:translateX(-90px); }
+.stage .cover{ width:420px; height:420px; border-radius:30px; display:grid; place-items:center; font:400 96px var(--font-display); box-shadow:0 30px 80px rgba(0,0,0,.5); }
+.stage .song{ font:400 112px/1 var(--font-display); letter-spacing:.03em; }
+.stage .grp{ font:900 44px var(--font-rom); letter-spacing:.3em; color:rgba(255,255,255,.75); }
+.stage .legendrow{ display:flex; flex-wrap:wrap; justify-content:center; gap:14px; max-width:820px; }
+.stage .outro{ background:rgba(8,7,12,.84); }
+.stage .outro .wrap{ position:absolute; display:grid; gap:40px; align-content:start; }
+.stage.v .outro .wrap{ left:70px; right:200px; top:400px; }
+.stage.h .outro .wrap{ left:140px; width:1320px; top:200px; }
+.stage .ot{ margin:0; font:400 78px/1 var(--font-display); letter-spacing:.03em; }
+.stage .bars{ display:grid; gap:24px; }
+.stage .bar{ display:grid; grid-template-columns:100px minmax(0,1fr) 210px; align-items:center; gap:22px; }
+.stage .bar .disc{ width:100px; height:100px; border-radius:50%; display:grid; place-items:center; font:900 46px var(--font-rom); }
+.stage .bar .track{ height:56px; border-radius:28px; background:rgba(255,255,255,.08); overflow:hidden; }
+.stage .bar .fillb{ height:100%; width:0; border-radius:28px; display:flex; align-items:center; padding-left:22px; font:900 28px var(--font-rom); letter-spacing:.08em; color:rgba(0,0,0,.72); white-space:nowrap; transition:width 1.4s cubic-bezier(.2,.8,.2,1); }
+.stage .bar .sec{ font:900 34px var(--font-rom); font-variant-numeric:tabular-nums; }
+.stage .bar .sec small{ font-size:24px; color:rgba(255,255,255,.6); }
+.stage .brand{ font:400 46px var(--font-display); letter-spacing:.05em; color:rgba(255,255,255,.75); }
+
+.stage .safe{ position:absolute; inset:0; pointer-events:none; display:none; }
+.stage .safe.on{ display:block; }
+.stage .z{ position:absolute; display:grid; place-items:center; text-align:center; padding:16px; border:3px solid rgba(255,96,116,.95);
+  background:repeating-linear-gradient(45deg, rgba(255,70,96,.32) 0 18px, rgba(255,70,96,.12) 18px 36px); font:800 32px var(--font-body); color:#fff; text-shadow:0 2px 8px rgba(0,0,0,.6); }
+.stage .z.zv span{ writing-mode:vertical-rl; }
+.stage .grid34{ position:absolute; left:0; right:0; top:240px; height:1440px; border:4px dashed rgba(120,220,255,.95); }
+.stage .grid34 span{ position:absolute; left:18px; bottom:14px; font:800 26px var(--font-body); color:#9be6ff; text-shadow:0 2px 8px rgba(0,0,0,.7); }
+.stage .ez{ position:absolute; border:4px dashed rgba(120,220,255,.95); border-radius:18px; display:grid; place-items:center; font:800 34px var(--font-body); color:#9be6ff; background:rgba(120,220,255,.08); }
+.stage .ez.round{ border-radius:50%; }
+.stage .ezlabel{ position:absolute; left:1560px; top:230px; font:800 30px var(--font-body); color:#9be6ff; }
+
+@media (prefers-reduced-motion: reduce){
+  .stage .blob, .stage .av .eq i, .stage .db span, .stage .av.ready .disc, .stage .cur.enter{ animation:none; }
+  .stage .bar .fillb{ transition:none; }
+}
+</style>
+
+<div class="page">
+  <header class="head">
+    <p class="eyebrow">VOICEPARTS ON STAGE · protótipo</p>
+    <h1>Como o vídeo de karaokê fica</h1>
+    <p class="lede">Uma música do grupo fictício NOVA, com 4 membros, mostra como o vídeo indica quem está cantando em cada situação: solo, rap com trocas rápidas, dueto, ad-lib, troca no meio da linha, dance break e todos juntos.</p>
+  </header>
+
+  <div class="toolbar" role="group" aria-label="Opções da prévia">
+    <div class="seg" role="group" aria-label="Formato">
+      <button type="button" id="fmtV" data-fmt="v" aria-pressed="true">Celular 9:16</button>
+      <button type="button" id="fmtH" data-fmt="h" aria-pressed="false">YouTube 16:9</button>
+    </div>
+    <label class="field" for="bias">Seja um membro
+      <select id="bias">
+        <option value="">Desligado</option>
+        <option value="luna">LUNA</option>
+        <option value="sora">SORA</option>
+        <option value="hana">HANA</option>
+        <option value="mira">MIRA</option>
+      </select>
+    </label>
+    <label class="check" for="safeT"><input type="checkbox" id="safeT"> Mostrar áreas das redes</label>
+  </div>
+
+  <div class="demo">
+    <div class="stage-col" id="stageCol">
+      <div class="stage-wrap" id="stageWrap">
+        <div class="stage v" id="stage" role="img" aria-label="Prévia animada de um vídeo de karaokê de K-pop">
+          <div class="bg"></div>
+          <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+          <div class="tint" id="tint"></div>
+          <div class="shade"></div>
+          <div class="portrait" id="portrait"><div class="ph" id="pph"></div><div class="ptag">foto do membro</div><div class="pname" id="pname"></div></div>
+          <div class="frame"><span>STARLIGHT · NOVA</span><span class="logo">VOICEPARTS ON STAGE</span></div>
+          <div class="progress"><i id="prog"></i></div>
+          <div class="rail" id="rail"></div>
+          <div class="lyr" id="lyr"></div>
+          <div class="db" id="db"><span>DANCE BREAK</span></div>
+          <div class="cue"><div class="dots" id="dots"><i></i><i></i><i></i></div><div class="sv" id="sv">SUA VEZ! 🎤</div></div>
+          <div class="intro" id="intro">
+            <div class="card">
+              <div class="cover" id="cover">NOVA</div>
+              <div class="song">STARLIGHT</div>
+              <div class="grp">NOVA</div>
+              <div class="legendrow" id="legendRow"></div>
+            </div>
+          </div>
+          <div class="outro" id="outro">
+            <div class="wrap">
+              <h3 class="ot">QUEM CANTOU MAIS?</h3>
+              <div class="bars" id="bars"></div>
+              <div class="brand">VOICEPARTS ON STAGE</div>
+            </div>
+          </div>
+          <div class="safe" id="safe"></div>
+        </div>
+      </div>
+      <div class="timebar">
+        <button class="btn primary" id="play" type="button">Pausar</button>
+        <button class="btn" id="restart" type="button">Recomeçar</button>
+        <input type="range" id="scrub" min="0" max="44" step="0.05" value="5.6" aria-label="Posição no vídeo">
+        <span class="time" id="time">0:05 / 0:44</span>
+      </div>
+      <div class="jumps" id="jumps" role="group" aria-label="Ir para um momento"></div>
+    </div>
+
+    <aside class="legend" aria-labelledby="lgT">
+      <h2 id="lgT">O que aparece na tela</h2>
+      <dl>
+        <div><dt>Escalação</dt><dd>Todos os membros ficam sempre na tela. Quem canta acende, cresce e ganha um anel na cor dele. Nas trocas rápidas do rap, só a luz anda.</dd></div>
+        <div><dt>Nome de quem canta</dt><dd>Uma etiqueta na cor do membro fica acima da linha. Em dueto, aparecem as duas.</dd></div>
+        <div><dt>Letra</dt><dd>Romanização grande, Hangul menor. Cada palavra enche na cor de quem canta; com duas ou mais pessoas, enche em degradê.</dd></div>
+        <div><dt>Próxima linha</dt><dd>Fica apagada embaixo, já com o nome de quem vai cantar.</dd></div>
+        <div><dt>Ad-lib</dt><dd>O “oh yeah” de outro membro aparece numa linha menor e separada, e ele acende pela metade.</dd></div>
+        <div><dt>Retrato grande</dt><dd>Só quando a mesma pessoa canta 4 segundos ou mais. Assim a tela não pisca.</dd></div>
+        <div><dt>Avisos</dt><dd>Bolinhas de contagem na cor de quem vai cantar, e “DANCE BREAK” nas pausas longas.</dd></div>
+        <div><dt>Fundo</dt><dd>O MV entra desfocado e escuro, com uma luz na cor de quem está cantando.</dd></div>
+        <div><dt>Seja um membro</dt><dd>Escolha um membro acima: o lugar dele vira VOICEPARTS, e “SUA VEZ!” aparece 2 segundos antes.</dd></div>
+      </dl>
+      <p class="note">Grupo, membros e letra são fictícios. No app, os círculos com iniciais viram as fotos dos membros. A prévia não tem som.</p>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function(){
+  const MEMBERS = {
+    luna:{name:'LUNA', color:'#ff5fa2'}, sora:{name:'SORA', color:'#4fc3ff'},
+    hana:{name:'HANA', color:'#ffd23f'}, mira:{name:'MIRA', color:'#b18cff'},
+    voiceparts:{name:'VOICEPARTS', color:'#3ff0b8'}
+  };
+  const ORDER = ['luna','sora','hana','mira'];
+  const GOLD = '#ffd27a';
+  const w = (s,e,han,rom,singer) => ({s,e,han,rom,singer});
+  const LINES = [
+    {singers:['luna'], words:[w(4.5,5.3,'별빛','byeolbit'), w(5.3,6.0,'아래','arae'), w(6.0,6.9,'춤을','chumeul'), w(6.9,7.9,'춰','chwo')]},
+    {singers:['luna'], words:[w(8.0,8.7,'오늘','oneul'), w(8.7,9.5,'밤은','bameun'), w(9.5,10.2,'우리','uri'), w(10.2,11.2,'거야','geoya')]},
+    {singers:['sora'], words:[w(11.4,11.7,'Hey','hey'), w(11.7,12.2,'지금','jigeum'), w(12.2,12.6,'바로','baro'), w(12.6,13.0,'run','run')]},
+    {singers:['hana'], words:[w(13.1,13.8,'멈추지','meomchuji'), w(13.8,14.1,'마','ma'), w(14.1,14.4,"let's","let's"), w(14.4,14.8,'go','go')]},
+    {singers:['sora'], words:[w(14.9,15.3,'다시','dasi'), w(15.3,15.8,'한번','hanbeon'), w(15.8,16.4,'jump','jump')]},
+    {singers:['luna','mira'], words:[w(16.6,17.4,'같이','gachi'), w(17.4,18.4,'빛나','binna'), w(18.4,19.6,'forever','forever')]},
+    {singers:['hana'], words:[w(19.8,20.6,'너와','neowa'), w(20.6,21.1,'나','na'), w(21.1,22.6,'하나로','hanaro')],
+      adlib:{singer:'sora', words:[w(21.6,22.0,'oh','oh'), w(22.0,22.8,'yeah','yeah')]}},
+    {singers:['sora','mira'], words:[w(22.9,23.3,'turn','turn','sora'), w(23.3,23.55,'it','it','sora'), w(23.55,24.0,'up','up','sora'), w(24.1,24.6,'더','deo','mira'), w(24.6,25.5,'크게','keuge','mira')]},
+    {singers:['all'], words:[w(31.0,31.8,'우리','uri'), w(31.8,32.7,'함께','hamkke'), w(32.7,34.2,'노래해','noraehae')]},
+    {singers:['all'], words:[w(34.4,35.4,'NOVA','NOVA'), w(35.4,37.4,'영원히','yeongwonhi')]}
+  ];
+  const LEAD = 0.9, INTRO_END = 3.0, OUTRO = 38.0, END = 44.0;
+  LINES.forEach((l,i) => {
+    l.start = l.words[0].s; l.end = l.words[l.words.length-1].e;
+    l.show = i === 0 ? l.start - LEAD : Math.min(l.start - 0.05, Math.max(l.start - LEAD, LINES[i-1].end + 0.12));
+  });
+  const COUNTDOWNS = [{s:3.0, e:4.5, next:['luna']}, {s:29.5, e:31.0, next:['all']}];
+  const DANCE = {s:26.6, e:29.4};
+  const JUMPS = [
+    {t:0, label:'Abertura'}, {t:5.6, label:'Solo'}, {t:11.2, label:'Rap'}, {t:16.4, label:'Dueto'},
+    {t:19.6, label:'Ad-lib'}, {t:22.7, label:'Troca na linha'}, {t:26.6, label:'Dance break'},
+    {t:30.6, label:'Todos'}, {t:38.0, label:'Final'}
+  ];
+  const DIMS = {v:[1080,1920], h:[2560,1440]};
+
+  const rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const state = {t:5.6, playing:!rm, fmt:'v', bias:''};
+  let scrubbing = false;
+
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), wrap = $('stageWrap'), col = $('stageCol');
+  const lyr = $('lyr'), rail = $('rail'), tintEl = $('tint'), portrait = $('portrait'), pph = $('pph'), pname = $('pname');
+  const dotsEl = $('dots'), dotEls = Array.from(dotsEl.children), svEl = $('sv'), dbEl = $('db');
+  const introEl = $('intro'), outroEl = $('outro'), barsBox = $('bars'), legendRow = $('legendRow'), cover = $('cover');
+  const prog = $('prog'), timeEl = $('time'), scrub = $('scrub'), playBtn = $('play'), safeEl = $('safe');
+  const fmtBtns = [$('fmtV'), $('fmtH')];
+
+  const map = id => (state.bias && id === state.bias) ? 'voiceparts' : id;
+  const info = id => MEMBERS[id];
+  const expand = ids => ids.includes('all') ? ORDER.slice() : ids;
+  const colorsOf = ids => expand(ids).map(id => info(map(id)).color);
+  function hexA(hex, a){ const n = parseInt(hex.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+  function mix(hex, amt){
+    const n = parseInt(hex.slice(1),16); let r = n>>16&255, g = n>>8&255, b = n&255;
+    const to = amt < 0 ? 0 : 255, p = Math.abs(amt);
+    return `rgb(${Math.round(r+(to-r)*p)},${Math.round(g+(to-g)*p)},${Math.round(b+(to-b)*p)})`;
+  }
+  const discBg = c => `radial-gradient(circle at 32% 28%, ${mix(c,.45)} 0%, ${c} 46%, ${mix(c,-.55)} 100%)`;
+  function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  const label = id => (id === 'voiceparts' ? '★ ' : '') + info(id).name;
+  const initial = id => id === 'voiceparts' ? 'A' : info(id).name[0];
+
+  // Big portrait only for runs of one singer lasting 4 s or more
+  const SEGS = (() => {
+    const segs = []; let cur = null;
+    for (const l of LINES){
+      const solo = l.singers.length === 1 && l.singers[0] !== 'all' && l.words.every(x => !x.singer || x.singer === l.singers[0]);
+      if (solo && cur && cur.id === l.singers[0] && l.start - cur.end < 0.8){ cur.end = l.end; continue; }
+      if (cur) segs.push(cur);
+      cur = solo ? {id:l.singers[0], start:l.start, end:l.end} : null;
+    }
+    if (cur) segs.push(cur);
+    return segs.filter(s => s.end - s.start >= 4).map(s => ({id:s.id, start:s.start, end:s.end + 0.5}));
+  })();
+
+  const hasBias = l => !!state.bias && (l.singers.includes(state.bias) || l.words.some(x => x.singer === state.bias));
+  let SV = [];
+  function biasWindows(){
+    const out = [];
+    LINES.forEach((l,i) => {
+      if (hasBias(l) && !(i > 0 && hasBias(LINES[i-1]))){
+        const fw = l.words.find(x => x.singer === state.bias) || l.words[0];
+        out.push([fw.s - 2.0, fw.s - 0.1]);
+      }
+    });
+    return out;
+  }
+
+  function chip(text, colors){
+    const c = el('span','chip'), d = el('span','dot');
+    d.style.background = colors.length === 1 ? colors[0] : `conic-gradient(${colors.join(', ')}, ${colors[0]})`;
+    c.append(d, document.createTextNode(text)); return c;
+  }
+  function chipsFor(l){
+    const box = el('div','chips');
+    if (l.singers.includes('all')){ box.append(chip('TODOS', colorsOf(['all']))); return box; }
+    const ids = [];
+    l.words.forEach(x => (x.singer ? [x.singer] : l.singers).forEach(id => { if (!ids.includes(id)) ids.push(id); }));
+    ids.forEach(id => { const m = map(id); box.append(chip(label(m), [info(m).color])); });
+    return box;
+  }
+  function paint(f, colors){
+    if (colors.length === 1){
+      f.classList.remove('grad'); f.style.backgroundImage = ''; f.style.color = colors[0];
+      f.style.textShadow = `0 0 26px ${hexA(colors[0], .6)}`;
+    } else {
+      f.classList.add('grad'); f.style.color = ''; f.style.textShadow = '';
+      f.style.backgroundImage = `linear-gradient(90deg, ${colors.join(', ')})`;
+    }
+  }
+  function wordEl(text, colors){ const wd = el('span','w'), b = el('span','b',text), f = el('span','f',text); paint(f, colors); wd.append(b, f); return {w:wd, f}; }
+  const row = cls => el('div','row ' + cls);
+
+  let shown = null, cur = null;
+  function buildLine(idx){
+    lyr.textContent = ''; cur = null;
+    if (idx < 0) return;
+    const l = LINES[idx];
+    const block = el('div', 'cur' + (rm ? '' : ' enter') + (hasBias(l) ? ' yours' : ''));
+    block.append(chipsFor(l));
+    const rRom = row('rom'), rHan = row('han'), items = [];
+    l.words.forEach(x => {
+      const cs = colorsOf(x.singer ? [x.singer] : l.singers);
+      const a = wordEl(x.rom, cs), b = wordEl(x.han, cs);
+      rRom.append(a.w); rHan.append(b.w); items.push({x, parts:[a,b]});
+    });
+    block.append(rRom, rHan);
+    let ad = null;
+    if (l.adlib){
+      const box = el('div','adl'), r = row('rom'), adItems = [];
+      r.append(el('span','paren','('));
+      l.adlib.words.forEach(x => { const a = wordEl(x.rom, colorsOf([l.adlib.singer])); r.append(a.w); adItems.push({x, parts:[a]}); });
+      r.append(el('span','paren',')'));
+      box.append(r); block.append(box);
+      ad = {box, items:adItems, s:l.adlib.words[0].s, e:l.adlib.words[l.adlib.words.length-1].e};
+    }
+    lyr.append(block);
+    const n = LINES[idx+1];
+    if (n && n.start - l.end < 4){
+      const nb = el('div','nxt'), a = row('rom'), b = row('han');
+      a.textContent = n.words.map(x => x.rom).join(' ');
+      b.textContent = n.words.map(x => x.han).join(' ');
+      nb.append(chipsFor(n), a, b); lyr.append(nb);
+    }
+    cur = {items, ad};
+  }
+  function setFill(it, t){
+    const p = Math.max(0, Math.min(1, (t - it.x.s) / (it.x.e - it.x.s)));
+    const v = `inset(-30% ${((1-p)*100).toFixed(2)}% -30% 0)`;
+    it.parts.forEach(pt => { pt.f.style.clipPath = v; pt.f.style.webkitClipPath = v; pt.w.classList.toggle('now', t >= it.x.s && t < it.x.e); });
+  }
+  function currentIdx(t){
+    let idx = -1;
+    for (let i = 0; i < LINES.length; i++) if (LINES[i].show <= t) idx = i;
+    if (idx < 0) return -1;
+    const l = LINES[idx], n = LINES[idx+1];
+    const gap = n ? n.start - l.end : Infinity;
+    if (gap >= 4 && t > l.end + 1.0) return -1;
+    return idx;
+  }
+  function activeAt(t, idx){
+    const res = {on:new Set(), half:new Set()};
+    if (idx < 0) return res;
+    const l = LINES[idx];
+    if (t >= l.start - 0.05 && t <= l.end + 0.15){
+      let wd = null; for (const x of l.words) if (x.s <= t + 0.05) wd = x;
+      expand(wd && wd.singer ? [wd.singer] : l.singers).forEach(id => res.on.add(map(id)));
+    }
+    if (l.adlib){
+      const a = l.adlib.words;
+      if (t >= a[0].s - 0.05 && t <= a[a.length-1].e + 0.15) res.half.add(map(l.adlib.singer));
+    }
+    return res;
+  }
+
+  let railEls = {};
+  function buildRail(){
+    rail.textContent = ''; railEls = {};
+    ORDER.forEach(id => {
+      const m = map(id), i = info(m), a = el('div','av');
+      a.style.setProperty('--mc', i.color);
+      const d = el('div','disc', initial(m)); d.style.background = discBg(i.color);
+      if (m === 'voiceparts') d.append(el('span','star','★'));
+      const nm = el('div','nm', i.name); nm.style.color = i.color;
+      const eq = el('div','eq'); eq.append(el('i'), el('i'), el('i'));
+      a.append(d, nm, eq); rail.append(a); railEls[m] = a;
+    });
+  }
+  function buildIntro(){
+    legendRow.textContent = '';
+    ORDER.forEach(id => { const m = map(id); legendRow.append(chip(label(m), [info(m).color])); });
+    const cs = ORDER.map(id => info(map(id)).color);
+    cover.style.background = `conic-gradient(from 200deg, ${cs.join(', ')}, ${cs[0]})`;
+  }
+  let bars = [], outroFilled = false;
+  const fmtSec = s => s.toFixed(1).replace('.', ',') + ' s';
+  function buildOutro(){
+    barsBox.textContent = '';
+    const secs = {}; ORDER.forEach(id => secs[map(id)] = 0);
+    LINES.forEach(l => {
+      if (l.singers.includes('all')) return;
+      l.words.forEach(x => (x.singer ? [x.singer] : l.singers).forEach(id => { secs[map(id)] += x.e - x.s; }));
+    });
+    const vals = Object.values(secs), total = vals.reduce((a,b) => a+b, 0), max = Math.max(...vals);
+    bars = Object.entries(secs).sort((a,b) => b[1]-a[1]).map(([id, s]) => {
+      const i = info(id), b = el('div','bar');
+      const d = el('div','disc', initial(id)); d.style.background = discBg(i.color);
+      const tr = el('div','track'), f = el('div','fillb', i.name);
+      f.style.background = `linear-gradient(90deg, ${mix(i.color,-.2)}, ${i.color})`; tr.append(f);
+      const sc = el('div','sec'); sc.append(document.createTextNode(fmtSec(s) + ' '), el('small', null, Math.round(s/total*100) + '%'));
+      b.append(d, tr, sc); barsBox.append(b);
+      return {fill:f, pct:Math.max(10, s/max*100)};
+    });
+    outroFilled = false;
+  }
+  function buildSafe(){
+    safeEl.textContent = '';
+    const box = (cls, x, y, wd, h, text) => { const z = el('div', cls); z.style.cssText = `left:${x}px;top:${y}px;width:${wd}px;height:${h}px`; z.append(el('span', null, text)); safeEl.append(z); };
+    if (state.fmt === 'v'){
+      box('z', 0, 0, 1080, 250, 'Interface da rede (topo)');
+      box('z', 0, 1470, 1080, 450, 'Legenda, música e menu da rede');
+      box('z zv', 900, 250, 180, 1220, 'Botões: curtir, comentar, compartilhar');
+      const g = el('div','grid34'); g.append(el('span', null, 'Capa no perfil do Instagram (3:4)')); safeEl.append(g);
+    } else {
+      safeEl.append(el('div','ezlabel','Tela final do YouTube (últimos 20 s)'));
+      box('ez', 1560, 290, 820, 460, 'Vídeo sugerido');
+      box('ez round', 1820, 800, 300, 300, 'Inscrever-se');
+    }
+  }
+
+  let lastPortrait = null, lastTint = null, lastJump = -1;
+  const clock = s => { s = Math.max(0, s); return Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0'); };
+  function render(){
+    const t = state.t;
+    introEl.classList.toggle('show', t < INTRO_END - 0.2);
+    const inOutro = t >= OUTRO;
+    outroEl.classList.toggle('show', inOutro);
+    if (inOutro && !outroFilled){
+      outroFilled = true; const b = bars;
+      requestAnimationFrame(() => requestAnimationFrame(() => b.forEach(x => x.fill.style.width = x.pct + '%')));
+    } else if (!inOutro && outroFilled){ outroFilled = false; bars.forEach(x => x.fill.style.width = '0%'); }
+
+    const idx = inOutro ? -1 : currentIdx(t);
+    if (idx !== shown){ buildLine(idx); shown = idx; }
+    if (cur){
+      cur.items.forEach(it => setFill(it, t));
+      if (cur.ad){ cur.ad.items.forEach(it => setFill(it, t)); cur.ad.box.style.opacity = (t >= cur.ad.s - 0.5 && t <= cur.ad.e + 0.4) ? '1' : '0'; }
+    }
+
+    const act = activeAt(t, idx);
+    const cd = COUNTDOWNS.find(c => t >= c.s && t < c.e);
+    const ready = cd ? expand(cd.next).map(map) : [];
+    for (const id in railEls){
+      const a = railEls[id], on = act.on.has(id);
+      a.classList.toggle('on', on);
+      a.classList.toggle('half', !on && act.half.has(id));
+      a.classList.toggle('ready', !on && ready.includes(id));
+    }
+    if (cd){
+      const n = 3 - Math.floor((t - cd.s) / 0.5);
+      dotsEl.style.opacity = '1';
+      dotEls.forEach((d,i) => d.classList.toggle('off', i >= n));
+      dotsEl.style.setProperty('--nc', cd.next.includes('all') ? GOLD : info(map(cd.next[0])).color);
+    } else dotsEl.style.opacity = '0';
+    svEl.classList.toggle('show', SV.some(([a,b]) => t >= a && t <= b));
+    dbEl.style.opacity = (t >= DANCE.s && t < DANCE.e) ? '1' : '0';
+
+    const seg = inOutro ? null : SEGS.find(s => t >= s.start - 0.15 && t <= s.end);
+    if (seg){
+      const m = map(seg.id);
+      if (m !== lastPortrait){
+        const i = info(m);
+        pph.style.background = discBg(i.color); pph.textContent = initial(m);
+        pname.textContent = label(m); pname.style.color = i.color; lastPortrait = m;
+      }
+      portrait.classList.add('show');
+    } else portrait.classList.remove('show');
+
+    let tint = lastTint;
+    if (act.on.size >= ORDER.length) tint = GOLD;
+    else if (act.on.size) tint = info([...act.on][0]).color;
+    if (inOutro) tint = '#6b5cff';
+    if (!tint) tint = info(map(ORDER[0])).color;
+    if (tint !== lastTint){ tintEl.style.backgroundColor = tint; lastTint = tint; }
+
+    prog.style.width = (t / END * 100).toFixed(2) + '%';
+    timeEl.textContent = clock(t) + ' / ' + clock(END);
+    if (!scrubbing) scrub.value = String(t);
+    let j = -1; JUMPS.forEach((x,i) => { if (t >= x.t) j = i; });
+    if (j !== lastJump){ jumpEls.forEach((b,i) => b.classList.toggle('is-now', i === j)); lastJump = j; }
+  }
+
+  function fit(){
+    const [W,H] = DIMS[state.fmt];
+    const avail = col.clientWidth;
+    const capH = Math.min(window.innerHeight * 0.76, state.fmt === 'v' ? 800 : 640);
+    const s = Math.max(0.1, Math.min(avail / W, capH / H));
+    wrap.style.width = (W*s) + 'px'; wrap.style.height = (H*s) + 'px';
+    stage.style.transform = `scale(${s})`;
+  }
+  function rebuild(){
+    buildRail(); buildIntro(); buildOutro(); buildSafe();
+    SV = biasWindows(); shown = null; lastPortrait = null; lastTint = null;
+    render();
+  }
+  function setFormat(f){
+    state.fmt = f;
+    stage.classList.toggle('v', f === 'v'); stage.classList.toggle('h', f === 'h');
+    const [W,H] = DIMS[f]; stage.style.width = W + 'px'; stage.style.height = H + 'px';
+    fmtBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fmt === f)));
+    rebuild(); fit();
+  }
+
+  const jumpBox = $('jumps');
+  const jumpEls = JUMPS.map(x => {
+    const b = el('button','jump', x.label); b.type = 'button';
+    b.addEventListener('click', () => { state.t = x.t; render(); });
+    jumpBox.append(b); return b;
+  });
+  const syncPlay = () => { playBtn.textContent = state.playing ? 'Pausar' : 'Tocar'; };
+  playBtn.addEventListener('click', () => { state.playing = !state.playing; syncPlay(); });
+  $('restart').addEventListener('click', () => { state.t = 0; state.playing = true; syncPlay(); render(); });
+  scrub.addEventListener('pointerdown', () => { scrubbing = true; });
+  scrub.addEventListener('input', () => { state.t = parseFloat(scrub.value); render(); });
+  scrub.addEventListener('change', () => { scrubbing = false; });
+  window.addEventListener('pointerup', () => { scrubbing = false; });
+  fmtBtns.forEach(b => b.addEventListener('click', () => setFormat(b.dataset.fmt)));
+  $('bias').addEventListener('change', e => { state.bias = e.target.value; rebuild(); });
+  $('safeT').addEventListener('change', e => safeEl.classList.toggle('on', e.target.checked));
+  window.addEventListener('resize', fit);
+
+  setFormat('v'); syncPlay();
+  let last = performance.now();
+  function tick(now){
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (state.playing && !scrubbing){ state.t += dt; if (state.t >= END) state.t = 0; render(); }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
