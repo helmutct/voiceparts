@@ -1,0 +1,11 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# músicas processadas, áudios e vídeos (pesados e com direitos autorais)
+data/songs/
+
+# sistema
+.DS_Store
+Thumbs.db
