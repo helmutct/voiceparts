@@ -7,3 +7,4 @@ data/logs/
 Thumbs.db
 .env
 .wrangler/
+data/models/
