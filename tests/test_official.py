@@ -1,28 +1,52 @@
-import json
-
 from app import official
 
 META = {"title": "Supernova", "artist": "aespa", "duration": 178.9}
 
 
-def fake_ytdlp(results):
-    """simula o YouTube Music: a busca devolve os ids, e cada id devolve os seus dados"""
-    def run(*args):
-        if "--flat-playlist" in args:
-            return [r["id"] for r in results]
-        vid = args[-1].split("v=")[-1]
-        return [json.dumps(next(r for r in results if r["id"] == vid))]
-    return run
+def cand(vid, channel, duration=179, artists=None, title="Supernova"):
+    return {"id": vid, "title": title, "track": title, "name": title, "channel": channel, "artists": artists or [channel], "duration": duration}
 
 
-def test_cover_com_mesmo_nome_e_duracao_e_recusado(monkeypatch):
-    cover = {"id": "c1", "title": "Supernova", "track": "Supernova", "channel": "Kpop Cover Band", "artists": ["Kpop Cover Band"], "duration": 179}
-    monkeypatch.setattr(official, "_ytdlp", fake_ytdlp([cover]))
-    assert official.topic_audio(META) is None
+def setup(monkeypatch, tmp_path, cands, sound):
+    """cands: candidatos na ordem da busca; sound: id -> resposta do AcoustID"""
+    monkeypatch.setattr(official, "candidates", lambda meta: cands)
+    monkeypatch.setattr(official, "_ytdlp", lambda *a: [])
+
+    def download(vid, path):
+        path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(b"x"); return path
+
+    check = lambda path, title, artist, duration: (sound[path.stem], "")
+    return lambda: official.choose(META, tmp_path, check=check, download=download)
 
 
-def test_original_depois_do_cover_e_aceito(monkeypatch):
-    cover = {"id": "c1", "title": "Supernova", "track": "Supernova", "channel": "Kpop Cover Band", "artists": ["Kpop Cover Band"], "duration": 179}
-    real = {"id": "LCIs3JXb5Aw", "title": "Supernova", "track": "Supernova", "channel": "aespa", "artists": ["aespa"], "duration": 179}
-    monkeypatch.setattr(official, "_ytdlp", fake_ytdlp([cover, real]))
-    assert official.topic_audio(META)["id"] == "LCIs3JXb5Aw"
+def test_o_som_aceita_artista_com_outro_nome(monkeypatch, tmp_path):
+    # o canal tem outro nome (ex.: nome em coreano), mas o som confirma
+    run = setup(monkeypatch, tmp_path, [cand("a1", "에스파")], {"a1": "confirmada"})
+    assert run()[0]["id"] == "a1"
+
+
+def test_o_som_aceita_duracao_4s_diferente(monkeypatch, tmp_path):
+    run = setup(monkeypatch, tmp_path, [cand("a1", "aespa", duration=183)], {"a1": "confirmada"})
+    chosen, _ = run()
+    assert chosen["id"] == "a1" and chosen["identidade"] == "som"
+
+
+def test_cover_que_vem_primeiro_e_recusado(monkeypatch, tmp_path):
+    run = setup(monkeypatch, tmp_path, [cand("c1", "aespa"), cand("a1", "aespa")], {"c1": "outra gravação", "a1": "confirmada"})
+    assert run()[0]["id"] == "a1"
+
+
+def test_sem_dados_usa_a_regra_dos_nomes(monkeypatch, tmp_path):
+    run = setup(monkeypatch, tmp_path, [cand("c1", "Kpop Cover Band"), cand("a1", "aespa")], {"c1": "sem dados", "a1": "sem dados"})
+    chosen, _ = run()
+    assert chosen["id"] == "a1" and chosen["identidade"] == "nomes"
+
+
+def test_sem_dados_e_nomes_errados_recusa(monkeypatch, tmp_path):
+    run = setup(monkeypatch, tmp_path, [cand("c1", "Kpop Cover Band"), cand("a1", "aespa", duration=184)], {"c1": "sem dados", "a1": "sem dados"})
+    assert run()[0] is None
+
+
+def test_regra_dos_nomes_recusa_cover_com_mesmo_nome_e_duracao():
+    assert not official.name_rule(META, cand("c1", "Kpop Cover Band"))
+    assert official.name_rule(META, cand("a1", "aespa"))

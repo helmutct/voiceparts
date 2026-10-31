@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import time
 
-from . import audit, ccl, config, fingerprint, lrclib, official, separate, sync
+from . import audit, ccl, config, lrclib, official, separate, sync
 from .align import load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
@@ -22,7 +22,12 @@ def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
 
 
-def run(query: str, video: bool) -> dict:
+def primary_artist(credit: str) -> str:
+    """o artista principal de um crédito: "LE SSERAFIM & Nile Rodgers" → "LE SSERAFIM" """
+    return clean_artist(re.split(r"\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b)\s*", credit, flags=re.I)[0])
+
+
+def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
     t0 = time.time()
     rep = {"pedido": query, "verificacoes": {}, "etapas_s": {}}
     gate = lambda name, ok, detail: rep["verificacoes"].__setitem__(name, {"passou": bool(ok), "detalhe": detail})
@@ -30,31 +35,34 @@ def run(query: str, video: bool) -> dict:
     def done(step, t):
         rep["etapas_s"][step] = round(time.time() - t, 1)
 
-    # 1) a gravação oficial
+    # 1) a gravação oficial: a faixa que ela escolheu (ou a busca), e o áudio que o som confirma (1.16b)
     t = time.time()
-    meta = official.itunes(query)
+    meta = official.itunes_track(itunes_id) if itunes_id else official.itunes(query)
     if not meta:
         gate("Áudio", False, "não achei a música no iTunes"); return rep
-    topic = official.topic_audio(meta)
-    gate("Áudio", topic, f"Topic {topic['id']} {topic['duration']}s × iTunes {meta['duration']:.1f}s" if topic else "sem áudio oficial com a duração do iTunes")
-    rep["musica"] = {**meta, "topic": topic}
-    if not topic:
-        return rep
-    artist = clean_artist(topic.get("channel") or meta["artist"]); title = clean_title(meta["title"])
+    artist = primary_artist(meta["artist"]); title = clean_title(meta["title"])
     slug = slugify(f"{artist}-{title}")
     folder = config.SONGS / slug
-    if not (folder / "audio.m4a").exists():
-        official.download_audio(topic["id"], folder)
-    duration = float(topic["duration"])
-    # identidade pelo som: "outra gravação" para a linha; "sem dados" não decide (1.16)
-    try:
-        status, detail = fingerprint.check(folder / "audio.m4a", meta["title"], meta["artist"])
-    except Exception as e:  # AcoustID fora do ar não reprova a música
-        status, detail = "sem dados", f"AcoustID indisponível ({e})"
-    gate("Identidade (som)", status != "outra gravação", f"{status}: {detail}")
-    rep["identidade_som"] = status
-    if status == "outra gravação":
+    saved = folder / "escolha.json"
+    if saved.exists() and (folder / "audio.m4a").exists():
+        chosen, log = json.loads(saved.read_text(encoding="utf-8")), ["escolha guardada"]
+    else:
+        old = json.loads((folder / "relatorio.json").read_text(encoding="utf-8")).get("musica", {}) if (folder / "relatorio.json").exists() else {}
+        old_id = (old.get("audio") or old.get("topic") or {}).get("id")
+        chosen, log = official.choose(meta, folder)
+        if chosen:
+            saved.write_text(json.dumps(chosen, ensure_ascii=False), encoding="utf-8")
+            # áudio trocado: o que foi feito a partir do antigo não vale mais
+            if old_id and old_id != chosen["id"]:
+                for f in ("audio.wav", "vocals.flac", "instrumental.flac", "whisper.json", "song.json"):
+                    (folder / f).unlink(missing_ok=True)
+                log.append(f"áudio trocado ({old_id} → {chosen['id']}): separação e Whisper refeitos")
+    rep["musica"] = {**meta, "audio": chosen, "candidatos": log}
+    gate("Áudio", chosen, (f"{chosen['id']} ({chosen.get('channel')}, {chosen['duration']}s × iTunes {meta['duration']:.1f}s), "
+                           f"identidade por {chosen['identidade']}") if chosen else "nenhum áudio oficial confirmado")
+    if not chosen:
         return rep
+    duration = float(chosen["duration"])
     done("áudio", t)
 
     # 2) a letra: banco local da LRCLIB + confirmação do colorcodedlyrics
@@ -139,8 +147,9 @@ def run(query: str, video: bool) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pedido"); ap.add_argument("--video", action="store_true")
+    ap.add_argument("--itunes-id", type=int, help="a faixa exata escolhida no card 'É essa?'")
     a = ap.parse_args()
-    rep = run(a.pedido, a.video)
+    rep = run(a.pedido, a.video, a.itunes_id)
     for name, v in rep["verificacoes"].items():
         print(f"{'✅' if v['passou'] else '❌'} {name}: {v['detalhe']}")
     print(json.dumps({k: rep.get(k) for k in ("slug", "passou_tudo", "total_s", "etapas_s")}, ensure_ascii=False))
