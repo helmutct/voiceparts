@@ -1,0 +1,141 @@
+"""Uma música de ponta a ponta, com as verificações automáticas do topo do PLANO.md.
+
+uso: uv run python -m app.pipeline "aespa Supernova" [--video]
+"""
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import time
+
+from . import audit, ccl, config, lrclib, official, separate, sync
+from .align import load_voice
+from .identity import HANGUL, KANA, clean_artist, clean_title, key
+
+
+def slugify(s: str) -> str:
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", s.lower())).strip("-") or key(s)
+
+
+def ffmpeg(*args):
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
+
+
+def run(query: str, video: bool) -> dict:
+    t0 = time.time()
+    rep = {"pedido": query, "verificacoes": {}, "etapas_s": {}}
+    gate = lambda name, ok, detail: rep["verificacoes"].__setitem__(name, {"passou": bool(ok), "detalhe": detail})
+
+    def done(step, t):
+        rep["etapas_s"][step] = round(time.time() - t, 1)
+
+    # 1) a gravação oficial
+    t = time.time()
+    meta = official.itunes(query)
+    if not meta:
+        gate("Áudio", False, "não achei a música no iTunes"); return rep
+    topic = official.topic_audio(meta)
+    gate("Áudio", topic, f"Topic {topic['id']} {topic['duration']}s × iTunes {meta['duration']:.1f}s" if topic else "sem áudio oficial com a duração do iTunes")
+    rep["musica"] = {**meta, "topic": topic}
+    if not topic:
+        return rep
+    artist = clean_artist(topic.get("channel") or meta["artist"]); title = clean_title(meta["title"])
+    slug = slugify(f"{artist}-{title}")
+    folder = config.SONGS / slug
+    if not (folder / "audio.m4a").exists():
+        official.download_audio(topic["id"], folder)
+    duration = float(topic["duration"])
+    done("áudio", t)
+
+    # 2) a letra: banco local da LRCLIB + confirmação do colorcodedlyrics
+    t = time.time()
+    ents, info = lrclib.entries(artist, title, duration)
+    rep["lrclib"] = info
+    if len(ents) < 3:
+        gate("Letra", False, f"só {len(ents)} letras sincronizadas aproveitáveis"); return rep
+    cons = lrclib.consensus(ents)
+    texts = [x for _, x in cons["ref"]]
+    pid = ccl.find_post(artist, title)
+    b = ccl.blocks(pid) if pid else {}
+    conf = ccl.confirm(texts, b) if b else None
+    rom_words, fan = ccl.fan_romanization(texts, b) if b else ([[w for w in x.split()] for x in texts], 0.0)
+    if not b:  # sem post: romanização automática
+        from korean_romanizer.romanizer import Romanizer
+        rom_words = [[Romanizer(w).romanize() if HANGUL.search(w) else w for w in x.split()] for x in texts]
+    gate("Letra", conf is not None and conf >= 0.9 and cons["versions_kept"] >= 3,
+         f"{cons['versions_kept']} entradas da mesma versão, texto igual {cons['same_text']:.0f}%; colorcodedlyrics "
+         + (f"post {pid}, semelhança {conf:.2f}, romanização dos fãs em {fan * 100:.0f}% das palavras" if b else "sem post"))
+    done("letra", t)
+
+    # 3) voz isolada
+    t = time.time()
+    vocals, inst = separate.separate(folder)
+    done("separação", t)
+
+    # 4) sincronia (frases e palavras) com o Whisper como juiz
+    t = time.time()
+    voice = load_voice(vocals)
+    lang = "korean" if any(HANGUL.search(x) for x in texts) else "japanese" if any(KANA.search(x) for x in texts) else None
+    cache = folder / "whisper.json"
+    if cache.exists():
+        heard = [tuple(x) for x in json.loads(cache.read_text(encoding="utf-8"))]
+    else:
+        heard = audit.heard_words(voice, lang)
+        cache.write_text(json.dumps(heard, ensure_ascii=False), encoding="utf-8")
+    lines, m = sync.build(cons, voice, duration, rom_words, heard)
+    rep["sincronia"] = m
+    gate("Versão", abs(m["versao_s"]) <= 0.5, f"alinhamento − consenso: {m['versao_s']:+.2f}s")
+    gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%)")
+    gate("Palavras", m["palavras_le_025s"] >= 80 and m["palavras_le_025s"] > m["palavras_uniforme_le_025s"],
+         f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas")
+    done("sincronia", t)
+
+    # 5) arquivos do vídeo e o teste da tela
+    t = time.time()
+    song = {"artist": artist, "title": meta["title"], "duration": duration, "lines": lines}
+    (folder / "song.json").write_text(json.dumps(song, ensure_ascii=False, indent=1), encoding="utf-8")
+    pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
+    shutil.copy(folder / "song.json", pub / "song.json")
+    if not (pub / "instrumental.m4a").exists():
+        ffmpeg("-i", str(inst), "-af", "loudnorm=I=-14:TP=-1", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(pub / "instrumental.m4a"))
+        ffmpeg("-i", str(folder / "audio.wav"), "-af", "loudnorm=I=-14:TP=-1", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(pub / "original.m4a"))
+        ffmpeg("-i", str(folder / "capa.jpg"), "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=40,eq=brightness=-0.35:saturation=1.2",
+               "-q:v", "3", str(pub / "fundo.jpg"))
+    tela = subprocess.run(["node", str(config.VIDEO / "out" / "tela.cjs"), str(pub / "song.json")], capture_output=True, text=True, encoding="utf-8")
+    gate("Tela", tela.returncode == 0, tela.stdout.strip().splitlines()[0] if tela.stdout else tela.stderr[-200:])
+    done("tela", t)
+
+    # 6) vídeo
+    if video:
+        t = time.time()
+        for audio, name in (("instrumental", "video-karaoke.mp4"), ("original", "video-comvoz.mp4")):
+            out = folder / name
+            subprocess.run(["npx", "remotion", "render", "src/index.ts", "KaraokeCelular", str(out), "--codec=h264",
+                            "--hardware-acceleration=if-possible", f'--props={{"folder":"musicas/{slug}","audio":"{audio}"}}'],
+                           cwd=config.VIDEO, check=True, capture_output=True, shell=True)
+        probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time,duration", "-of", "csv=p=0",
+                                str(folder / "video-karaoke.mp4")], capture_output=True, text=True).stdout.split()
+        starts = [float(x.split(",")[1]) for x in probe]; durs = [float(x.split(",")[2]) for x in probe]
+        gate("Arquivo", all(s == 0 for s in starts) and max(durs) - min(durs) < 0.2, " | ".join(probe))
+        done("vídeo", t)
+
+    rep["slug"] = slug
+    rep["passou_tudo"] = all(v["passou"] for v in rep["verificacoes"].values())
+    rep["total_s"] = round(time.time() - t0, 1)
+    (folder / "relatorio.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    return rep
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("pedido"); ap.add_argument("--video", action="store_true")
+    a = ap.parse_args()
+    rep = run(a.pedido, a.video)
+    for name, v in rep["verificacoes"].items():
+        print(f"{'✅' if v['passou'] else '❌'} {name}: {v['detalhe']}")
+    print(json.dumps({k: rep.get(k) for k in ("slug", "passou_tudo", "total_s", "etapas_s")}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

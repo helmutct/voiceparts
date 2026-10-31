@@ -1,0 +1,73 @@
+"""Letras sincronizadas do banco local da LRCLIB (0.27) e o consenso de cada frase (0.20)."""
+import re
+import sqlite3
+
+import numpy as np
+from rapidfuzz import fuzz
+
+from . import config
+from .identity import HANGUL, KANA, is_other_version, key, nfc
+
+
+def parse(lrc: str) -> list[tuple[float, str]]:
+    out = []
+    for m in re.finditer(r"\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)", lrc or ""):
+        if m.group(3).strip():
+            out.append((int(m.group(1)) * 60 + float(m.group(2)), m.group(3).strip()))
+    return out
+
+
+def entries(artist: str, title: str, duration: float) -> tuple[list, dict]:
+    """todas as letras sincronizadas da gravação, já sem versões erradas"""
+    db = sqlite3.connect(f"file:{config.LRCLIB_DB}?mode=ro", uri=True)
+    fts = f'artist_name_lower:"{artist.lower()}" AND name_lower:"{title.lower()}"'.replace("'", " ")
+    rows = db.execute("""select l.id, t.name, l.synced_lyrics from tracks_fts f join tracks t on t.id = f.rowid
+                         join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_synced_lyrics""", (fts,)).fetchall()
+    korean = None
+    out, why = [], {"versão": 0, "kana": 0, "fim fora do áudio": 0}
+    for lid, name, lrc in rows:
+        if is_other_version(name, title) or fuzz.partial_ratio(title.lower(), name.lower()) < 85:
+            why["versão"] += 1; continue
+        if KANA.search(lrc):
+            why["kana"] += 1; continue
+        lines = parse(nfc(lrc))
+        if not lines or not (duration - 30 <= lines[-1][0] <= duration):
+            why["fim fora do áudio"] += 1; continue
+        out.append((lid, lines))
+    # se a maioria tem Hangul, a letra é em coreano: descartar as sem Hangul
+    with_h = [e for e in out if any(HANGUL.search(t) for _, t in e[1])]
+    if len(with_h) >= len(out) / 2 and with_h:
+        why["sem hangul"] = len(out) - len(with_h); out = with_h
+    return out, {"encontradas": len(rows), "aproveitadas": len(out), "descartadas": why}
+
+
+def consensus(ents: list) -> dict:
+    """referência (o texto mais comum) e, para cada frase, a mediana dos tempos das entradas da mesma versão"""
+    texts = [key(" ".join(t for _, t in e[1])) for e in ents]
+    sim = np.array([[fuzz.ratio(a, b) for b in texts] for a in texts])
+    ref_i = int(sim.mean(1).argmax()); ref = ents[ref_i][1]
+
+    def match(lines):
+        out = []
+        for t, txt in ref:
+            k = key(txt)
+            c = [(abs(u - t), u) for u, x in lines if abs(u - t) <= 4 and fuzz.ratio(key(x), k) >= 85]
+            out.append(min(c)[1] if c else None)
+        return out
+
+    M, offs = [], []
+    for _, lines in ents:
+        m = match(lines)
+        d = [u - t for u, (t, _) in zip(m, ref) if u is not None]
+        if len(d) >= 0.6 * len(ref):
+            M.append(m); offs.append(float(np.median(d)))
+    center = float(np.median(offs))
+    kept = [m for m, o in zip(M, offs) if abs(o - center) <= 0.6]
+    cons, spread, count = [], [], []
+    for i in range(len(ref)):
+        ts = np.array([m[i] for m in kept if m[i] is not None])
+        cons.append(float(np.median(ts)) if len(ts) else ref[i][0])
+        spread.append(float(np.median(abs(ts - np.median(ts)))) if len(ts) else None)
+        count.append(int(len(ts)))
+    return {"ref_id": ents[ref_i][0], "ref": ref, "cons": cons, "spread": spread, "count": count,
+            "same_text": float(sim[ref_i].mean()), "versions_kept": len(kept), "versions_total": len(M)}
