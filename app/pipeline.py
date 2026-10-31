@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import time
 
-from . import audit, ccl, config, lrclib, official, separate, sync
+from . import audit, ccl, config, fingerprint, lrclib, official, separate, sync
 from .align import load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
@@ -46,6 +46,15 @@ def run(query: str, video: bool) -> dict:
     if not (folder / "audio.m4a").exists():
         official.download_audio(topic["id"], folder)
     duration = float(topic["duration"])
+    # identidade pelo som: "outra gravação" para a linha; "sem dados" não decide (1.16)
+    try:
+        status, detail = fingerprint.check(folder / "audio.m4a", meta["title"], meta["artist"])
+    except Exception as e:  # AcoustID fora do ar não reprova a música
+        status, detail = "sem dados", f"AcoustID indisponível ({e})"
+    gate("Identidade (som)", status != "outra gravação", f"{status}: {detail}")
+    rep["identidade_som"] = status
+    if status == "outra gravação":
+        return rep
     done("áudio", t)
 
     # 2) a letra: banco local da LRCLIB + confirmação do colorcodedlyrics

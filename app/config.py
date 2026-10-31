@@ -15,9 +15,17 @@ SEPARATION_MODEL = "vocals_mel_band_roformer.ckpt"
 ALIGN_MODEL = "MahmoudAshraf/mms-300m-1130-forced-aligner"
 WHISPER_MODEL = "openai/whisper-large-v3-turbo"
 
-# ferramentas instaladas fora do PATH do sistema (0.5)
+# chaves do .env (sem sobrescrever o que já está no ambiente)
+_ENV = ROOT / ".env"
+if _ENV.exists():
+    for _line in _ENV.read_text(encoding="utf-8").splitlines():
+        if "=" in _line and not _line.lstrip().startswith("#"):
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip())
+
+# ferramentas instaladas fora do PATH do sistema (0.5, 1.16)
 _LOCAL = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs"
-for tool in ("ffmpeg/bin", "deno"):
+for tool in ("ffmpeg/bin", "deno", "chromaprint"):
     p = _LOCAL / tool
     if p.exists() and str(p) not in os.environ.get("PATH", ""):
         os.environ["PATH"] = f"{p}{os.pathsep}{os.environ.get('PATH', '')}"
