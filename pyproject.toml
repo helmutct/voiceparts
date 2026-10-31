@@ -24,6 +24,11 @@ name = "pytorch-cu130"
 url = "https://download.pytorch.org/whl/cu130"
 explicit = true
 
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
 [tool.uv]
 # o diffq (só dos modelos Demucs) não tem wheel para Python 3.14 e não compila; os Roformer não usam
 override-dependencies = [
@@ -31,3 +36,7 @@ override-dependencies = [
     # o audio-separator trava beartype<0.19, que não entende as anotações do Python 3.14
     "beartype>=0.23.1",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

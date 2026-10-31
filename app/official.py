@@ -6,7 +6,7 @@ import urllib.parse
 import requests
 
 from . import config
-from .identity import clean_artist, clean_title, is_other_version, key
+from .identity import clean_artist, clean_title, is_other_version, key, same_artist
 
 
 def itunes(query: str) -> dict | None:
@@ -32,19 +32,21 @@ def _ytdlp(*args: str) -> list[str]:
 
 
 def topic_audio(meta: dict) -> dict | None:
-    """o áudio do canal Topic, conferido pelo nome e pela duração oficial (±2 s)"""
+    """o áudio do canal Topic, conferido pelo artista, pelo nome e pela duração oficial (±2 s) (1.16)"""
     q = f"{clean_artist(meta['artist'])} {clean_title(meta['title'])}"
     url = f"https://music.youtube.com/search?q={urllib.parse.quote(q)}#songs"
     ids = [line.split()[0] for line in _ytdlp("--flat-playlist", "--playlist-end", "5", "--print", "%(id)s", url)]
     for vid in ids:
-        info = _ytdlp("--skip-download", "--print", "%(.{id,title,track,channel,duration,album})j", f"https://music.youtube.com/watch?v={vid}")
+        info = _ytdlp("--skip-download", "--print", "%(.{id,title,track,channel,artists,duration,album})j", f"https://music.youtube.com/watch?v={vid}")
         if not info:
             continue
         d = json.loads(info[-1])
         name = d.get("track") or d.get("title") or ""
         same = key(clean_title(name)) == key(clean_title(meta["title"])) or key(clean_title(meta["title"])) in key(name)
-        if same and not is_other_version(name, meta["title"]) and abs((d.get("duration") or 0) - meta["duration"]) <= 2:
-            return {"id": vid, "title": name, "channel": d.get("channel"), "duration": d["duration"], "album": d.get("album")}
+        # mesmo nome e duração não bastam: um cover de outro artista também teria
+        artist_ok = same_artist(meta["artist"], [d.get("channel") or "", *(d.get("artists") or [])])
+        if same and artist_ok and not is_other_version(name, meta["title"]) and abs((d.get("duration") or 0) - meta["duration"]) <= 2:
+            return {"id": vid, "title": name, "channel": d.get("channel"), "artists": d.get("artists"), "duration": d["duration"], "album": d.get("album")}
     return None
 
 

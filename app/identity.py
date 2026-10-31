@@ -36,6 +36,19 @@ def clean_artist(artist: str) -> str:
     return re.sub(r"\([^)]*\)", "", a).strip()
 
 
+def artist_parts(artist: str) -> list[str]:
+    """os artistas de um crédito: "LE SSERAFIM & Nile Rodgers" → ["lesserafim", "nilerodgers"]"""
+    parts = re.split(r"\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*", nfc(artist), flags=re.I)
+    return [key(clean_artist(p)) for p in parts if key(clean_artist(p))]
+
+
+def same_artist(itunes_artist: str, youtube_artists: list[str]) -> bool:
+    """o artista principal do iTunes aparece entre os artistas do YouTube Music (canal ou lista de artistas)"""
+    want = artist_parts(itunes_artist)
+    got = {p for a in youtube_artists if a for p in artist_parts(a)}
+    return bool(want) and want[0] in got
+
+
 def is_other_version(name: str, wanted: str = "") -> bool:
     """versão japonesa, remix, ao vivo… que não foi pedida"""
     return bool(OTHER_VERSION.search(name)) and not OTHER_VERSION.search(wanted)
