@@ -9,3 +9,5 @@ Thumbs.db
 .wrangler/
 data/models/
 data/lrclib/
+video/public/_teste/
+video/out/
