@@ -5,29 +5,15 @@ import { AbsoluteFill, Audio, Img, interpolate, useCurrentFrame, useVideoConfig 
 const { fontFamily: nunito } = loadNunito("normal", { weights: ["900"] });
 const { fontFamily: jua } = loadJua();
 
-type Line = { start: number; end: number; text: string; rom: string; hasHangul: boolean };
+import { currentLine, lineProgress, type Line } from "./timing";
+
 export type Song = { artist: string; title: string; duration: number; lines: Line[] };
 // os endereços vêm de fora: no render, arquivos locais; no celular, o R2
 export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string };
 
-// o destaque vem um pouco antes da voz: o olho lê antes de cantar
-const LEAD = 0.18;
-// a frase aparece antes de começar a ser cantada
-const SHOW_BEFORE = 0.9;
 const FILL = "#ff5fa8";
 
 const outline = "0 0 2px #000, 0 0 2px #000, 0 4px 18px rgba(0,0,0,.65)";
-
-function currentLine(lines: Line[], t: number): number {
-  let idx = -1;
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].start - SHOW_BEFORE <= t) idx = i;
-    else break;
-  }
-  // numa pausa longa, a frase some 1 s depois de acabar
-  if (idx >= 0 && t > lines[idx].end + 1 && (lines[idx + 1]?.start ?? Infinity) - lines[idx].end >= 4) return -1;
-  return idx;
-}
 
 // cada palavra enche no seu pedaço do tempo (proporcional ao tamanho), então uma
 // frase quebrada em duas linhas enche na ordem de leitura
@@ -61,12 +47,7 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl }: KaraokeProps) => {
   const i = currentLine(song.lines, t);
   const line = i >= 0 ? song.lines[i] : undefined;
   const next = song.lines[i + 1];
-  const progress = line
-    ? interpolate(t + LEAD, [line.start, Math.max(line.end - 0.15, line.start + 0.2)], [0, 1], {
-        extrapolateLeft: "clamp",
-        extrapolateRight: "clamp",
-      })
-    : 0;
+  const progress = line ? lineProgress(line, t) : 0;
   const zoom = interpolate(frame, [0, durationInFrames], [1.05, 1.18]);
   // frase longa: no máximo 2 linhas, diminuindo a fonte (~40 letras cabem em 2 linhas a 72 px)
   const scale = line ? Math.min(1, Math.max(0.64, 40 / line.rom.length)) : 1;

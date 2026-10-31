@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Teste do player</title>
+  <style>
+    body { margin: 0; background: #120c1c; color: #fff; font: 17px/1.4 system-ui, sans-serif; padding: 20px 16px; }
+    h1 { font-size: 1.4rem; margin: 0 0 6px; }
+    p { opacity: .8; margin: 0 0 18px; }
+    .song { background: #211b30; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .song b { display: block; margin-bottom: 10px; }
+    a { display: inline-block; padding: 10px 14px; margin: 0 6px 6px 0; border-radius: 999px; background: #ff5fa8; color: #fff; text-decoration: none; font-weight: 700; }
+    a.inst { background: #3a3150; }
+  </style>
+</head>
+<body>
+  <h1>Teste do player 🎤</h1>
+  <p>"Com a voz" toca a música original, para conferir se a letra acompanha o canto. "Karaokê" toca só o instrumental.</p>
+  <div id="list"></div>
+  <script>
+    const songs = [["unforgiven", "UNFORGIVEN — LE SSERAFIM"], ["supernova", "Supernova — aespa"], ["maniac", "MANIAC — Stray Kids"], ["supershy", "Super Shy — NewJeans"], ["asap", "ASAP — STAYC"]];
+    document.getElementById("list").innerHTML = songs.map(([id, name]) =>
+      `<div class="song"><b>${name}</b><a href="/player?musica=_teste/${id}&voz=1">Com a voz</a><a class="inst" href="/player?musica=_teste/${id}">Karaokê</a></div>`).join("");
+  </script>
+</body>
+</html>
