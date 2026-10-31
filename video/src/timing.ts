@@ -7,6 +7,10 @@ export type Line = {
   end: number;
   // fim do canto medido no áudio, quando confiável
   sungEnd?: number;
+  // início e fim de cada palavra de `text` (separadas por espaço), medidos no áudio;
+  // um terceiro valor, quando existe, é o fim da sustentação (a voz segura a última
+  // sílaba depois do fim marcado); null quando a palavra não foi medida
+  words?: ([number, number] | [number, number, number] | null)[];
   text: string;
   rom: string;
   hasHangul: boolean;
@@ -46,9 +50,57 @@ export function currentLine(lines: Line[], t: number): number {
   return idx;
 }
 
-// quanto da frase já foi cantado (0 a 1), com o LEAD
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+
+// Início e fim de cada palavra de `text`. Usa o tempo medido; palavra sem medida
+// ocupa o espaço entre as vizinhas; frase sem nenhuma medida divide o tempo da
+// frase pelo tamanho das palavras (o preenchimento uniforme).
+export function wordTimes(l: Line): [number, number][] {
+  const words = l.text.split(/\s+/).filter(Boolean);
+  const end = lineEnd(l);
+  const measured = l.words && l.words.length === words.length && l.words.some(Boolean) ? l.words : undefined;
+  if (!measured) {
+    const lens = words.map((w) => Math.max(1, w.replace(/\W/g, "").length));
+    const total = lens.reduce((a, b) => a + b, 0);
+    let acc = 0;
+    return lens.map((n) => {
+      const a = l.start + ((end - l.start) * acc) / total;
+      acc += n;
+      return [a, l.start + ((end - l.start) * acc) / total];
+    });
+  }
+  return measured.map((w, k): [number, number] => {
+    if (w) return [w[0], w[1]];
+    const prev = measured.slice(0, k).reverse().find(Boolean);
+    const next = measured.slice(k + 1).find(Boolean);
+    return [prev ? prev[1] : l.start, next ? next[0] : end];
+  });
+}
+
+// sílabas de uma palavra: blocos de Hangul, ou grupos de vogais no latim
+function syllables(word: string): number {
+  const hangul = word.match(/[가-힣]/g)?.length ?? 0;
+  if (hangul) return hangul;
+  return Math.max(1, word.toLowerCase().match(/[aeiouy]+/g)?.length ?? 1);
+}
+
+// quanto de cada palavra já foi cantado (0 a 1), com o LEAD. Numa sustentação, as
+// primeiras sílabas enchem até o fim marcado e a última se estica até a voz parar.
+export function wordProgress(l: Line, t: number): number[] {
+  const words = l.text.split(/\s+/).filter(Boolean);
+  return wordTimes(l).map(([a, b], k) => {
+    const hold = l.words?.[k]?.[2];
+    const x = t + LEAD;
+    if (hold === undefined || hold <= b) return clamp01((x - a) / Math.max(b - a, 0.08));
+    const n = syllables(words[k] ?? "");
+    const split = n > 1 ? (n - 1) / n : 0.5;
+    if (x <= b) return clamp01((x - a) / Math.max(b - a, 0.08)) * split;
+    return split + (1 - split) * clamp01((x - b) / (hold - b));
+  });
+}
+
+// quanto da frase já foi cantado (0 a 1): a fração das palavras já cheias
 export function lineProgress(l: Line, t: number): number {
-  const a = l.start;
-  const b = Math.max(lineEnd(l) - 0.05, a + 0.2);
-  return Math.min(1, Math.max(0, (t + LEAD - a) / (b - a)));
+  const p = wordProgress(l, t);
+  return p.length ? p.reduce((a, b) => a + b, 0) / p.length : 0;
 }

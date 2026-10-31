@@ -22,7 +22,9 @@ const metadata = async ({ props }: { props: RenderProps }) => {
 };
 
 // o vídeo do celular: o mesmo desenho de 1080×1920, reduzido para 720×1280
-const KaraokeCelular = (props: KaraokeProps) => (
+const KaraokeRender = (props: RenderProps) => <Karaoke {...props} />;
+
+const KaraokeCelular = (props: RenderProps) => (
   <AbsoluteFill style={{ width: 1080, height: 1920, transform: "scale(0.6666667)", transformOrigin: "top left" }}>
     <Karaoke {...props} />
   </AbsoluteFill>
@@ -30,7 +32,7 @@ const KaraokeCelular = (props: KaraokeProps) => (
 
 export const Root = () => (
   <>
-    <Composition id="Karaoke" component={Karaoke} width={1080} height={1920} fps={FPS} durationInFrames={FPS * 10}
+    <Composition id="Karaoke" component={KaraokeRender} width={1080} height={1920} fps={FPS} durationInFrames={FPS * 10}
       defaultProps={defaults} calculateMetadata={metadata} />
     <Composition id="KaraokeCelular" component={KaraokeCelular} width={720} height={1280} fps={FPS} durationInFrames={FPS * 10}
       defaultProps={defaults} calculateMetadata={metadata} />
