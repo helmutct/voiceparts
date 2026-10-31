@@ -1,21 +1,38 @@
-import { Composition, staticFile } from "remotion";
+import { AbsoluteFill, Composition, staticFile } from "remotion";
 import { Karaoke, type KaraokeProps } from "./Karaoke";
 
 const FPS = 30;
-const FOLDER = "_teste/unforgiven";
+
+// pasta da música em public/ e qual áudio usar ("instrumental" ou "original")
+type RenderProps = KaraokeProps & { folder: string; audio: string };
+
+const defaults: RenderProps = { folder: "_teste/unforgiven", audio: "instrumental", audioUrl: "", backgroundUrl: "" };
+
+const metadata = async ({ props }: { props: RenderProps }) => {
+  const song = await fetch(staticFile(`${props.folder}/song.json`)).then((r) => r.json());
+  return {
+    durationInFrames: Math.ceil(song.duration * FPS),
+    props: {
+      ...props,
+      song,
+      audioUrl: staticFile(`${props.folder}/${props.audio}.m4a`),
+      backgroundUrl: staticFile(`${props.folder}/fundo.jpg`),
+    },
+  };
+};
+
+// o vídeo do celular: o mesmo desenho de 1080×1920, reduzido para 720×1280
+const KaraokeCelular = (props: KaraokeProps) => (
+  <AbsoluteFill style={{ width: 1080, height: 1920, transform: "scale(0.6666667)", transformOrigin: "top left" }}>
+    <Karaoke {...props} />
+  </AbsoluteFill>
+);
 
 export const Root = () => (
-  <Composition
-    id="Karaoke"
-    component={Karaoke}
-    width={1080}
-    height={1920}
-    fps={FPS}
-    durationInFrames={FPS * 10}
-    defaultProps={{ audioUrl: staticFile(`${FOLDER}/instrumental.m4a`), backgroundUrl: staticFile(`${FOLDER}/fundo.jpg`) } satisfies KaraokeProps}
-    calculateMetadata={async ({ props }) => {
-      const song = await fetch(staticFile(`${FOLDER}/song.json`)).then((r) => r.json());
-      return { durationInFrames: Math.ceil(song.duration * FPS), props: { ...props, song } };
-    }}
-  />
+  <>
+    <Composition id="Karaoke" component={Karaoke} width={1080} height={1920} fps={FPS} durationInFrames={FPS * 10}
+      defaultProps={defaults} calculateMetadata={metadata} />
+    <Composition id="KaraokeCelular" component={KaraokeCelular} width={720} height={1280} fps={FPS} durationInFrames={FPS * 10}
+      defaultProps={defaults} calculateMetadata={metadata} />
+  </>
 );
