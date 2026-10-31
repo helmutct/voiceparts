@@ -8,3 +8,4 @@ Thumbs.db
 .env
 .wrangler/
 data/models/
+data/lrclib/
