@@ -81,7 +81,7 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
         from korean_romanizer.romanizer import Romanizer
         rom_words = [[Romanizer(w).romanize() if HANGUL.search(w) else w for w in x.split()] for x in texts]
     gate("Letra", conf is not None and conf >= 0.9 and cons["versions_kept"] >= 3,
-         f"{cons['versions_kept']} entradas da mesma versão, texto igual {cons['same_text']:.0f}%; colorcodedlyrics "
+         f"{cons['versions_kept']} sincronizações independentes da mesma versão ({cons['copies']} cópias descartadas), texto igual {cons['same_text']:.0f}%; colorcodedlyrics "
          + (f"post {pid}, semelhança {conf:.2f}, romanização dos fãs em {fan * 100:.0f}% das palavras" if b else "sem post"))
     done("letra", t)
 
@@ -103,7 +103,8 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
     lines, m = sync.build(cons, voice, duration, rom_words, heard)
     rep["sincronia"] = m
     gate("Versão", abs(m["versao_s"]) <= 0.5, f"alinhamento − consenso: {m['versao_s']:+.2f}s")
-    gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%)")
+    gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%); "
+                                              f"pessoas discordam em {m['pessoas_discordam']}, {m['resolvidas_pelas_maquinas']} resolvidas pelo alinhamento + Whisper")
     gate("Palavras", m["palavras_le_025s"] >= 80 and m["palavras_le_025s"] > m["palavras_uniforme_le_025s"],
          f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas")
     done("sincronia", t)

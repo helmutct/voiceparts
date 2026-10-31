@@ -41,8 +41,26 @@ def entries(artist: str, title: str, duration: float) -> tuple[list, dict]:
     return out, {"encontradas": len(rows), "aproveitadas": len(out), "descartadas": why}
 
 
+def independent(ents: list) -> list[tuple[list, list]]:
+    """junta as cópias: entradas com os mesmos tempos (todas as frases a até 0,02 s) são uma
+    sincronização só, reenviada (1.17). Devolve (ids do grupo, frases do representante)."""
+    groups = []
+    for lid, lines in ents:
+        sig = [t for t, _ in lines]
+        for g in groups:
+            if len(g[2]) == len(sig) and max(abs(x - y) for x, y in zip(g[2], sig)) <= 0.02:
+                g[0].append(lid); break
+        else:
+            groups.append([[lid], lines, sig])
+    return [(ids, lines) for ids, lines, _ in groups]
+
+
 def consensus(ents: list) -> dict:
-    """referência (o texto mais comum) e, para cada frase, a mediana dos tempos das entradas da mesma versão"""
+    """referência (o texto mais comum) e, para cada frase, a mediana dos tempos das versões
+    independentes da mesma gravação: um voto por sincronização, não por cópia (1.17)"""
+    groups = independent(ents)
+    copies = len(ents) - len(groups)
+    ents = [(ids[0], lines) for ids, lines in groups]
     texts = [key(" ".join(t for _, t in e[1])) for e in ents]
     sim = np.array([[fuzz.ratio(a, b) for b in texts] for a in texts])
     ref_i = int(sim.mean(1).argmax()); ref = ents[ref_i][1]
@@ -70,4 +88,4 @@ def consensus(ents: list) -> dict:
         spread.append(float(np.median(abs(ts - np.median(ts)))) if len(ts) else None)
         count.append(int(len(ts)))
     return {"ref_id": ents[ref_i][0], "ref": ref, "cons": cons, "spread": spread, "count": count,
-            "same_text": float(sim[ref_i].mean()), "versions_kept": len(kept), "versions_total": len(M)}
+            "same_text": float(sim[ref_i].mean()), "versions_kept": len(kept), "versions_total": len(M), "copies": copies}

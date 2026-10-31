@@ -57,9 +57,10 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
             why.append(f"entradas discordam ({cons['spread'][i]:.2f}s)")
         if why:
             doubts.append((i, why))
+    human_weak = doubts; doubts = []
 
     # 6) palavras: o Whisper como juiz, comparando o medido com o preenchimento uniforme
-    err_m, err_u, line_far = [], [], set()
+    err_m, err_u, line_far, machine_ok = [], [], set(), set()
     for i, l in enumerate(lines):
         line_diffs = []
         ws = l["text"].split(); end = l.get("sungEnd", l["end"])
@@ -81,13 +82,27 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
         # conferidas nela discorda (mediana acima de 0,5 s), não por uma palavra só
         if line_diffs and float(np.median(line_diffs)) > 0.5:
             line_far.add(i)
+        # as duas máquinas concordam: as palavras medidas na janela da frase e o que o
+        # Whisper ouviu ficam a até 0,25 s
+        if line_diffs and float(np.median(line_diffs)) <= 0.25:
+            machine_ok.add(i)
+    # pessoas discordam ou são poucas: a frase só fica resolvida se as duas máquinas concordam,
+    # e aí o início dela passa a ser o início medido da primeira palavra
+    resolved = [i for i, _ in human_weak if i in machine_ok]
+    for i in resolved:
+        first = next((w for w in lines[i]["words"] if w), None)
+        if first:
+            lines[i]["start"] = round(first[0], 3)
+    doubts = [(i, w + ["as máquinas não confirmam"]) for i, w in human_weak if i not in machine_ok]
     for i in sorted(line_far):
         if i not in [d[0] for d in doubts]:
             doubts.append((i, ["o Whisper ouviu a palavra em outro tempo"]))
+    doubts.sort()
     em, eu = np.array(err_m or [9.0]), np.array(err_u or [9.0])
     metrics = {
         "versao_s": round(version, 2),
         "frases": len(lines), "frases_duvidosas": len(doubts), "pct_duvidosas": round(100 * len(doubts) / max(len(lines), 1), 1),
+        "pessoas_discordam": len(human_weak), "resolvidas_pelas_maquinas": len(resolved),
         "fim_medido": sum("sungEnd" in l for l in lines),
         "palavras_conferidas": len(err_m),
         "palavras_le_025s": round(float(np.mean(em <= 0.25)) * 100, 1),
