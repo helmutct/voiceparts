@@ -1,13 +1,14 @@
 import { loadFont as loadJua } from "@remotion/google-fonts/Jua";
 import { loadFont as loadNunito } from "@remotion/google-fonts/Nunito";
-import { AbsoluteFill, Audio, Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Img, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 
 const { fontFamily: nunito } = loadNunito("normal", { weights: ["900"] });
 const { fontFamily: jua } = loadJua();
 
 type Line = { start: number; end: number; text: string; rom: string; hasHangul: boolean };
-type Song = { artist: string; title: string; duration: number; lines: Line[] };
-export type KaraokeProps = { folder: string; song?: Song };
+export type Song = { artist: string; title: string; duration: number; lines: Line[] };
+// os endereços vêm de fora: no render, arquivos locais; no celular, o R2
+export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string };
 
 // o destaque vem um pouco antes da voz: o olho lê antes de cantar
 const LEAD = 0.18;
@@ -52,7 +53,7 @@ const FillText = ({ text, progress, size, font }: { text: string; progress: numb
   );
 };
 
-export const Karaoke = ({ folder, song }: KaraokeProps) => {
+export const Karaoke = ({ song, audioUrl, backgroundUrl }: KaraokeProps) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   if (!song) return null;
@@ -72,10 +73,10 @@ export const Karaoke = ({ folder, song }: KaraokeProps) => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#120c1c", color: "#fff" }}>
-      <Img src={staticFile(`${folder}/fundo.jpg`)} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})` }} />
+      <Img src={backgroundUrl} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})` }} />
       {/* fundo sempre escuro, seja qual for a capa: a letra precisa ser legível */}
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(10,6,18,.55) 0%, rgba(10,6,18,.72) 40%, rgba(10,6,18,.72) 70%, rgba(10,6,18,.55) 100%)" }} />
-      <Audio src={staticFile(`${folder}/instrumental.m4a`)} />
+      <Audio src={audioUrl} />
 
       <div style={{ position: "absolute", top: 260, left: 70, right: 180, fontFamily: nunito, fontSize: 34, letterSpacing: 4, opacity: 0.85 }}>
         {song.title.toUpperCase()} · {song.artist.toUpperCase()}

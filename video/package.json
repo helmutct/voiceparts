@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts"
+    "render": "remotion render src/index.ts",
+    "build:player": "esbuild player/main.tsx --bundle --minify --format=iife --jsx=automatic --target=es2020,safari15 --define:process.env.NODE_ENV=\\\"production\\\" --outfile=../cloud/public/player/player.js"
   },
   "dependencies": {
     "@remotion/cli": "4.0.539",
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@types/react": "19.3.0",
+    "esbuild": "^0.28.2",
     "typescript": "7.0.2"
   }
 }
