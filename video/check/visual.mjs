@@ -1,6 +1,9 @@
 // Teste visual (1.21): abre o componente real no Chrome sem janela, passa por todas as
 // frases e confere área segura, no máximo 2 linhas e caracteres que existem nas fontes.
-// Uso: node check/visual.mjs <song.json> [<song.json> ...]   (depois de `npm run build:check`)
+// Com --video <mp4> --fundo <jpg> (uma música), confere também quadros do vídeo pronto contra a
+// página: o que ela vê tem que ser o que foi conferido (1.34).
+// Uso: node check/visual.mjs <song.json> [<song.json> ...] [--video <mp4> --fundo <jpg>]   (depois de `npm run build:check`)
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import puppeteer from "puppeteer-core";
@@ -15,13 +18,22 @@ function chrome() {
 }
 
 const bundle = readFileSync("out/visual-page.js", "utf-8");
+const args = process.argv.slice(2);
+const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
+const video = opt("--video"), fundo = opt("--fundo");
+const bg = fundo ? `data:image/jpeg;base64,${readFileSync(fundo).toString("base64")}` : undefined;
+const FPS = 30;
+
+// o quadro do MP4 no instante do quadro `f` da página, como imagem
+const videoFrame = (f) => "data:image/png;base64," + execFileSync("ffmpeg", ["-v", "error", "-ss", ((f + 0.5) / FPS).toFixed(3), "-i", video,
+  "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], { maxBuffer: 64 << 20 }).toString("base64");
 const browser = await puppeteer.launch({ executablePath: chrome(), args: ["--no-sandbox"] });
 let failed = false;
-for (const file of process.argv.slice(2)) {
+for (const file of args) {
   const song = JSON.parse(readFileSync(file, "utf-8"));
   const page = await browser.newPage();
   await page.setViewport({ width: 1080, height: 1920 });
-  await page.setContent(`<html><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)}</script><script>${bundle}</script></body></html>`, { waitUntil: "networkidle0" });
+  await page.setContent(`<html><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__BG=${JSON.stringify(bg)}</script><script>${bundle}</script></body></html>`, { waitUntil: "networkidle0" });
   const problems = [];
   for (const [i, l] of song.lines.entries()) {
     const m = await page.evaluate((f) => window.__measure(f), Math.round((l.start + 0.3) * 30));
@@ -37,6 +49,27 @@ for (const file of process.argv.slice(2)) {
   const text = song.lines.map((l) => l.text).join(" "), rom = song.lines.map((l) => l.rom).join(" ");
   const missing = [...(await page.evaluate((t) => window.__glyphs(t, ["Jua", "Nunito"]), text)), ...(await page.evaluate((t) => window.__glyphs(t, ["Nunito"]), rom))];
   if (missing.length) problems.push(`caracteres sem fonte: ${[...new Set(missing)].join(" ")}`);
+  if (video) {
+    // 6 frases espalhadas: o quadro do vídeo bate com a página no mesmo instante, e não com o de outra frase
+    const pick = [...new Set([0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((q) => Math.floor(q * song.lines.length)))];
+    const shot = async (f) => { await page.evaluate((x) => window.__measure(x), f);
+      return "data:image/png;base64," + (await page.screenshot({ encoding: "base64", clip: { x: 0, y: 0, width: 1080, height: 1920 } })); };
+    const diffs = [], late = [];
+    for (const i of pick) {
+      const l = song.lines[i], f = Math.round(((l.start + (l.sungEnd ?? l.end)) / 2) * FPS), g = Math.round(song.lines[(i + 3) % song.lines.length].start * FPS + 9);
+      const v = videoFrame(f), same = await page.evaluate((a, b) => window.__diff(a, b), v, await shot(f));
+      const other = await page.evaluate((a, b) => window.__diff(a, b), v, await shot(g));
+      // o tempo: o quadro bate mais com a página no mesmo instante do que 0,5 s antes ou depois
+      const near = Math.min(await page.evaluate((a, b) => window.__diff(a, b), v, await shot(f - 15)),
+                            await page.evaluate((a, b) => window.__diff(a, b), v, await shot(f + 15)));
+      diffs.push(`${i}:${same.toFixed(1)}/${near.toFixed(1)}/${other.toFixed(1)}`);
+      if (!(same <= 3 && same * 2 <= other)) problems.push(`frase ${i}: o vídeo não bate com a página (diferença ${same.toFixed(1)}; com outra frase ${other.toFixed(1)})`);
+      else if (!(same < near)) late.push(i);
+    }
+    // numa nota longa o quadro de ±0,5 s pode ser igual: o tempo reprova só com a maioria fora
+    if (late.length >= Math.ceil((2 * pick.length) / 3)) problems.push(`o vídeo está fora de tempo: ${late.length}/${pick.length} quadros batem mais com a página 0,5 s antes ou depois`);
+    console.log(`   vídeo × página (frase: mesma/±0,5 s/outra): ${diffs.join(" ")}`);
+  }
   await page.close();
   failed ||= problems.length > 0;
   console.log(`${problems.length ? "FALHOU" : "PASSOU"} ${song.title}: ${song.lines.length} frases conferidas${problems.length ? ` | ${problems.length} problemas` : ""}`);
