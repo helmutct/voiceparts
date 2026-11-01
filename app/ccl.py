@@ -17,20 +17,66 @@ def _bare(s: str) -> str:
     return key(re.sub(r"\([^)]*\)|\[[^\]]*\]", "", nfc(s)))
 
 
+def _names(artist: str) -> set[str]:
+    """o artista e, se tiver várias palavras, a sigla ("TOMORROW X TOGETHER" → "TXT")"""
+    words = re.findall(r"[A-Za-z0-9]+", nfc(artist))
+    out = {_bare(artist)}
+    if len(words) >= 2:
+        out.add("".join(w[0] for w in words).lower())
+    return out
+
+
 def _same_post(title: str, artist: str, song: str) -> bool:
     t = nfc(title)
     if " – " not in t or re.search(r"japanese|english|chinese|ver\.|version|remix|inst", t, re.I):
         return False
     a, b = t.split(" – ", 1)
-    return _bare(a) == _bare(artist) and _bare(b) == _bare(song)
+    return _bare(a) in _names(artist) and _bare(b) == _bare(song)
+
+
+class Unavailable(Exception):
+    """o site não respondeu direito: não sabemos se o post existe (1.25)"""
+
+
+def _get(path: str, **params):
+    """pedido ao site com novas tentativas; falha vira Unavailable, nunca "não existe" """
+    import time
+    last = None
+    for attempt in range(4):
+        try:
+            r = requests.get(f"{API}/{path}", params=params, headers={"User-Agent": config.USER_AGENT}, timeout=60)
+            if r.status_code == 200:
+                data = r.json()
+                if isinstance(data, (list, dict)):
+                    return data, r.headers
+            last = f"HTTP {r.status_code}"
+        except (requests.RequestException, ValueError) as e:
+            last = type(e).__name__
+        time.sleep(3 * (attempt + 1))
+    raise Unavailable(f"colorcodedlyrics indisponível ({last})")
 
 
 def find_post(artist: str, title: str) -> int | None:
+    """o post da música: busca do site e, se não achar, a lista de títulos da categoria do artista.
+    None = o site respondeu e não tem o post; Unavailable = não deu para saber."""
     for q in (f"{artist} {title}", title):
-        hits = requests.get(f"{API}/search", params={"search": q, "per_page": 50}, headers={"User-Agent": config.USER_AGENT}, timeout=30).json()
+        hits, _ = _get("search", search=q, per_page=50)
         for h in hits if isinstance(hits, list) else []:
             if _same_post(h["title"], artist, title):
                 return h["id"]
+    # a busca do site é fraca (TWICE "FANCY" não aparece): listar os títulos do artista e comparar aqui
+    names = _names(artist)
+    cats = [c for q in sorted(names) for c in _get("categories", search=q, per_page=20)[0]]
+    for cat in {c["id"]: c for c in cats if _bare(c["name"]) in names}.values():
+        page = 1
+        while True:
+            posts, headers = _get("posts", categories=cat["id"], per_page=100, page=page, _fields="id,title")
+            for p in posts:
+                if _same_post(p["title"]["rendered"], artist, title):
+                    return p["id"]
+            if page >= int(headers.get("X-WP-TotalPages", 1)):
+                break
+            page += 1
     return None
 
 
@@ -45,7 +91,7 @@ class _Text(HTMLParser):
 
 def blocks(post_id: int) -> dict[str, list[str]]:
     """linhas de cada bloco do post (Romanization, Hangul, Translation)"""
-    content = requests.get(f"{API}/posts/{post_id}", headers={"User-Agent": config.USER_AGENT}, timeout=30).json()["content"]["rendered"]
+    content = _get(f"posts/{post_id}")[0]["content"]["rendered"]
     heads = [html.unescape(h) for h in re.findall(r'has-very-light-gray-color">([^<]+)<', content)]
     parts = re.split(r'has-very-light-gray-color">[^<]+<', content)[1:]
     out = {}

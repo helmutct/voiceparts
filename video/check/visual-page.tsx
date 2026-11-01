@@ -8,7 +8,7 @@ import { Karaoke, type Song } from "../src/Karaoke";
 declare global {
   interface Window {
     __SONG: Song;
-    __measure: (frame: number) => Promise<Record<string, { top: number; bottom: number; left: number; right: number; height: number; fontSize: number }>>;
+    __measure: (frame: number) => Promise<Record<string, { top: number; bottom: number; left: number; right: number; height: number; fontSize: number; rows: number }>>;
     __glyphs: (text: string, fonts: string[]) => string[];
   }
 }
@@ -39,7 +39,10 @@ window.__measure = async (frame) => {
   const out: Awaited<ReturnType<typeof window.__measure>> = {};
   document.querySelectorAll<HTMLElement>("[data-check]").forEach((el) => {
     const r = el.getBoundingClientRect();
-    out[el.dataset.check!] = { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height, fontSize: parseFloat(getComputedStyle(el).fontSize) };
+    // linhas = posições verticais distintas das palavras (a altura do bloco engana com inline-block)
+    const tops = new Set([...el.children].map((c) => Math.round((c as HTMLElement).getBoundingClientRect().top)));
+    out[el.dataset.check!] = { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height,
+      fontSize: parseFloat(getComputedStyle(el).fontSize), rows: el.children.length ? tops.size : 1 };
   });
   return out;
 };

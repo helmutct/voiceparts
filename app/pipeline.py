@@ -15,7 +15,10 @@ from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
 
 def slugify(s: str) -> str:
-    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", s.lower())).strip("-") or key(s)
+    # sem acento: "Marília Mendonça" → "marilia-mendonca" (1.29)
+    import unicodedata
+    plain = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", plain.lower())).strip("-") or key(s)
 
 
 def ffmpeg(*args):
@@ -24,7 +27,7 @@ def ffmpeg(*args):
 
 def primary_artist(credit: str) -> str:
     """o artista principal de um crédito: "LE SSERAFIM & Nile Rodgers" → "LE SSERAFIM" """
-    return clean_artist(re.split(r"\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b)\s*", credit, flags=re.I)[0])
+    return clean_artist(re.split(r"\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b)\s*", credit, flags=re.I)[0])
 
 
 class Stop(Exception):
@@ -120,8 +123,13 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     texts = [x for _, x in cons["ref"]]
     rep["fontes"] = {"audio_id": chosen["id"], "itunes_id": meta.get("itunes_id"), "lrclib_ids": sorted(lid for lid, _ in ents),
                      "lrclib_referencia": cons["ref_id"]}
-    pid = old_src.get("colorcodedlyrics_post") if redo else ccl.find_post(artist, title)
-    b = ccl.blocks(pid) if pid else {}
+    try:
+        pid = old_src.get("colorcodedlyrics_post") if redo else ccl.find_post(artist, title)
+        b = ccl.blocks(pid) if pid else {}
+        ccl_state = "post" if pid else "sem post"
+    except ccl.Unavailable as e:
+        # não sabemos se existe: a letra fica sem confirmação, com o motivo certo (1.25)
+        pid, b, ccl_state = None, {}, str(e)
     conf = ccl.confirm(texts, b) if b else None
     rep["fontes"]["colorcodedlyrics_post"] = pid
     rom_words, fan = ccl.fan_romanization(texts, b) if b else ([[w for w in x.split()] for x in texts], 0.0)
@@ -129,7 +137,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         from korean_romanizer.romanizer import Romanizer
         rom_words = [[Romanizer(w).romanize() if HANGUL.search(w) else w for w in x.split()] for x in texts]
     detail = (f"{cons['versions_kept']} sincronizações independentes da mesma versão ({cons['copies']} cópias descartadas), texto igual {cons['same_text']:.0f}%; colorcodedlyrics "
-              + (f"post {pid}, semelhança {conf:.2f}, romanização dos fãs em {fan * 100:.0f}% das palavras" if b else "sem post"))
+              + (f"post {pid}, semelhança {conf:.2f}, romanização dos fãs em {fan * 100:.0f}% das palavras" if b else ccl_state))
     # a letra contradiz a segunda fonte: provavelmente é outra música (bloqueia)
     gate("Letra (não contradiz)", conf is None or conf >= 0.9, detail)
     # sem segunda fonte, ou poucas versões: dúvida, ela confirma "É essa a letra?" (4.2, 4.5)

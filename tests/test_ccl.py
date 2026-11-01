@@ -1,0 +1,53 @@
+import pytest
+import requests
+
+from app import ccl
+
+
+class Resp:
+    def __init__(self, status, data, headers=None):
+        self.status_code, self._data, self.headers = status, data, headers or {}
+    def json(self):
+        if isinstance(self._data, Exception): raise self._data
+        return self._data
+
+
+def test_rede_caida_e_indisponivel_e_nao_sem_post(monkeypatch):
+    monkeypatch.setattr(ccl.requests, "get", lambda *a, **k: (_ for _ in ()).throw(requests.ConnectionError()))
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    with pytest.raises(ccl.Unavailable):
+        ccl.find_post("TWICE", "FANCY")
+
+
+def test_resposta_lixo_e_indisponivel(monkeypatch):
+    monkeypatch.setattr(ccl.requests, "get", lambda *a, **k: Resp(503, ValueError("html")))
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    with pytest.raises(ccl.Unavailable):
+        ccl.find_post("TWICE", "FANCY")
+
+
+def test_acha_pela_categoria_quando_a_busca_falha(monkeypatch):
+    def get(url, params=None, **k):
+        if url.endswith("/search"):
+            return Resp(200, [{"id": 1, "title": "KATSEYE &#8211; PINKY UP"}])
+        if url.endswith("/categories"):
+            return Resp(200, [{"id": 40214, "name": "TWICE (트와이스/トゥワイス)"}])
+        if url.endswith("/posts"):
+            return Resp(200, [{"id": 130951, "title": {"rendered": "TWICE &#8211; FANCY"}}], {"X-WP-TotalPages": "1"})
+        raise AssertionError(url)
+    monkeypatch.setattr(ccl.requests, "get", get)
+    assert ccl.find_post("TWICE", "FANCY") == 130951
+
+
+def test_site_respondeu_e_nao_tem_o_post(monkeypatch):
+    def get(url, params=None, **k):
+        if url.endswith("/posts"):
+            return Resp(200, [], {"X-WP-TotalPages": "1"})
+        return Resp(200, [])
+    monkeypatch.setattr(ccl.requests, "get", get)
+    assert ccl.find_post("TWICE", "FANCY") is None
+
+
+def test_sigla_do_grupo():
+    assert ccl._same_post("TXT (투모로우바이투게더) &#8211; Sugar Rush Ride", "TOMORROW X TOGETHER", "Sugar Rush Ride")
+    assert not ccl._same_post("TWS (투어스) &#8211; Sugar Rush Ride", "TOMORROW X TOGETHER", "Sugar Rush Ride")

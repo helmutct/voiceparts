@@ -28,8 +28,8 @@ for (const file of process.argv.slice(2)) {
     for (const role of ["rom", "hangul"]) {
       const r = m[role];
       if (!r) continue;
-      const rows = Math.round(r.height / (r.fontSize * 1.15));
-      if (rows > 2) problems.push(`frase ${i} (${role}): ${rows} linhas | ${l.rom.slice(0, 40)}`);
+      const rows = r.rows;
+      if (rows > 2) problems.push(`frase ${i} (${role}): ${rows} linhas (altura ÷ fonte daria ${Math.round(r.height / (r.fontSize * 1.15))}) | ${l.rom.slice(0, 40)}`);
       if (r.right > SAFE.right + 1 || r.left < SAFE.left - 1) problems.push(`frase ${i} (${role}): sai da área segura na horizontal (${Math.round(r.left)}–${Math.round(r.right)})`);
       if (r.bottom > SAFE.bottom) problems.push(`frase ${i} (${role}): invade a parte de baixo (até y=${Math.round(r.bottom)})`);
     }

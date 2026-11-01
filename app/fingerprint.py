@@ -47,5 +47,14 @@ def check(audio_path, title: str, artist: str, duration: float | None = None) ->
           and (duration is None or r["duration"] is None or abs(r["duration"] - duration) <= 3)]
     if ok:
         return "confirmada", f"{ok[0]['title']} — {', '.join(ok[0]['artists'])} (nota {ok[0]['score']:.2f})"
+    # título em outra língua (1.26): o MusicBrainz guarda o original ("아주 NICE"), o iTunes dá em
+    # inglês ("VERY NICE"). Mesmo artista, mesma duração (±2 s) e nota alta confirmam; a letra e
+    # a nota do alinhador continuam conferindo depois.
+    if duration is not None:
+        alias = [r for r in recs if r["score"] >= 0.9 and same_artist(artist, r["artists"]) and r["duration"] is not None
+                 and abs(r["duration"] - duration) <= 2]
+        if alias:
+            r = alias[0]
+            return "confirmada", f"{r['title']} — {', '.join(r['artists'])} (título em outra língua; {r['duration']} s, nota {r['score']:.2f})"
     r = recs[0]
     return "outra gravação", f"o som é de {r['title']} — {', '.join(r['artists'])} ({r['duration']} s, nota {r['score']:.2f})"

@@ -6,7 +6,9 @@ import unicodedata
 HANGUL = re.compile(r"[가-힣]")
 KANA = re.compile(r"[぀-ヿ]")
 # versões que não são a gravação principal
-OTHER_VERSION = re.compile(r"japanese|english ver|chinese|\bver\.|version|remix|inst\b|instrumental|sped|slowed|live|acoustic|karaoke|cover", re.I)
+# versões que não são a gravação principal, também em português e espanhol (1.29)
+OTHER_VERSION = re.compile(r"japanese|english ver|chinese|\bver\.|version|versi[oó]n|vers[aã]o|remix|inst\b|instrumental|sped|slowed"
+                           r"|\blive\b|ao vivo|en vivo|acoustic|ac[uú]stico|karaoke|cover|playback", re.I)
 
 
 def nfc(s: str) -> str:
@@ -47,7 +49,8 @@ def clean_artist(artist: str) -> str:
 
 def artist_parts(artist: str) -> list[str]:
     """os artistas de um crédito: "LE SSERAFIM & Nile Rodgers" → ["lesserafim", "nilerodgers"]"""
-    parts = re.split(r"\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*", nfc(artist), flags=re.I)
+    # sem separar no "x": "TOMORROW X TOGETHER" é um grupo só (1.28); "A x B" ainda bate pelo nome inteiro
+    parts = re.split(r"\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*", nfc(artist), flags=re.I)
     return [key(clean_artist(p)) for p in parts if key(clean_artist(p))]
 
 

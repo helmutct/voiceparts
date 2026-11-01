@@ -1,10 +1,16 @@
 import { loadFont as loadJua } from "@remotion/google-fonts/Jua";
 import { loadFont as loadNunito } from "@remotion/google-fonts/Nunito";
 import { measureText } from "@remotion/layout-utils";
-import { AbsoluteFill, Audio, Img, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { useEffect, useState } from "react";
+import { AbsoluteFill, Audio, Img, continueRender, delayRender, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 
-const { fontFamily: nunito } = loadNunito("normal", { weights: ["900"] });
-const { fontFamily: jua } = loadJua();
+const nunitoFont = loadNunito("normal", { weights: ["900"] });
+const juaFont = loadJua();
+const { fontFamily: nunito } = nunitoFont;
+const { fontFamily: jua } = juaFont;
+// o measureText guarda a primeira medida: medir antes de a fonte carregar dava a largura da
+// fonte de reserva, a fonte não diminuía o bastante e a frase ia para 3 linhas (1.27)
+const fontsReady = Promise.all([nunitoFont.waitUntilDone(), juaFont.waitUntilDone()]);
 // o que a Jua não tem (letras acentuadas, ex.: "é") vem da Nunito, não de uma fonte do sistema
 const HANGUL_FONT = `${jua}, ${nunito}`;
 
@@ -18,6 +24,13 @@ const FILL = "#ff5fa8";
 
 const outline = "0 0 2px #000, 0 0 2px #000, 0 4px 18px rgba(0,0,0,.65)";
 
+// espaço entre palavras (margem à direita de cada palavra)
+const GAP_EM = 0.28;
+
+// uma palavra pode quebrar depois de um hífen ("ringdingdong-ringdingdong"): cada pedaço é
+// uma caixa; sem isso uma palavra enorme não cabe em 2 linhas nem com a fonte pela metade
+const pieces = (word: string) => word.split(/(?<=-)/);
+
 // cada palavra enche no tempo em que é cantada (timing.ts), então uma frase
 // quebrada em duas linhas enche na ordem de leitura e no ritmo do cantor
 const FillText = ({ text, progress, size, font, role }: { text: string; progress: number[]; size: number; font: string; role: string }) => {
@@ -28,17 +41,24 @@ const FillText = ({ text, progress, size, font, role }: { text: string; progress
   let before = 0;
   return (
     <div data-check={role} style={{ fontFamily: font, fontSize: size, lineHeight: 1.15, textShadow: outline }}>
-      {words.map((w, k) => {
+      {words.flatMap((w, k) => {
         const p = words.length === progress.length ? progress[k] : Math.min(1, Math.max(0, (avg * total - before) / w.length));
         before += w.length;
-        return (
-          <span key={k} style={{ position: "relative", display: "inline-block", marginRight: "0.28em" }}>
-            <span style={{ color: "#fff" }}>{w}</span>
-            <span style={{ position: "absolute", inset: 0, color: FILL, clipPath: `inset(0 ${100 - p * 100}% 0 0)`, textShadow: "none" }}>
-              {w}
+        const parts = pieces(w);
+        let done = 0;
+        return parts.map((part, j) => {
+          // cada pedaço enche na sua parte do tempo da palavra
+          const pp = Math.min(1, Math.max(0, (p * w.length - done) / part.length));
+          done += part.length;
+          return (
+            <span key={`${k}-${j}`} style={{ position: "relative", display: "inline-block", marginRight: j === parts.length - 1 ? `${GAP_EM}em` : 0 }}>
+              <span style={{ color: "#fff" }}>{part}</span>
+              <span style={{ position: "absolute", inset: 0, color: FILL, clipPath: `inset(0 ${100 - pp * 100}% 0 0)`, textShadow: "none" }}>
+                {part}
+              </span>
             </span>
-          </span>
-        );
+          );
+        });
       })}
     </div>
   );
@@ -47,14 +67,16 @@ const FillText = ({ text, progress, size, font, role }: { text: string; progress
 // largura útil da letra na área segura (x de 70 a 900, 1.10)
 const TEXT_WIDTH = 830;
 
-// quantas linhas o texto ocupa a este tamanho, quebrando entre palavras como o navegador
+// quantas linhas o texto ocupa a este tamanho, com as mesmas caixas e margens do FillText
 function rowsAt(text: string, fontFamily: string, fontSize: number, fontWeight: string): number {
-  const space = measureText({ text: " ", fontFamily, fontSize, fontWeight }).width;
   let rows = 1, x = 0;
   for (const w of text.split(/\s+/).filter(Boolean)) {
-    const ww = measureText({ text: w, fontFamily, fontSize, fontWeight }).width + space * 1.28;
-    if (x > 0 && x + ww > TEXT_WIDTH) { rows++; x = 0; }
-    x += ww;
+    const parts = pieces(w);
+    parts.forEach((part, j) => {
+      const ww = measureText({ text: part, fontFamily, fontSize, fontWeight }).width + (j === parts.length - 1 ? GAP_EM * fontSize : 0);
+      if (x > 0 && x + ww > TEXT_WIDTH) { rows++; x = 0; }
+      x += ww;
+    });
   }
   return rows;
 }
@@ -66,9 +88,14 @@ function fitScale(text: string, fontFamily: string, base: number, fontWeight: st
 }
 
 export const Karaoke = ({ song, audioUrl, backgroundUrl }: KaraokeProps) => {
+  const [ready, setReady] = useState(false);
+  const [handle] = useState(() => delayRender("fontes da letra"));
+  useEffect(() => {
+    fontsReady.then(() => { setReady(true); continueRender(handle); });
+  }, [handle]);
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
-  if (!song) return null;
+  if (!song || !ready) return null;
   const t = frame / fps;
   const i = currentLine(song.lines, t);
   const line = i >= 0 ? song.lines[i] : undefined;
