@@ -36,12 +36,23 @@ def audio_seconds(path) -> float:
     return float(out.stdout.strip() or 0)
 
 
-def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
+def provenance() -> dict:
+    """versão do código e dos modelos, para refazer igual e investigar (1.23)"""
+    import importlib.metadata as md
+    git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=config.ROOT, capture_output=True, text=True).stdout.strip()
+    dirty = bool(subprocess.run(["git", "status", "--porcelain", "app", "video/src"], cwd=config.ROOT, capture_output=True, text=True).stdout.strip())
+    pkgs = {p: md.version(p) for p in ("torch", "transformers", "audio-separator", "yt-dlp")}
+    return {"commit": git + ("+alterado" if dirty else ""), "pacotes": pkgs,
+            "modelos": {"separacao": config.SEPARATION_MODEL, "alinhamento": config.ALIGN_MODEL, "juiz": config.WHISPER_MODEL},
+            "banco_lrclib": config.LRCLIB_DB.name}
+
+
+def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = False) -> dict:
     t0 = time.time()
-    rep = {"pedido": query, "verificacoes": {}, "etapas_s": {}}
+    rep = {"pedido": query, "verificacoes": {}, "etapas_s": {}, "versao": provenance()}
     box = {}
     try:
-        _run(rep, query, video, itunes_id, box)
+        _run(rep, query, video, itunes_id, box, redo)
     except Stop as e:
         rep["parou_em"] = str(e)
     failed = [k for k, v in rep["verificacoes"].items() if not v["passou"]]
@@ -54,7 +65,7 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
     return rep
 
 
-def _run(rep: dict, query: str, video: bool, itunes_id, box: dict):
+def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = False):
     def gate(name, ok, detail, blocking=True):
         rep["verificacoes"][name] = {"passou": bool(ok), "detalhe": detail, "bloqueante": blocking}
         if blocking and not ok:
@@ -72,6 +83,12 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict):
     slug = slugify(f"{artist}-{title}")
     folder = config.SONGS / slug
     folder.mkdir(parents=True, exist_ok=True); box["folder"] = folder; rep["slug"] = slug
+    # refazer: as mesmas fontes da última vez (1.23)
+    old_src = {}
+    if redo:
+        old_src = json.loads((folder / "relatorio.json").read_text(encoding="utf-8")).get("fontes", {})
+        if not old_src:
+            gate("Refazer", False, "a última rodada não guardou as fontes")
     saved = folder / "escolha.json"
     if saved.exists() and (folder / "audio.m4a").exists():
         chosen, log = json.loads(saved.read_text(encoding="utf-8")), ["escolha guardada"]
@@ -96,14 +113,17 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict):
 
     # 2) a letra: banco local da LRCLIB + confirmação do colorcodedlyrics
     t = time.time()
-    ents, info = lrclib.entries(artist, title, duration)
+    ents, info = lrclib.entries(artist, title, duration, old_src.get("lrclib_ids"))
     rep["lrclib"] = info
     gate("Letra (existe)", len(ents) > 0, f"{len(ents)} letras sincronizadas aproveitáveis")
     cons = lrclib.consensus(ents)
     texts = [x for _, x in cons["ref"]]
-    pid = ccl.find_post(artist, title)
+    rep["fontes"] = {"audio_id": chosen["id"], "itunes_id": meta.get("itunes_id"), "lrclib_ids": sorted(lid for lid, _ in ents),
+                     "lrclib_referencia": cons["ref_id"]}
+    pid = old_src.get("colorcodedlyrics_post") if redo else ccl.find_post(artist, title)
     b = ccl.blocks(pid) if pid else {}
     conf = ccl.confirm(texts, b) if b else None
+    rep["fontes"]["colorcodedlyrics_post"] = pid
     rom_words, fan = ccl.fan_romanization(texts, b) if b else ([[w for w in x.split()] for x in texts], 0.0)
     if not b:  # sem post: romanização automática
         from korean_romanizer.romanizer import Romanizer
@@ -195,8 +215,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pedido"); ap.add_argument("--video", action="store_true")
     ap.add_argument("--itunes-id", type=int, help="a faixa exata escolhida no card 'É essa?'")
+    ap.add_argument("--refazer", action="store_true", help="refazer com as mesmas fontes da última rodada")
     a = ap.parse_args()
-    rep = run(a.pedido, a.video, a.itunes_id)
+    rep = run(a.pedido, a.video, a.itunes_id, a.refazer)
     for name, v in rep["verificacoes"].items():
         print(f"{'✅' if v['passou'] else '❌'} {name}: {v['detalhe']}")
     print(json.dumps({k: rep.get(k) for k in ("slug", "situacao", "parou_em", "total_s", "etapas_s")}, ensure_ascii=False))

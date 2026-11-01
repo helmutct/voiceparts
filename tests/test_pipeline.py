@@ -14,7 +14,7 @@ def base(monkeypatch, tmp_path):
     monkeypatch.setattr(official, "itunes", lambda q: META)
     monkeypatch.setattr(official, "choose", lambda meta, folder: (CHOSEN, ["ok"]))
     monkeypatch.setattr(pipeline, "audio_seconds", lambda p: 179.0)
-    monkeypatch.setattr(lrclib, "entries", lambda a, t, d: ([(i, LINES) for i in range(5)], {}))
+    monkeypatch.setattr(lrclib, "entries", lambda a, t, d, only_ids=None: ([(i, LINES) for i in range(5)], {}))
     monkeypatch.setattr(ccl, "find_post", lambda a, t: 1)
     monkeypatch.setattr(ccl, "blocks", lambda pid: {"Hangul": ["가나다"], "Romanization": ["ganada"]})
     monkeypatch.setattr(ccl, "confirm", lambda lines, b: 0.98)
@@ -33,7 +33,7 @@ def test_download_incompleto_para_na_hora(base):
 
 
 def test_sem_letra_para_na_hora(base):
-    base.setattr(lrclib, "entries", lambda a, t, d: ([], {}))
+    base.setattr(lrclib, "entries", lambda a, t, d, only_ids=None: ([], {}))
     rep = pipeline.run("aespa Supernova", video=False)
     assert rep["parou_em"] == "Letra (existe)"
 

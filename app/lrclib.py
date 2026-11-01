@@ -17,14 +17,17 @@ def parse(lrc: str) -> list[tuple[float, str]]:
     return out
 
 
-def entries(artist: str, title: str, duration: float) -> tuple[list, dict]:
-    """todas as letras sincronizadas da gravação, já sem versões erradas"""
+def entries(artist: str, title: str, duration: float, only_ids: list[int] | None = None) -> tuple[list, dict]:
+    """todas as letras sincronizadas da gravação, já sem versões erradas; com `only_ids`,
+    só as letras usadas antes (1.23)"""
     db = sqlite3.connect(f"file:{config.LRCLIB_DB}?mode=ro", uri=True)
     fts = f'artist_name_lower:"{artist.lower()}" AND name_lower:"{title.lower()}"'.replace("'", " ")
     rows = db.execute("""select l.id, t.name, l.synced_lyrics from tracks_fts f join tracks t on t.id = f.rowid
                          join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_synced_lyrics""", (fts,)).fetchall()
     korean = None
     out, why = [], {"versão": 0, "kana": 0, "fim fora do áudio": 0}
+    if only_ids is not None:
+        keep = set(only_ids); rows = [r for r in rows if r[0] in keep]
     for lid, name, lrc in rows:
         if is_other_version(name, title) or fuzz.partial_ratio(title.lower(), name.lower()) < 85:
             why["versão"] += 1; continue
