@@ -4,10 +4,12 @@ uso: uv run python -m app.holdout
 Nenhuma destas músicas foi usada para desenvolver ou ajustar o pipeline.
 """
 import json
+import subprocess
+import sys
 import time
 from collections import Counter
 
-from . import config, pipeline
+from . import config
 
 # congelada em 01/11/2026, no commit 784d153, antes de rodar qualquer uma
 HOLDOUT = [
@@ -21,14 +23,21 @@ HOLDOUT = [
 ]
 
 
+def run_isolated(q: str) -> dict:
+    """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas"""
+    p = subprocess.run([sys.executable, "-m", "app.pipeline", q], cwd=config.ROOT, capture_output=True, text=True, encoding="utf-8")
+    last = [line for line in p.stdout.splitlines() if line.startswith("{")]
+    slug = json.loads(last[-1]).get("slug") if last else None
+    if slug and (config.SONGS / slug / "relatorio.json").exists():
+        return json.loads((config.SONGS / slug / "relatorio.json").read_text(encoding="utf-8"))
+    return {"situacao": "erro", "parou_em": (p.stderr.strip().splitlines() or ["sem saída"])[-1][:160], "verificacoes": {}}
+
+
 def main():
     out = []
     for kind, q in HOLDOUT:
         t = time.time()
-        try:
-            rep = pipeline.run(q, video=False)
-        except Exception as e:  # um erro de programa também é resultado do teste
-            rep = {"situacao": "erro", "parou_em": f"{type(e).__name__}: {e}"[:120], "verificacoes": {}}
+        rep = run_isolated(q)
         failed = [k for k, v in rep.get("verificacoes", {}).items() if not v["passou"]]
         row = {"tipo": kind, "musica": q, "situacao": rep.get("situacao"), "parou_em": rep.get("parou_em"), "falhou": failed,
                "slug": rep.get("slug"), "s": round(time.time() - t)}

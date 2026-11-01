@@ -14,6 +14,15 @@ def heard_words(voice: np.ndarray, language: str = "korean") -> list[tuple[float
     from transformers import pipeline
 
     asr = pipeline("automatic-speech-recognition", model=config.WHISPER_MODEL, dtype=torch.float16, device="cuda:0")
+    # o tempo por palavra liga as atenções de todas as camadas, inclusive as do codificador
+    # (32 × 20 × 1500 × 1500), que ele não usa: a RAM ia a 7 GB e o sistema matava o processo.
+    # Sem elas, o resultado é idêntico e o pico cai para ~5 GB.
+    enc = asr.model.model.encoder; enc_forward = enc.forward
+
+    def encoder_without_attentions(*args, **kwargs):
+        kwargs["output_attentions"] = False
+        return enc_forward(*args, **kwargs)
+    enc.forward = encoder_without_attentions
     # sem repetição do Whisper: estourava a memória da placa (0.20)
     out = asr({"raw": voice, "sampling_rate": 16000}, chunk_length_s=30, batch_size=1, return_timestamps="word",
               generate_kwargs={"language": language, "temperature": 0.0, "num_beams": 1})
