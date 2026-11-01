@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import time
 
-from . import audit, ccl, config, lrclib, official, separate, separation_check, sync
+from . import audit, ccl, config, lrclib, net, official, separate, separation_check, sync
 from .align import load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
@@ -58,9 +58,14 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
         _run(rep, query, video, itunes_id, box, redo)
     except Stop as e:
         rep["parou_em"] = str(e)
+    except net.Unavailable as e:
+        # um serviço de fora não respondeu: nada foi decidido, a música volta para a fila (1.32)
+        rep["indisponivel"] = str(e)
     failed = [k for k, v in rep["verificacoes"].items() if not v["passou"]]
-    # não dá: parou numa bloqueante; quase pronta: só falhas de qualidade, que ela confere (2.17)
-    rep["situacao"] = "não dá" if rep.get("parou_em") else "quase pronta" if failed else "pronta"
+    # tentar depois: serviço fora do ar; não dá: parou numa bloqueante; quase pronta: só falhas de
+    # qualidade, que ela confere (2.17)
+    rep["situacao"] = ("tentar depois" if rep.get("indisponivel") else "não dá" if rep.get("parou_em")
+                       else "quase pronta" if failed else "pronta")
     rep["passou_tudo"] = not failed
     rep["total_s"] = round(time.time() - t0, 1)
     if "folder" in box:
@@ -244,7 +249,7 @@ def main():
     rep = run(a.pedido, a.video, a.itunes_id, a.refazer)
     for name, v in rep["verificacoes"].items():
         print(f"{'✅' if v['passou'] else '❌'} {name}: {v['detalhe']}")
-    print(json.dumps({k: rep.get(k) for k in ("slug", "situacao", "parou_em", "total_s", "etapas_s")}, ensure_ascii=False))
+    print(json.dumps({k: rep.get(k) for k in ("slug", "situacao", "parou_em", "indisponivel", "total_s", "etapas_s")}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

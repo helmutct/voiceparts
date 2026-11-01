@@ -6,9 +6,7 @@ import json
 import os
 import subprocess
 
-import requests
-
-from . import config
+from . import net
 from .identity import clean_title, key, same_artist
 
 
@@ -21,12 +19,10 @@ def fingerprint(audio_path) -> tuple[int, str]:
 def lookup(audio_path) -> list[dict]:
     """gravações com essa impressão digital: título, artistas, duração e a nota do AcoustID"""
     duration, fp = fingerprint(audio_path)
-    r = requests.post("https://api.acoustid.org/v2/lookup",
-                      data={"client": os.environ["ACOUSTID_API_KEY"], "duration": duration, "fingerprint": fp, "meta": "recordings", "format": "json"},
-                      headers={"User-Agent": config.USER_AGENT}, timeout=60)
-    d = r.json()
+    d, _ = net.get_json("AcoustID", "https://api.acoustid.org/v2/lookup", method="POST",
+                        data={"client": os.environ["ACOUSTID_API_KEY"], "duration": duration, "fingerprint": fp, "meta": "recordings", "format": "json"})
     if d.get("status") != "ok":
-        raise RuntimeError(f"AcoustID: {d.get('error')}")
+        raise net.Unavailable(f"AcoustID indisponível ({d.get('error')})")
     out = []
     for res in d.get("results", []):
         for rec in res.get("recordings", []) or []:

@@ -1,7 +1,13 @@
 import pytest
 import requests
 
-from app import ccl
+from app import ccl, net
+
+
+def _patch(monkeypatch, get):
+    """todo pedido passa pelo net (1.32): é lá que a rede é trocada pelo teste"""
+    monkeypatch.setattr(net.requests, "request", lambda method, url, **k: get(url, **k))
+    monkeypatch.setattr(net.time, "sleep", lambda s: None)
 
 
 class Resp:
@@ -13,15 +19,13 @@ class Resp:
 
 
 def test_rede_caida_e_indisponivel_e_nao_sem_post(monkeypatch):
-    monkeypatch.setattr(ccl.requests, "get", lambda *a, **k: (_ for _ in ()).throw(requests.ConnectionError()))
-    monkeypatch.setattr("time.sleep", lambda s: None)
+    _patch(monkeypatch, lambda *a, **k: (_ for _ in ()).throw(requests.ConnectionError()))
     with pytest.raises(ccl.Unavailable):
         ccl.find_post("TWICE", "FANCY")
 
 
 def test_resposta_lixo_e_indisponivel(monkeypatch):
-    monkeypatch.setattr(ccl.requests, "get", lambda *a, **k: Resp(503, ValueError("html")))
-    monkeypatch.setattr("time.sleep", lambda s: None)
+    _patch(monkeypatch, lambda *a, **k: Resp(503, ValueError("html")))
     with pytest.raises(ccl.Unavailable):
         ccl.find_post("TWICE", "FANCY")
 
@@ -35,7 +39,7 @@ def test_acha_pela_categoria_quando_a_busca_falha(monkeypatch):
         if url.endswith("/posts"):
             return Resp(200, [{"id": 130951, "title": {"rendered": "TWICE &#8211; FANCY"}}], {"X-WP-TotalPages": "1"})
         raise AssertionError(url)
-    monkeypatch.setattr(ccl.requests, "get", get)
+    _patch(monkeypatch, get)
     assert ccl.find_post("TWICE", "FANCY") == 130951
 
 
@@ -44,7 +48,7 @@ def test_site_respondeu_e_nao_tem_o_post(monkeypatch):
         if url.endswith("/posts"):
             return Resp(200, [], {"X-WP-TotalPages": "1"})
         return Resp(200, [])
-    monkeypatch.setattr(ccl.requests, "get", get)
+    _patch(monkeypatch, get)
     assert ccl.find_post("TWICE", "FANCY") is None
 
 

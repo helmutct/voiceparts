@@ -3,11 +3,11 @@ import html
 import re
 from html.parser import HTMLParser
 
-import requests
 from rapidfuzz import fuzz
 from rapidfuzz.distance import Levenshtein
 
-from . import config
+from . import net
+from .net import Unavailable  # o mesmo "indisponível" de todos os serviços (1.32)
 from .identity import HANGUL, key, nfc
 
 API = "https://colorcodedlyrics.com/wp-json/wp/v2"
@@ -34,26 +34,9 @@ def _same_post(title: str, artist: str, song: str) -> bool:
     return _bare(a) in _names(artist) and _bare(b) == _bare(song)
 
 
-class Unavailable(Exception):
-    """o site não respondeu direito: não sabemos se o post existe (1.25)"""
-
-
 def _get(path: str, **params):
-    """pedido ao site com novas tentativas; falha vira Unavailable, nunca "não existe" """
-    import time
-    last = None
-    for attempt in range(4):
-        try:
-            r = requests.get(f"{API}/{path}", params=params, headers={"User-Agent": config.USER_AGENT}, timeout=60)
-            if r.status_code == 200:
-                data = r.json()
-                if isinstance(data, (list, dict)):
-                    return data, r.headers
-            last = f"HTTP {r.status_code}"
-        except (requests.RequestException, ValueError) as e:
-            last = type(e).__name__
-        time.sleep(3 * (attempt + 1))
-    raise Unavailable(f"colorcodedlyrics indisponível ({last})")
+    """pedido ao site com novas tentativas; falha vira Unavailable, nunca "não existe" (1.25)"""
+    return net.get_json("colorcodedlyrics", f"{API}/{path}", params)
 
 
 def find_post(artist: str, title: str) -> int | None:

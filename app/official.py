@@ -1,13 +1,10 @@
 """Achar a gravação oficial (1.2, 0.15, 1.16, 1.16b): os nomes buscam candidatos, o som decide."""
 import json
 import shutil
-import subprocess
 import urllib.parse
 from pathlib import Path
 
-import requests
-
-from . import config, fingerprint
+from . import fingerprint, net
 from .identity import clean_artist, clean_title, is_other_version, key, same_artist
 
 MV = ("m/v", " mv", "music video", "performance", "dance practice", "teaser", "making", "reaction")
@@ -23,9 +20,8 @@ def itunes(query: str) -> dict | None:
     items = []
     # a loja da Coreia não responde; a dos EUA tem o K-pop, e BR/JP ficam de reserva
     for country in ("US", "BR", "JP"):
-        r = requests.get("https://itunes.apple.com/search", params={"term": query, "entity": "song", "limit": 10, "country": country},
-                         headers={"User-Agent": config.USER_AGENT}, timeout=30)
-        items = [x for x in r.json().get("results", []) if not is_other_version(x.get("trackName", ""), query)]
+        body, _ = net.get_json("iTunes", "https://itunes.apple.com/search", {"term": query, "entity": "song", "limit": 10, "country": country})
+        items = [x for x in body.get("results", []) if not is_other_version(x.get("trackName", ""), query)]
         if items:
             break
     return _meta(items[0]) if items else None
@@ -34,17 +30,25 @@ def itunes(query: str) -> dict | None:
 def itunes_track(track_id: int) -> dict | None:
     """a faixa exata que ela escolheu no card "É essa?" (1.16b)"""
     for country in ("US", "BR", "JP"):
-        r = requests.get("https://itunes.apple.com/lookup", params={"id": track_id, "country": country},
-                         headers={"User-Agent": config.USER_AGENT}, timeout=30)
-        res = [x for x in r.json().get("results", []) if x.get("kind") == "song"]
+        body, _ = net.get_json("iTunes", "https://itunes.apple.com/lookup", {"id": track_id, "country": country})
+        res = [x for x in body.get("results", []) if x.get("kind") == "song"]
         if res:
             return _meta(res[0])
     return None
 
 
 def _ytdlp(*args: str) -> list[str]:
-    out = subprocess.run(["yt-dlp", "--no-warnings", *args], capture_output=True, text=True, encoding="utf-8", timeout=300)
+    """yt-dlp com novas tentativas; YouTube fora do ar vira `net.Unavailable`, nunca "nenhum resultado" (1.32)"""
+    out = net.run("YouTube", ["yt-dlp", "--no-warnings", *args])
     return [line for line in out.stdout.splitlines() if line.strip()]
+
+
+def _ytdlp_item(*args: str) -> list[str]:
+    """dados de UM vídeo: se ele estiver indisponível (privado, removido), só pula o candidato"""
+    try:
+        return _ytdlp(*args)
+    except net.Unavailable:
+        return []
 
 
 def candidates(meta: dict):
@@ -60,7 +64,7 @@ def candidates(meta: dict):
             if vid in seen:
                 continue
             seen.add(vid)
-            info = _ytdlp("--skip-download", "--print", "%(.{id,title,track,channel,artists,duration,album})j", f"https://music.youtube.com/watch?v={vid}")
+            info = _ytdlp_item("--skip-download", "--print", "%(.{id,title,track,channel,artists,duration,album})j", f"https://music.youtube.com/watch?v={vid}")
             if not info:
                 continue
             d = json.loads(info[-1])
@@ -94,8 +98,8 @@ def choose(meta: dict, folder: Path, check=fingerprint.check, download=download_
         path = download(d["id"], work / f"{d['id']}.m4a")
         try:
             status, detail = check(path, meta["title"], meta["artist"], meta["duration"])
-        except Exception as e:  # AcoustID fora do ar: sem dados
-            status, detail = "sem dados", f"AcoustID indisponível ({e})"
+        except net.Unavailable as e:  # AcoustID fora do ar: não decide pelo som; vale a regra dos nomes, registrada
+            status, detail = "sem dados", str(e)
         log.append(f"{d['id']} ({d.get('channel')}, {d.get('duration')}s): {status} — {detail}")
         if status == "confirmada":
             chosen = {**d, "identidade": "som"}

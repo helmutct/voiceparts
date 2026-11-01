@@ -57,6 +57,11 @@ def main():
     any_worse = False
     for q in PLACAR:
         rep = pipeline.run(q, video=False)
+        if rep["situacao"] == "tentar depois":
+            # serviço fora do ar: não deu para conferir; nem compara nem vira referência (1.32)
+            any_worse = True
+            print(f"⏳ {q:24} não deu para conferir: {rep['indisponivel']}")
+            continue
         slug = rep.get("slug"); folder = config.SONGS / slug
         ref = REF / slug
         new_song = json.loads((folder / "song.json").read_text(encoding="utf-8")) if (folder / "song.json").exists() else {}
