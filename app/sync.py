@@ -12,6 +12,22 @@ def _voice_on(voice: np.ndarray) -> np.ndarray:
     return db > np.percentile(db, 95) - 25
 
 
+def degradations(lines: list[dict], counts: list[int]) -> dict:
+    """cada plano B contado (1.20)"""
+    words = [w for l in lines for w in l.get("words") or []]
+    return {
+        "palavras_sem_medida_pct": round(100 * sum(w is None for w in words) / max(1, len(words)), 1),
+        "frases_sem_fim_medido_pct": round(100 * sum("sungEnd" not in l for l in lines) / max(1, len(lines)), 1),
+        "frases_com_menos_de_3_versoes": sum(1 for c in counts if c < 3),
+        "palavras_com_sustentacao": sum(1 for w in words if w and len(w) > 2),
+    }
+
+
+def degraded(d: dict) -> bool:
+    """plano B demais para a música passar"""
+    return d["palavras_sem_medida_pct"] > 20
+
+
 def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[str]], heard) -> tuple[list[dict], dict]:
     ref, cs = cons["ref"], cons["cons"]
     texts = [t for _, t in ref]
@@ -106,6 +122,8 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
         "frases": len(lines), "frases_duvidosas": len(doubts), "pct_duvidosas": round(100 * len(doubts) / max(len(lines), 1), 1),
         "pessoas_discordam": len(human_weak), "resolvidas_pelas_maquinas": len(resolved),
         # o alinhador concorda com o texto? (1.18) letra certa ~0,14–0,19, letra errada ~0,02–0,03
+        # degradações (1.20): cada plano B contado
+        "degradacoes": degradations(lines, cons["count"]),
         "confianca_alinhador": round(float(np.median([c for c in line_conf if c is not None] or [0.0])), 3),
         "fim_medido": sum("sungEnd" in l for l in lines),
         "palavras_conferidas": len(err_m),

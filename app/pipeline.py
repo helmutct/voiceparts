@@ -117,6 +117,10 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
                                               f"pessoas discordam em {m['pessoas_discordam']}, {m['resolvidas_pelas_maquinas']} resolvidas pelo alinhamento + Whisper")
     gate("Confiança do alinhador", m["confianca_alinhador"] >= 0.08,
          f"nota mediana {m['confianca_alinhador']:.2f} (letra certa ~0,14–0,19; letra errada ~0,02–0,03; limite 0,08)")
+    dg = m["degradacoes"]
+    gate("Degradações", not sync.degraded(dg),
+         f"palavras sem medida {dg['palavras_sem_medida_pct']}% (limite 20%); frases sem fim medido {dg['frases_sem_fim_medido_pct']}%; "
+         f"frases com menos de 3 versões {dg['frases_com_menos_de_3_versoes']}; sustentações {dg['palavras_com_sustentacao']}")
     gate("Palavras", m["palavras_le_025s"] >= 80 and m["palavras_le_025s"] > m["palavras_uniforme_le_025s"],
          f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas")
     done("sincronia", t)
