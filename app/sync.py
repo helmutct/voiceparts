@@ -23,7 +23,7 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
     version = float(np.median([g - c for (g, _), c in zip(glob, cs) if g is not None]))
 
     on = _voice_on(voice)
-    lines, doubts = [], []
+    lines, doubts, line_conf = [], [], []
     for i, txt in enumerate(texts):
         nxt = starts[i + 1] if i + 1 < len(starts) else duration
         g0, g1 = glob[i]
@@ -35,6 +35,8 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
             line["sungEnd"] = round(g1, 3)
         # 3) cada palavra, só dentro da janela da frase
         words = al.words(txt, starts[i], line.get("sungEnd", line["end"]))
+        wc = [c for c in al.last_conf if c is not None]
+        line_conf.append(float(np.mean(wc)) if wc else None)
         # 4) sustentação: a voz continua depois do fim marcado da palavra
         for k, wt in enumerate(words):
             if not wt:
@@ -103,6 +105,8 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
         "versao_s": round(version, 2),
         "frases": len(lines), "frases_duvidosas": len(doubts), "pct_duvidosas": round(100 * len(doubts) / max(len(lines), 1), 1),
         "pessoas_discordam": len(human_weak), "resolvidas_pelas_maquinas": len(resolved),
+        # o alinhador concorda com o texto? (1.18) letra certa ~0,14–0,19, letra errada ~0,02–0,03
+        "confianca_alinhador": round(float(np.median([c for c in line_conf if c is not None] or [0.0])), 3),
         "fim_medido": sum("sungEnd" in l for l in lines),
         "palavras_conferidas": len(err_m),
         "palavras_le_025s": round(float(np.mean(em <= 0.25)) * 100, 1),
