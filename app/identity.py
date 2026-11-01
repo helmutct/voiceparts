@@ -26,17 +26,24 @@ def latinize(s: str) -> str:
 
 
 def key(s: str) -> str:
-    """só letras e números, minúsculas, para comparar textos"""
-    return re.sub(r"[^0-9a-z가-힣]", "", nfc(s).lower())
+    """só letras e números (de qualquer alfabeto), minúsculas e sem acento, para comparar textos.
+    Kanji e kana contam (antes viravam "", e dois títulos japoneses quaisquer ficavam iguais, 1.33);
+    "Pokémon" = "Pokemon"; "ＯＭＧ" = "OMG"."""
+    t = unicodedata.normalize("NFKD", nfc(s).lower())
+    # tira só os acentos latinos (U+0300–036F); o dakuten do kana (U+3099) muda a palavra e fica
+    t = unicodedata.normalize("NFC", "".join(c for c in t if not "\u0300" <= c <= "\u036f"))
+    return "".join(c for c in t if c.isalnum())
 
 
 def clean_title(title: str) -> str:
     t = nfc(title)
-    quoted = re.search(r"['‘’\"“”]([^'‘’\"“”]+)['‘’\"“”]", t)
+    # o nome entre aspas ("aespa 'Supernova' MV"): aspa que abre depois de espaço e fecha antes de
+    # espaço ou pontuação; o apóstrofo de "Don't … It's" não é aspa (1.33)
+    quoted = re.search(r"(?:^|(?<=\s))['‘\"“]([^'‘’\"“”]{2,})['’\"”](?=\s|$|[^\w])", t)
     if quoted:
         t = quoted.group(1)
     t = t.split("|")[0]
-    t = re.sub(r"\[[^\]]*\]|\([^)]*(feat|prod|with)[^)]*\)", "", t, flags=re.I)
+    t = re.sub(r"\[[^\]]*\]|\([^)]*\b(feat|prod|with)\b[^)]*\)", "", t, flags=re.I)
     t = re.sub(r"\b(official|m/?v|mv|audio|video|lyric[s]?|eng sub|hd|4k)\b", "", t, flags=re.I)
     return re.sub(r"\s+", " ", t).strip(" -–")
 
@@ -59,6 +66,40 @@ def same_artist(itunes_artist: str, youtube_artists: list[str]) -> bool:
     want = artist_parts(itunes_artist)
     got = {p for a in youtube_artists if a for p in artist_parts(a)}
     return bool(want) and want[0] in got
+
+
+def words(s: str) -> str:
+    """o nome limpo como palavras comparáveis: " supernova " """
+    return " " + " ".join(k for k in (key(w) for w in clean_title(s).split()) if k) + " "
+
+
+def same_title(a: str, b: str) -> bool:
+    """o mesmo nome de música; nome vazio (só símbolos) nunca é igual a nada (1.33)"""
+    ka = key(clean_title(a))
+    return bool(ka) and ka == key(clean_title(b))
+
+
+def title_in(title: str, name: str) -> bool:
+    """o nome da música aparece inteiro, palavra por palavra, em `name` ("ETA" não está em "Beta")"""
+    w = words(title)
+    return w.strip() != "" and w in words(name)
+
+
+BRACKETS = r"\([^)]*\)|\[[^\]]*\]|「[^」]*」|<[^>]*>"
+
+
+def same_song_name(name: str, title: str) -> bool:
+    """o nome de uma letra da LRCLIB é desta música? Tolera o lixo dos arquivos ("01. aespa - Supernova",
+    "UNFORGIVEN ft. Nile Rodgers", "IDOL 「アイドル」"), mas não outra música ("Feel So Fine" não é
+    "Fine") nem outra versão ("Perfect Duet") (1.33)"""
+    whole = n = unicodedata.normalize("NFKC", nfc(name))
+    n = re.sub(r"^\s*\d{1,4}\s*[.\-_)]*\s*", "", n)  # número da faixa
+    n = re.sub(r"\([^)]*$", "", n)  # parêntese que não fecha: "UNFORGIVEN (feat"
+    n = re.sub(r"\s+(feat\.?|ft\.?)\s.*$", "", n, flags=re.I)
+    names = [whole]  # "3D", "2002", "7 rings": o número é o nome
+    for p in [n, *re.split(r"\s+[-–|]\s+", n)]:  # "aespa - Spicy", "C | Cookie", "アイドル - Idol"
+        names += [p, re.sub(BRACKETS, " ", p), *(x.strip("()[]「」<>") for x in re.findall(BRACKETS, p))]
+    return any(same_title(x, title) for x in names)
 
 
 def is_other_version(name: str, wanted: str = "") -> bool:

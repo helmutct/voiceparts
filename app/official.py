@@ -5,7 +5,7 @@ import urllib.parse
 from pathlib import Path
 
 from . import fingerprint, net
-from .identity import clean_artist, clean_title, is_other_version, key, same_artist
+from .identity import clean_artist, clean_title, is_other_version, same_artist, same_title, title_in
 
 MV = ("m/v", " mv", "music video", "performance", "dance practice", "teaser", "making", "reaction")
 
@@ -79,7 +79,7 @@ def candidates(meta: dict):
 def name_rule(meta: dict, d: dict) -> bool:
     """a regra conservadora da 1.16: artista, nome e duração (±2 s) batendo"""
     name = d.get("name") or d.get("track") or d.get("title") or ""
-    same = key(clean_title(name)) == key(clean_title(meta["title"])) or key(clean_title(meta["title"])) in key(name)
+    same = same_title(name, meta["title"]) or title_in(meta["title"], name)
     artist_ok = same_artist(meta["artist"], [d.get("channel") or "", *(d.get("artists") or [])])
     return same and artist_ok and abs((d.get("duration") or 0) - meta["duration"]) <= 2
 

@@ -6,7 +6,7 @@ import numpy as np
 from rapidfuzz import fuzz
 
 from . import config
-from .identity import HANGUL, KANA, is_other_version, key, latinize, nfc
+from .identity import HANGUL, KANA, is_other_version, key, latinize, nfc, same_song_name
 
 
 def parse(lrc: str) -> list[tuple[float, str]]:
@@ -29,7 +29,7 @@ def entries(artist: str, title: str, duration: float, only_ids: list[int] | None
     if only_ids is not None:
         keep = set(only_ids); rows = [r for r in rows if r[0] in keep]
     for lid, name, lrc in rows:
-        if is_other_version(name, title) or fuzz.partial_ratio(title.lower(), name.lower()) < 85:
+        if is_other_version(name, title) or not same_song_name(name, title):
             why["versão"] += 1; continue
         if KANA.search(lrc):
             why["kana"] += 1; continue
