@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import time
 
-from . import audit, ccl, config, lrclib, official, separate, sync
+from . import audit, ccl, config, lrclib, official, separate, separation_check, sync
 from .align import load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
@@ -54,7 +54,7 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
             saved.write_text(json.dumps(chosen, ensure_ascii=False), encoding="utf-8")
             # áudio trocado: o que foi feito a partir do antigo não vale mais
             if old_id and old_id != chosen["id"]:
-                for f in ("audio.wav", "vocals.flac", "instrumental.flac", "whisper.json", "song.json"):
+                for f in ("audio.wav", "vocals.flac", "instrumental.flac", "whisper.json", "song.json", "separacao.json"):
                     (folder / f).unlink(missing_ok=True)
                 log.append(f"áudio trocado ({old_id} → {chosen['id']}): separação e Whisper refeitos")
     rep["musica"] = {**meta, "audio": chosen, "candidatos": log}
@@ -88,6 +88,14 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
     # 3) voz isolada
     t = time.time()
     vocals, inst = separate.separate(folder)
+    # contrato da separação (1.19): voz que vazou no instrumental, guardado por música
+    sep_cache = folder / "separacao.json"
+    if sep_cache.exists():
+        leak = json.loads(sep_cache.read_text(encoding="utf-8"))["vazamento_db"]
+    else:
+        leak = separation_check.leakage_db(inst, vocals)
+        sep_cache.write_text(json.dumps({"vazamento_db": leak}), encoding="utf-8")
+    gate("Separação (vazamento)", leak <= -13, f"voz que o separador ainda acha no instrumental: {leak:.1f} dB (limite −13 dB)")
     done("separação", t)
 
     # 4) sincronia (frases e palavras) com o Whisper como juiz
@@ -102,6 +110,8 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
         cache.write_text(json.dumps(heard, ensure_ascii=False), encoding="utf-8")
     lines, m = sync.build(cons, voice, duration, rom_words, heard)
     rep["sincronia"] = m
+    pres = separation_check.presence(voice, lines)
+    gate("Separação (presença)", pres >= 0.65, f"voz soando em {pres * 100:.0f}% do tempo das frases (limite 65%)")
     gate("Versão", abs(m["versao_s"]) <= 0.5, f"alinhamento − consenso: {m['versao_s']:+.2f}s")
     gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%); "
                                               f"pessoas discordam em {m['pessoas_discordam']}, {m['resolvidas_pelas_maquinas']} resolvidas pelo alinhamento + Whisper")
