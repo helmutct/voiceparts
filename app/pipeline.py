@@ -27,10 +27,38 @@ def primary_artist(credit: str) -> str:
     return clean_artist(re.split(r"\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b)\s*", credit, flags=re.I)[0])
 
 
+class Stop(Exception):
+    """uma verificação bloqueante falhou: a linha para aqui (1.22)"""
+
+
+def audio_seconds(path) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+    return float(out.stdout.strip() or 0)
+
+
 def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
     t0 = time.time()
     rep = {"pedido": query, "verificacoes": {}, "etapas_s": {}}
-    gate = lambda name, ok, detail: rep["verificacoes"].__setitem__(name, {"passou": bool(ok), "detalhe": detail})
+    box = {}
+    try:
+        _run(rep, query, video, itunes_id, box)
+    except Stop as e:
+        rep["parou_em"] = str(e)
+    failed = [k for k, v in rep["verificacoes"].items() if not v["passou"]]
+    # não dá: parou numa bloqueante; quase pronta: só falhas de qualidade, que ela confere (2.17)
+    rep["situacao"] = "não dá" if rep.get("parou_em") else "quase pronta" if failed else "pronta"
+    rep["passou_tudo"] = not failed
+    rep["total_s"] = round(time.time() - t0, 1)
+    if "folder" in box:
+        (box["folder"] / "relatorio.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    return rep
+
+
+def _run(rep: dict, query: str, video: bool, itunes_id, box: dict):
+    def gate(name, ok, detail, blocking=True):
+        rep["verificacoes"][name] = {"passou": bool(ok), "detalhe": detail, "bloqueante": blocking}
+        if blocking and not ok:
+            raise Stop(name)
 
     def done(step, t):
         rep["etapas_s"][step] = round(time.time() - t, 1)
@@ -39,10 +67,11 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
     t = time.time()
     meta = official.itunes_track(itunes_id) if itunes_id else official.itunes(query)
     if not meta:
-        gate("Áudio", False, "não achei a música no iTunes"); return rep
+        gate("Áudio", False, "não achei a música no iTunes")
     artist = primary_artist(meta["artist"]); title = clean_title(meta["title"])
     slug = slugify(f"{artist}-{title}")
     folder = config.SONGS / slug
+    folder.mkdir(parents=True, exist_ok=True); box["folder"] = folder; rep["slug"] = slug
     saved = folder / "escolha.json"
     if saved.exists() and (folder / "audio.m4a").exists():
         chosen, log = json.loads(saved.read_text(encoding="utf-8")), ["escolha guardada"]
@@ -60,17 +89,16 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
     rep["musica"] = {**meta, "audio": chosen, "candidatos": log}
     gate("Áudio", chosen, (f"{chosen['id']} ({chosen.get('channel')}, {chosen['duration']}s × iTunes {meta['duration']:.1f}s), "
                            f"identidade por {chosen['identidade']}") if chosen else "nenhum áudio oficial confirmado")
-    if not chosen:
-        return rep
     duration = float(chosen["duration"])
+    got = audio_seconds(folder / "audio.m4a")
+    gate("Download", abs(got - duration) <= 1, f"arquivo com {got:.1f}s × {duration:.0f}s esperados")
     done("áudio", t)
 
     # 2) a letra: banco local da LRCLIB + confirmação do colorcodedlyrics
     t = time.time()
     ents, info = lrclib.entries(artist, title, duration)
     rep["lrclib"] = info
-    if len(ents) < 3:
-        gate("Letra", False, f"só {len(ents)} letras sincronizadas aproveitáveis"); return rep
+    gate("Letra (existe)", len(ents) > 0, f"{len(ents)} letras sincronizadas aproveitáveis")
     cons = lrclib.consensus(ents)
     texts = [x for _, x in cons["ref"]]
     pid = ccl.find_post(artist, title)
@@ -80,9 +108,12 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
     if not b:  # sem post: romanização automática
         from korean_romanizer.romanizer import Romanizer
         rom_words = [[Romanizer(w).romanize() if HANGUL.search(w) else w for w in x.split()] for x in texts]
-    gate("Letra", conf is not None and conf >= 0.9 and cons["versions_kept"] >= 3,
-         f"{cons['versions_kept']} sincronizações independentes da mesma versão ({cons['copies']} cópias descartadas), texto igual {cons['same_text']:.0f}%; colorcodedlyrics "
-         + (f"post {pid}, semelhança {conf:.2f}, romanização dos fãs em {fan * 100:.0f}% das palavras" if b else "sem post"))
+    detail = (f"{cons['versions_kept']} sincronizações independentes da mesma versão ({cons['copies']} cópias descartadas), texto igual {cons['same_text']:.0f}%; colorcodedlyrics "
+              + (f"post {pid}, semelhança {conf:.2f}, romanização dos fãs em {fan * 100:.0f}% das palavras" if b else "sem post"))
+    # a letra contradiz a segunda fonte: provavelmente é outra música (bloqueia)
+    gate("Letra (não contradiz)", conf is None or conf >= 0.9, detail)
+    # sem segunda fonte, ou poucas versões: dúvida, ela confirma "É essa a letra?" (4.2, 4.5)
+    gate("Letra (confirmada)", conf is not None and cons["versions_kept"] >= 3, detail, blocking=False)
     done("letra", t)
 
     # 3) voz isolada
@@ -113,16 +144,18 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
     pres = separation_check.presence(voice, lines)
     gate("Separação (presença)", pres >= 0.65, f"voz soando em {pres * 100:.0f}% do tempo das frases (limite 65%)")
     gate("Versão", abs(m["versao_s"]) <= 0.5, f"alinhamento − consenso: {m['versao_s']:+.2f}s")
+    probs = sync.time_problems(lines, duration)
+    gate("Tempos", not probs, "; ".join(probs[:3]) or "em ordem e dentro do áudio")
     gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%); "
-                                              f"pessoas discordam em {m['pessoas_discordam']}, {m['resolvidas_pelas_maquinas']} resolvidas pelo alinhamento + Whisper")
+                                              f"pessoas discordam em {m['pessoas_discordam']}, {m['resolvidas_pelas_maquinas']} resolvidas pelo alinhamento + Whisper", blocking=False)
     gate("Confiança do alinhador", m["confianca_alinhador"] >= 0.08,
          f"nota mediana {m['confianca_alinhador']:.2f} (letra certa ~0,14–0,19; letra errada ~0,02–0,03; limite 0,08)")
     dg = m["degradacoes"]
     gate("Degradações", not sync.degraded(dg),
          f"palavras sem medida {dg['palavras_sem_medida_pct']}% (limite 20%); frases sem fim medido {dg['frases_sem_fim_medido_pct']}%; "
-         f"frases com menos de 3 versões {dg['frases_com_menos_de_3_versoes']}; sustentações {dg['palavras_com_sustentacao']}")
+         f"frases com menos de 3 versões {dg['frases_com_menos_de_3_versoes']}; sustentações {dg['palavras_com_sustentacao']}", blocking=False)
     gate("Palavras", m["palavras_le_025s"] >= 80 and m["palavras_le_025s"] > m["palavras_uniforme_le_025s"],
-         f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas")
+         f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas", blocking=False)
     done("sincronia", t)
 
     # 5) arquivos do vídeo e o teste da tela
@@ -157,12 +190,6 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
         gate("Arquivo", all(s == 0 for s in starts) and max(durs) - min(durs) < 0.2, " | ".join(probe))
         done("vídeo", t)
 
-    rep["slug"] = slug
-    rep["passou_tudo"] = all(v["passou"] for v in rep["verificacoes"].values())
-    rep["total_s"] = round(time.time() - t0, 1)
-    (folder / "relatorio.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
-    return rep
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -172,7 +199,7 @@ def main():
     rep = run(a.pedido, a.video, a.itunes_id)
     for name, v in rep["verificacoes"].items():
         print(f"{'✅' if v['passou'] else '❌'} {name}: {v['detalhe']}")
-    print(json.dumps({k: rep.get(k) for k in ("slug", "passou_tudo", "total_s", "etapas_s")}, ensure_ascii=False))
+    print(json.dumps({k: rep.get(k) for k in ("slug", "situacao", "parou_em", "total_s", "etapas_s")}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -12,6 +12,22 @@ def _voice_on(voice: np.ndarray) -> np.ndarray:
     return db > np.percentile(db, 95) - 25
 
 
+def time_problems(lines: list[dict], duration: float) -> list[str]:
+    """contrato dos tempos (1.22): frases em ordem, com fim depois do início, dentro do áudio"""
+    out = []
+    for i, l in enumerate(lines):
+        end = l.get("sungEnd", l["end"])
+        if not (0 <= l["start"] < end <= duration + 0.5):
+            out.append(f"frase {i}: {l['start']:.2f}-{end:.2f}s fora do áudio ou sem duração")
+        if i and l["start"] < lines[i - 1]["start"] - 0.05:
+            out.append(f"frase {i} começa antes da anterior")
+        for w in l.get("words") or []:
+            if w and not (l["start"] - 0.5 <= w[0] <= w[1] <= end + 1.5):
+                out.append(f"frase {i}: palavra {w[0]:.2f}-{w[1]:.2f}s fora da frase")
+                break
+    return out
+
+
 def degradations(lines: list[dict], counts: list[int]) -> dict:
     """cada plano B contado (1.20)"""
     words = [w for l in lines for w in l.get("words") or []]
