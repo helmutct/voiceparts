@@ -137,7 +137,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         from korean_romanizer.romanizer import Romanizer
         rom_words = [[Romanizer(w).romanize() if HANGUL.search(w) else w for w in x.split()] for x in texts]
     detail = (f"{cons['versions_kept']} sincronizações independentes da mesma versão ({cons['copies']} cópias descartadas), texto igual {cons['same_text']:.0f}%; colorcodedlyrics "
-              + (f"post {pid}, semelhança {conf:.2f}, romanização dos fãs em {fan * 100:.0f}% das palavras" if b else ccl_state))
+              + ((f"post {pid}, semelhança {conf:.2f}" if conf is not None else f"post {pid} sem bloco de letra comparável")
+                 + f", romanização dos fãs em {fan * 100:.0f}% das palavras" if b else ccl_state))
     # a letra contradiz a segunda fonte: provavelmente é outra música (bloqueia)
     gate("Letra (não contradiz)", conf is None or conf >= 0.9, detail)
     # sem segunda fonte, ou poucas versões: dúvida, ela confirma "É essa a letra?" (4.2, 4.5)

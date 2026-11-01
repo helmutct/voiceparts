@@ -51,3 +51,17 @@ def test_site_respondeu_e_nao_tem_o_post(monkeypatch):
 def test_sigla_do_grupo():
     assert ccl._same_post("TXT (투모로우바이투게더) &#8211; Sugar Rush Ride", "TOMORROW X TOGETHER", "Sugar Rush Ride")
     assert not ccl._same_post("TWS (투어스) &#8211; Sugar Rush Ride", "TOMORROW X TOGETHER", "Sugar Rush Ride")
+
+
+def test_musica_em_ingles_compara_com_o_bloco_english():
+    lines = ["Me and my girlies, we gon' party 'til it's early", "Got me feeling otherworldly tonight"]
+    b = {"English": ["Me and my girlies, we gon' party 'til it's early", "Got me feeling otherworldly tonight"], "Credits": ["x"]}
+    assert ccl.confirm(lines, b) > 0.95
+
+
+def test_sem_bloco_comparavel_e_sem_dados_nao_contradicao():
+    assert ccl.confirm(["Got me feeling otherworldly tonight"], {"Credits": ["Lyrics: x"], "Translation": ["y"]}) is None
+
+
+def test_letra_de_outra_musica_contradiz():
+    assert ccl.confirm(["Got me feeling otherworldly tonight"], {"English": ["Shake it off, shake it off"]}) < 0.5

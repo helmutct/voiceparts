@@ -101,14 +101,22 @@ def blocks(post_id: int) -> dict[str, list[str]]:
     return out
 
 
-def confirm(lrc_lines: list[str], b: dict) -> float:
-    """semelhança entre a letra da LRCLIB e a do colorcodedlyrics: Hangul, ou inglês se a música não tem Hangul"""
+# blocos que não são a letra cantada
+NOT_LYRICS = ("translation", "credits", "tradução")
+
+
+def confirm(lrc_lines: list[str], b: dict) -> float | None:
+    """semelhança entre a letra da LRCLIB e a do colorcodedlyrics: pelo Hangul, ou pelo texto
+    latino se a música não tem Hangul (o bloco pode se chamar Romanization, English…).
+    None = o post não tem um bloco com que comparar: sem dados, não contradição (1.30)."""
     lrc = " ".join(lrc_lines)
     if HANGUL.search(lrc) and b.get("Hangul"):
         h = lambda s: "".join(HANGUL.findall(nfc(s)))
         return Levenshtein.normalized_similarity(h(" ".join(b["Hangul"])), h(lrc))
-    src = b.get("Romanization") or b.get("Hangul") or []
-    return Levenshtein.normalized_similarity(key(" ".join(src)), key(lrc))
+    blocks = [v for k, v in b.items() if v and not any(n in k.lower() for n in NOT_LYRICS)]
+    if not blocks:
+        return None
+    return max(Levenshtein.normalized_similarity(key(" ".join(v)), key(lrc)) for v in blocks)
 
 
 def fan_romanization(lrc_lines: list[str], b: dict) -> tuple[list[list[str]], float]:
