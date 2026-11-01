@@ -177,14 +177,29 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     gate("Tempos", not probs, "; ".join(probs[:3]) or "em ordem e dentro do áudio")
     gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%); "
                                               f"pessoas discordam em {m['pessoas_discordam']}, {m['resolvidas_pelas_maquinas']} resolvidas pelo alinhamento + Whisper", blocking=False)
-    gate("Confiança do alinhador", m["confianca_alinhador"] >= 0.08,
-         f"nota mediana {m['confianca_alinhador']:.2f} (letra certa ~0,14–0,19; letra errada ~0,02–0,03; limite 0,08)")
+    # três zonas, dos limites medidos em 11 músicas (1.31): letra errada ≤ 0,048, letra certa ≥ 0,106
+    conf_a = m["confianca_alinhador"]
+    detail_a = f"nota mediana {conf_a:.2f} (medido: letra errada até 0,048; letra certa a partir de 0,106)"
+    gate("Confiança do alinhador", conf_a >= 0.05, detail_a + "; abaixo de 0,05 a letra é de outra música ou versão")
+    gate("Confiança do alinhador (alta)", conf_a >= 0.10, detail_a + "; entre 0,05 e 0,10 ela confirma a letra", blocking=False)
     dg = m["degradacoes"]
     gate("Degradações", not sync.degraded(dg),
          f"palavras sem medida {dg['palavras_sem_medida_pct']}% (limite 20%); frases sem fim medido {dg['frases_sem_fim_medido_pct']}%; "
          f"frases com menos de 3 versões {dg['frases_com_menos_de_3_versoes']}; sustentações {dg['palavras_com_sustentacao']}", blocking=False)
-    gate("Palavras", m["palavras_le_025s"] >= 80 and m["palavras_le_025s"] > m["palavras_uniforme_le_025s"],
-         f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas", blocking=False)
+    # a meta não pode passar do que o juiz consegue medir nesta música (1.31): se o Whisper só
+    # acerta 75% contra as pessoas, ninguém tira 80% contra ele. Com poucas frases de referência
+    # (< 8), vale a meta fixa de 80%.
+    jz = m["juiz_le_025s"] if (m["juiz_frases_referencia"] or 0) >= 8 else None
+    goal = min(80.0, jz - 5) if jz is not None else 80.0
+    # juiz fraco nesta música (rap, muito efeito): ele não confere as palavras de verdade, então a
+    # segunda prova tem de ser a nota do alinhador (princípio 1)
+    weak_judge = jz is not None and jz < 60
+    ok_words = m["palavras_le_025s"] >= goal and m["palavras_le_025s"] > m["palavras_uniforme_le_025s"] and (not weak_judge or conf_a >= 0.10)
+    gate("Palavras", ok_words,
+         f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas; "
+         f"meta {goal:.0f}%" + (f" (o próprio juiz acerta {jz:.0f}% em {m['juiz_frases_referencia']} frases de referência)" if jz is not None else " (fixa)")
+         + ("; juiz fraco: confirmação pela nota do alinhador" if weak_judge else ""),
+         blocking=False)
     done("sincronia", t)
 
     # 5) arquivos do vídeo e o teste da tela

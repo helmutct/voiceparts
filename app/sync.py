@@ -133,6 +133,16 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
             doubts.append((i, ["o Whisper ouviu a palavra em outro tempo"]))
     doubts.sort()
     em, eu = np.array(err_m or [9.0]), np.array(err_u or [9.0])
+    # precisão do próprio juiz nesta música (1.31): o Whisper contra os inícios de frase em que
+    # pessoas independentes concordam (3+ versões, espalhamento ≤ 0,1 s), pela primeira palavra
+    judge = []
+    for i, (t0, txt) in enumerate(ref):
+        first = txt.split()[0] if txt.split() else ""
+        sp = cons["spread"][i]
+        if cons["count"][i] >= 3 and sp is not None and sp <= 0.1 and audit.marked(first):
+            ts = audit.find(heard, first, cs[i], cs[i] - 1.5, cs[i] + 1.5, set())
+            if ts is not None:
+                judge.append(abs(ts - cs[i]))
     metrics = {
         "versao_s": round(version, 2),
         "frases": len(lines), "frases_duvidosas": len(doubts), "pct_duvidosas": round(100 * len(doubts) / max(len(lines), 1), 1),
@@ -146,6 +156,8 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
         "palavras_le_025s": round(float(np.mean(em <= 0.25)) * 100, 1),
         "palavras_uniforme_le_025s": round(float(np.mean(eu <= 0.25)) * 100, 1),
         "palavras_erro_mediano_s": round(float(np.median(em)), 3),
+        "juiz_frases_referencia": len(judge),
+        "juiz_le_025s": round(float(np.mean(np.array(judge) <= 0.25)) * 100, 1) if judge else None,
         "duvidas": [{"frase": i, "texto": texts[i], "por que": w} for i, w in doubts],
     }
     return lines, metrics
