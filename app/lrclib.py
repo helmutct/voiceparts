@@ -6,14 +6,14 @@ import numpy as np
 from rapidfuzz import fuzz
 
 from . import config
-from .identity import HANGUL, KANA, is_other_version, key, nfc
+from .identity import HANGUL, KANA, is_other_version, key, latinize, nfc
 
 
 def parse(lrc: str) -> list[tuple[float, str]]:
     out = []
     for m in re.finditer(r"\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)", lrc or ""):
         if m.group(3).strip():
-            out.append((int(m.group(1)) * 60 + float(m.group(2)), m.group(3).strip()))
+            out.append((int(m.group(1)) * 60 + float(m.group(2)), latinize(m.group(3).strip())))
     return out
 
 

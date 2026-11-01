@@ -14,6 +14,15 @@ def nfc(s: str) -> str:
     return unicodedata.normalize("NFC", html.unescape(s or ""))
 
 
+# letras de outros alfabetos idênticas às latinas, que aparecem em letras copiadas da internet
+# (ex.: o "е" cirílico no lugar do "e"); a fonte da letra não as tem (1.21)
+CONFUSABLES = str.maketrans("АВЕКМНОРСТХаеорсухіјѕԁ", "ABEKMHOPCTXaeopcyxijsd")
+
+
+def latinize(s: str) -> str:
+    return s.translate(CONFUSABLES)
+
+
 def key(s: str) -> str:
     """só letras e números, minúsculas, para comparar textos"""
     return re.sub(r"[^0-9a-z가-힣]", "", nfc(s).lower())

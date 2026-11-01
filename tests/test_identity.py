@@ -13,3 +13,9 @@ def test_cover_de_outro_artista_e_recusado():
     assert not same_artist("aespa", ["Kpop Cover Band"])
     assert not same_artist("NewJeans", ["Super Shy Covers", "Piano Dreamers"])
     assert not same_artist("STAYC", [])
+
+
+def test_sosia_cirilico_vira_latino():
+    from app.identity import latinize
+    assert latinize("Hеllo") == "Hello"          # "е" cirílico
+    assert latinize("재미 좀 볼") == "재미 좀 볼"  # Hangul não muda

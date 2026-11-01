@@ -138,6 +138,9 @@ def run(query: str, video: bool, itunes_id: int | None = None) -> dict:
                "-q:v", "3", str(pub / "fundo.jpg"))
     tela = subprocess.run(["node", str(config.VIDEO / "out" / "tela.cjs"), str(pub / "song.json")], capture_output=True, text=True, encoding="utf-8")
     gate("Tela", tela.returncode == 0, tela.stdout.strip().splitlines()[0] if tela.stdout else tela.stderr[-200:])
+    # contrato visual (1.21): o componente real, frase por frase: área segura, 2 linhas, fontes
+    vis = subprocess.run(["node", "check/visual.mjs", str(pub / "song.json")], cwd=config.VIDEO, capture_output=True, text=True, encoding="utf-8")
+    gate("Visual", vis.returncode == 0, " | ".join(vis.stdout.strip().splitlines()[:3]) if vis.stdout else vis.stderr[-200:])
     done("tela", t)
 
     # 6) vídeo
