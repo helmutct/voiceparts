@@ -1,6 +1,6 @@
 """Teste com músicas nunca vistas e regras congeladas (0.26).
 
-uso: uv run python -m app.holdout
+uso: uv run python -m app.holdout [--lote B]
 Nenhuma destas músicas foi usada para desenvolver ou ajustar o pipeline.
 """
 import json
@@ -22,6 +22,18 @@ HOLDOUT = [
     ("fora do k-pop", "YOASOBI Idol"), ("fora do k-pop", "Marília Mendonça Supera"),
 ]
 
+# lote B: congelado em 01/11/2026, no commit 2d3ac41 (depois das correções 1.25–1.34), antes de
+# rodar qualquer uma; prova que as correções do lote A não foram ajuste só para ele
+HOLDOUT_B = [
+    ("balada", "IU Love wins all"), ("balada", "BTS Spring Day"), ("balada", "Lee Hi Breathe"), ("balada", "BOL4 Some"),
+    ("rap", "Stray Kids God's Menu"), ("rap", "BIGBANG Fantastic Baby"), ("rap", "(G)I-DLE TOMBOY"), ("rap", "ITZY WANNABE"),
+    ("b-side", "NewJeans ETA"), ("b-side", "aespa Drama"), ("b-side", "IVE Off The Record"), ("b-side", "LE SSERAFIM EASY"),
+    ("antiga", "Girls' Generation Gee"), ("antiga", "Wonder Girls Tell Me"), ("antiga", "2NE1 I Am The Best"), ("antiga", "BTS DNA"),
+    ("k-pop em inglês", "BTS Dynamite"),
+    ("fora do k-pop", "Olivia Rodrigo drivers license"), ("fora do k-pop", "Anitta Envolver"), ("fora do k-pop", "Bad Bunny Tití Me Preguntó"),
+]
+LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json")}
+
 
 def run_isolated(q: str) -> dict:
     """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas"""
@@ -34,8 +46,10 @@ def run_isolated(q: str) -> dict:
 
 
 def main():
+    lote = sys.argv[sys.argv.index("--lote") + 1] if "--lote" in sys.argv else "A"
+    songs, result = LOTES[lote]
     out = []
-    for kind, q in HOLDOUT:
+    for kind, q in songs:
         t = time.time()
         rep = run_isolated(q)
         failed = [k for k, v in rep.get("verificacoes", {}).items() if not v["passou"]]
@@ -43,7 +57,7 @@ def main():
                "slug": rep.get("slug"), "s": round(time.time() - t)}
         out.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)
-    (config.DATA / "holdout.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    (config.DATA / result).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     c = Counter(r["situacao"] for r in out)
     print(json.dumps({"total": len(out), **c, "falhas_por_verificacao": Counter(f for r in out for f in r["falhou"])}, ensure_ascii=False))
 
