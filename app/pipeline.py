@@ -9,8 +9,8 @@ import shutil
 import subprocess
 import time
 
-from . import audit, ccl, config, fingerprint, lrclib, media_check, net, official, separate, separation_check, sync
-from .align import load_voice
+from . import audit, ccl, config, fingerprint, lrclib, lyric_check, media_check, net, official, separate, separation_check, sync
+from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
 
@@ -158,9 +158,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # 0,68–1,00 (0,68 = refrão em Hangul numa fonte e em letras latinas na outra; 0,87 = ad-libs
     # transcritos diferente). Abaixo do meio das faixas a letra contradiz: é outra música (bloqueia).
     gate("Letra (não contradiz)", conf is None or conf >= LYRIC_CONTRADICTS, detail + f" (contradiz abaixo de {LYRIC_CONTRADICTS})")
-    # sem segunda fonte, texto bem diferente ou poucas versões: dúvida, ela confirma "É essa a letra?" (4.2, 4.5)
-    gate("Letra (confirmada)", conf is not None and conf >= LYRIC_CONFIRMS and cons["versions_kept"] >= 3,
-         detail + f" (confirma a partir de {LYRIC_CONFIRMS} e 3 sincronizações)", blocking=False)
+    # a segunda fonte confirma o texto; a prova pelo áudio vem depois da sincronia (1.40)
+    ccl_ok, ccl_detail = conf is not None and conf >= LYRIC_CONFIRMS, detail
     done("letra", t)
 
     # 3) voz isolada
@@ -186,7 +185,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     else:
         heard = audit.heard_words(voice, lang)
         cache.write_text(json.dumps(heard, ensure_ascii=False), encoding="utf-8")
-    lines, m = sync.build(cons, voice, duration, rom_words, heard)
+    al = Aligner(voice)
+    lines, m = sync.build(cons, voice, duration, rom_words, heard, al)
     rep["sincronia"] = m
     pres = separation_check.presence(voice, lines)
     gate("Separação (presença)", pres >= 0.65, f"voz soando em {pres * 100:.0f}% do tempo das frases (limite 65%)")
@@ -195,11 +195,16 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     gate("Tempos", not probs, "; ".join(probs[:3]) or "em ordem e dentro do áudio")
     gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%); "
                                               f"pessoas discordam em {m['pessoas_discordam']}, {m['resolvidas_pelas_maquinas']} resolvidas pelo alinhamento + Whisper", blocking=False)
-    # três zonas, dos limites medidos em 11 músicas (1.31): letra errada ≤ 0,048, letra certa ≥ 0,106
-    conf_a = m["confianca_alinhador"]
-    detail_a = f"nota mediana {conf_a:.2f} (medido: letra errada até 0,048; letra certa a partir de 0,106)"
-    gate("Confiança do alinhador", conf_a >= 0.05, detail_a + "; abaixo de 0,05 a letra é de outra música ou versão")
-    gate("Confiança do alinhador (alta)", conf_a >= 0.10, detail_a + "; entre 0,05 e 0,10 ela confirma a letra", blocking=False)
+    # a letra é desta gravação (1.40): no mesmo áudio e nos mesmos tempos, ela tem que vencer as letras
+    # de 99 outras músicas. Texto escrito por pessoas + prova pelo áudio = duas provas (princípio 1),
+    # com ou sem colorcodedlyrics. Sem a prova pelo áudio, a segunda fonte sozinha deixa "quase
+    # pronta" (ela confirma "É essa a letra?"); sem nenhuma das duas, não dá.
+    lk = lyric_check.check(al, lines); rep["letra_no_audio"] = lk
+    audio_ok = lk["posicao"] == 1
+    del al
+    gate("Letra (provada)", audio_ok,
+         f"no áudio: {lk['posicao']}º de {lk['de']} (nota {lk['nota']}; melhor outra letra {lk['alternativa_max']}, mediana {lk['alternativa_mediana']}); "
+         f"segunda fonte: {'confirma' if ccl_ok else 'não confirma'} — {ccl_detail}", blocking=not ccl_ok)
     dg = m["degradacoes"]
     gate("Degradações", not sync.degraded(dg),
          f"palavras sem medida {dg['palavras_sem_medida_pct']}% (limite 20%); frases sem fim medido {dg['frases_sem_fim_medido_pct']}%; "
@@ -212,11 +217,11 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # juiz fraco nesta música (rap, muito efeito): ele não confere as palavras de verdade, então a
     # segunda prova tem de ser a nota do alinhador (princípio 1)
     weak_judge = jz is not None and jz < 60
-    ok_words = m["palavras_le_025s"] >= goal and m["palavras_le_025s"] > m["palavras_uniforme_le_025s"] and (not weak_judge or conf_a >= 0.10)
+    ok_words = m["palavras_le_025s"] >= goal and m["palavras_le_025s"] > m["palavras_uniforme_le_025s"] and (not weak_judge or audio_ok)
     gate("Palavras", ok_words,
          f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas; "
          f"meta {goal:.0f}%" + (f" (o próprio juiz acerta {jz:.0f}% em {m['juiz_frases_referencia']} frases de referência)" if jz is not None else " (fixa)")
-         + ("; juiz fraco: confirmação pela nota do alinhador" if weak_judge else ""),
+         + ("; juiz fraco: confirmação pela letra provada no áudio" if weak_judge else ""),
          blocking=False)
     done("sincronia", t)
 

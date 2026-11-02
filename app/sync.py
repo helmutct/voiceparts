@@ -44,10 +44,10 @@ def degraded(d: dict) -> bool:
     return d["palavras_sem_medida_pct"] > 20
 
 
-def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[str]], heard) -> tuple[list[dict], dict]:
+def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[str]], heard, al=None) -> tuple[list[dict], dict]:
     ref, cs = cons["ref"], cons["cons"]
     texts = [t for _, t in ref]
-    al = Aligner(voice)
+    al = al or Aligner(voice)
     glob = al.lines(texts)
 
     # 1) início: o consenso, com ajuste fino pelo alinhamento quando os dois ficam a até 0,5 s

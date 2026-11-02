@@ -54,8 +54,6 @@ def test_tres_zonas_da_segunda_fonte(base, sim, stops, confirmed):
     base.setattr(separate, "separate", lambda folder: (_ for _ in ()).throw(pipeline.Stop("depois da letra")))
     rep = pipeline.run("aespa Supernova", video=False)
     assert (rep.get("parou_em") == "Letra (não contradiz)") is stops
-    if not stops:
-        assert rep["verificacoes"]["Letra (confirmada)"]["passou"] is confirmed
 
 
 def test_tempos_fora_de_ordem_sao_pegos():
