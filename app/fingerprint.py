@@ -47,6 +47,19 @@ def artist_names(mbid: str) -> list[str]:
     return cache[mbid]
 
 
+def artist_aliases(audio_path, artist: str) -> list[str]:
+    """todos os nomes do artista desta gravação no MusicBrainz ("BOL4" → "볼빨간사춘기", "Bolbbalgan4"):
+    os outros sites podem chamá-lo por qualquer um (1.38). Só artistas que são o do iTunes."""
+    out = []
+    for r in lookup(audio_path):
+        if r["score"] >= 0.8:
+            for m in r.get("artist_ids", []):
+                names = artist_names(m)
+                if same_artist(artist, names):
+                    out += names
+    return list(dict.fromkeys(out))
+
+
 def _same_artist(artist: str, rec: dict) -> bool:
     """pelo nome creditado ou, se não bater, pelo artista (MBID) e todos os nomes dele (1.33):
     o AcoustID credita "폴킴", o iTunes diz "Paul Kim" — o mesmo artista"""

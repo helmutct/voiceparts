@@ -9,9 +9,14 @@ import shutil
 import subprocess
 import time
 
-from . import audit, ccl, config, lrclib, media_check, net, official, separate, separation_check, sync
+from . import audit, ccl, config, fingerprint, lrclib, media_check, net, official, separate, separation_check, sync
 from .align import load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
+
+
+# semelhança LRCLIB × colorcodedlyrics (1.38): abaixo, a letra é de outra música; a partir de, confirmada
+LYRIC_CONTRADICTS = 0.41
+LYRIC_CONFIRMS = 0.85
 
 
 def slugify(s: str) -> str:
@@ -129,9 +134,14 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     rep["fontes"] = {"audio_id": chosen["id"], "itunes_id": meta.get("itunes_id"), "lrclib_ids": sorted(lid for lid, _ in ents),
                      "lrclib_referencia": cons["ref_id"]}
     try:
-        pid = old_src.get("colorcodedlyrics_post") if redo else ccl.find_post(artist, title)
+        # os outros nomes do artista, pela gravação que o som confirmou: o site pode usar qualquer um (1.38)
+        if "aliases" not in chosen and chosen.get("identidade") == "som":
+            chosen["aliases"] = fingerprint.artist_aliases(folder / "audio.m4a", meta["artist"])
+            saved.write_text(json.dumps(chosen, ensure_ascii=False), encoding="utf-8")
+        pid = old_src.get("colorcodedlyrics_post") if redo else ccl.find_post(artist, title, chosen.get("aliases") or [])
         b = ccl.blocks(pid) if pid else {}
-        ccl_state = "post" if pid else "sem post"
+        # post achado sem nenhum bloco de letra lido: dizer, em vez de só "post" (1.38)
+        ccl_state = f"post {pid} sem letra legível" if pid else "sem post"
     except ccl.Unavailable as e:
         # não sabemos se existe: a letra fica sem confirmação, com o motivo certo (1.25)
         pid, b, ccl_state = None, {}, str(e)
@@ -144,10 +154,13 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     detail = (f"{cons['versions_kept']} sincronizações independentes da mesma versão ({cons['copies']} cópias descartadas), texto igual {cons['same_text']:.0f}%; colorcodedlyrics "
               + ((f"post {pid}, semelhança {conf:.2f}" if conf is not None else f"post {pid} sem bloco de letra comparável")
                  + f", romanização dos fãs em {fan * 100:.0f}% das palavras" if b else ccl_state))
-    # a letra contradiz a segunda fonte: provavelmente é outra música (bloqueia)
-    gate("Letra (não contradiz)", conf is None or conf >= 0.9, detail)
-    # sem segunda fonte, ou poucas versões: dúvida, ela confirma "É essa a letra?" (4.2, 4.5)
-    gate("Letra (confirmada)", conf is not None and cons["versions_kept"] >= 3, detail, blocking=False)
+    # três zonas medidas (1.38, `calibrate --letra`): post de outra música dá até 0,245; o post certo,
+    # 0,68–1,00 (0,68 = refrão em Hangul numa fonte e em letras latinas na outra; 0,87 = ad-libs
+    # transcritos diferente). Abaixo do meio das faixas a letra contradiz: é outra música (bloqueia).
+    gate("Letra (não contradiz)", conf is None or conf >= LYRIC_CONTRADICTS, detail + f" (contradiz abaixo de {LYRIC_CONTRADICTS})")
+    # sem segunda fonte, texto bem diferente ou poucas versões: dúvida, ela confirma "É essa a letra?" (4.2, 4.5)
+    gate("Letra (confirmada)", conf is not None and conf >= LYRIC_CONFIRMS and cons["versions_kept"] >= 3,
+         detail + f" (confirma a partir de {LYRIC_CONFIRMS} e 3 sincronizações)", blocking=False)
     done("letra", t)
 
     # 3) voz isolada

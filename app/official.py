@@ -1,11 +1,12 @@
 """Achar a gravação oficial (1.2, 0.15, 1.16, 1.16b): os nomes buscam candidatos, o som decide."""
 import json
+import re
 import shutil
 import urllib.parse
 from pathlib import Path
 
 from . import fingerprint, net
-from .identity import clean_artist, clean_title, is_other_version, same_artist, same_title, title_in
+from .identity import BRACKETS, clean_artist, clean_title, is_other_version, key, nfc, same_artist, same_title, title_in, words
 
 MV = ("m/v", " mv", "music video", "performance", "dance practice", "teaser", "making", "reaction")
 
@@ -15,13 +16,28 @@ def _meta(x: dict) -> dict:
             "year": x.get("releaseDate", "")[:4], "duration": x["trackTimeMillis"] / 1000, "artwork": x.get("artworkUrl100", "")}
 
 
+def asked_for(x: dict, query: str) -> bool:
+    """o resultado é a música pedida ("artista música")? O primeiro resultado da busca pode ser outra
+    música do artista ("Neverita" para "Bad Bunny Tití Me Preguntó") ou a versão de outro artista
+    (canção de ninar, tributo); os dois nomes precisam estar no pedido (1.38)"""
+    title, artist = x.get("trackName", ""), x.get("artistName", "")
+    title_ok = title_in(title, query) or title_in(re.sub(BRACKETS, " ", title), query)
+    q, qk = words(query), key(query)
+    names = [nfc(p) for p in re.split(r"\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*", nfc(artist), flags=re.I) if key(p)]
+    # "TOMORROW X TOGETHER" pedido como "TXT"; "LEEHI" pedido como "Lee Hi"
+    acronym = lambda n: "".join(w[0] for w in re.findall(r"[A-Za-z0-9]+", n)).lower()
+    artist_ok = any(words(n) in q or (len(key(n)) >= 4 and key(n) in qk) or (len(acronym(n)) >= 2 and f" {acronym(n)} " in q)
+                    for n in names)
+    return title_ok and artist_ok
+
+
 def itunes(query: str) -> dict | None:
-    """nome, artista, álbum, ano e duração oficial da gravação"""
+    """nome, artista, álbum, ano e duração oficial da gravação; None se nenhum resultado for a música pedida"""
     items = []
     # a loja da Coreia não responde; a dos EUA tem o K-pop, e BR/JP ficam de reserva
     for country in ("US", "BR", "JP"):
-        body, _ = net.get_json("iTunes", "https://itunes.apple.com/search", {"term": query, "entity": "song", "limit": 10, "country": country})
-        items = [x for x in body.get("results", []) if not is_other_version(x.get("trackName", ""), query)]
+        body, _ = net.get_json("iTunes", "https://itunes.apple.com/search", {"term": query, "entity": "song", "limit": 25, "country": country})
+        items = [x for x in body.get("results", []) if not is_other_version(x.get("trackName", ""), query) and asked_for(x, query)]
         if items:
             break
     return _meta(items[0]) if items else None

@@ -17,21 +17,22 @@ def _bare(s: str) -> str:
     return key(re.sub(r"\([^)]*\)|\[[^\]]*\]", "", nfc(s)))
 
 
-def _names(artist: str) -> set[str]:
-    """o artista e, se tiver várias palavras, a sigla ("TOMORROW X TOGETHER" → "TXT")"""
+def _names(artist: str, aliases=()) -> set[str]:
+    """o artista, a sigla ("TOMORROW X TOGETHER" → "TXT") e os outros nomes dele no MusicBrainz
+    ("BOL4" → "Bolbbalgan4", como o site o chama, 1.38); só nomes em letras latinas ou Hangul"""
     words = re.findall(r"[A-Za-z0-9]+", nfc(artist))
-    out = {_bare(artist)}
+    out = {_bare(artist)} | {_bare(a) for a in aliases if re.fullmatch(r"[0-9a-z가-힣]+", _bare(a))}
     if len(words) >= 2:
         out.add("".join(w[0] for w in words).lower())
     return out
 
 
-def _same_post(title: str, artist: str, song: str) -> bool:
+def _same_post(title: str, artist: str, song: str, names: set[str] | None = None) -> bool:
     t = nfc(title)
     if " – " not in t or re.search(r"japanese|english|chinese|ver\.|version|remix|inst", t, re.I):
         return False
     a, b = t.split(" – ", 1)
-    return _bare(a) in _names(artist) and _bare(b) == _bare(song)
+    return _bare(a) in (names or _names(artist)) and _bare(b) == _bare(song)
 
 
 def _get(path: str, **params):
@@ -39,23 +40,23 @@ def _get(path: str, **params):
     return net.get_json("colorcodedlyrics", f"{API}/{path}", params)
 
 
-def find_post(artist: str, title: str) -> int | None:
-    """o post da música: busca do site e, se não achar, a lista de títulos da categoria do artista.
-    None = o site respondeu e não tem o post; Unavailable = não deu para saber."""
+def find_post(artist: str, title: str, aliases=()) -> int | None:
+    """o post da música: busca do site e, se não achar, a lista de títulos da categoria do artista
+    (por qualquer um dos nomes dele). None = o site respondeu e não tem o post; Unavailable = não deu para saber."""
+    names = _names(artist, aliases)
     for q in (f"{artist} {title}", title):
         hits, _ = _get("search", search=q, per_page=50)
         for h in hits if isinstance(hits, list) else []:
-            if _same_post(h["title"], artist, title):
+            if _same_post(h["title"], artist, title, names):
                 return h["id"]
     # a busca do site é fraca (TWICE "FANCY" não aparece): listar os títulos do artista e comparar aqui
-    names = _names(artist)
     cats = [c for q in sorted(names) for c in _get("categories", search=q, per_page=20)[0]]
     for cat in {c["id"]: c for c in cats if _bare(c["name"]) in names}.values():
         page = 1
         while True:
             posts, headers = _get("posts", categories=cat["id"], per_page=100, page=page, _fields="id,title")
             for p in posts:
-                if _same_post(p["title"]["rendered"], artist, title):
+                if _same_post(p["title"]["rendered"], artist, title, names):
                     return p["id"]
             if page >= int(headers.get("X-WP-TotalPages", 1)):
                 break
@@ -72,16 +73,42 @@ class _Text(HTMLParser):
         self.parts.append(d)
 
 
-def blocks(post_id: int) -> dict[str, list[str]]:
-    """linhas de cada bloco do post (Romanization, Hangul, Translation)"""
-    content = _get(f"posts/{post_id}")[0]["content"]["rendered"]
-    heads = [html.unescape(h) for h in re.findall(r'has-very-light-gray-color">([^<]+)<', content)]
-    parts = re.split(r'has-very-light-gray-color">[^<]+<', content)[1:]
+def _lines(fragment: str) -> list[str]:
+    """as linhas de um pedaço de HTML, sem a marca de quem canta no começo ("[V/JM] So I'mma…")"""
+    p = _Text(); p.feed(fragment)
+    lines = (re.sub(r"^(\s*\[[^\]]*\])+", "", nfc(x)).strip() for x in "".join(p.parts).split("\n"))
+    return [x for x in lines if x]
+
+
+# o mesmo bloco com outro nome no formato antigo
+SAME_BLOCK = {"Korean": "Hangul"}
+
+
+def parse_blocks(content: str) -> dict[str, list[str]]:
+    """linhas de cada bloco do post (Romanization, Hangul, Translation…), nos dois formatos do site"""
     out = {}
+    # formato novo: o título do bloco ("Romanization") e o texto até o próximo título
+    heads = [html.unescape(h).strip() for h in re.findall(r'has-very-light-gray-color">([^<]+)<', content)]
+    parts = re.split(r'has-very-light-gray-color">[^<]+</\w+>', content)[1:]
     for name, part in zip(heads, parts):
-        p = _Text(); p.feed(part)
-        out[name] = [nfc(x).strip() for x in "".join(p.parts).split("\n") if nfc(x).strip()]
+        out[name] = _lines(part)
+    if out:
+        return out
+    # formato antigo (até ~2020, 1.38): tabela com <th>Romanization</th><th>Korean</th>… e uma coluna por bloco
+    for table in re.findall(r"<table[^>]*>(.*?)</table>", content, flags=re.S):
+        names = [html.unescape(re.sub(r"<[^>]+>", "", h)).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", table, flags=re.S)]
+        if not names:
+            continue
+        for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table, flags=re.S):
+            cells = re.findall(r"<td[^>]*>(.*?)</td>", row, flags=re.S)
+            if len(cells) == len(names):
+                for name, cell in zip(names, cells):
+                    out.setdefault(SAME_BLOCK.get(name, name), []).extend(_lines(cell))
     return out
+
+
+def blocks(post_id: int) -> dict[str, list[str]]:
+    return parse_blocks(_get(f"posts/{post_id}")[0]["content"]["rendered"])
 
 
 # blocos que não são a letra cantada

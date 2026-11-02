@@ -85,3 +85,18 @@ def test_nome_da_letra_na_lrclib(name, ok):
 def test_titulo_que_comeca_com_numero(name, title):
     from app.identity import same_song_name
     assert same_song_name(name, title)
+
+
+@pytest.mark.parametrize("query,result,ok", [
+    ("Bad Bunny Tití Me Preguntó", {"trackName": "Neverita", "artistName": "Bad Bunny"}, False),
+    ("Bad Bunny Tití Me Preguntó", {"trackName": "Tití Me Preguntó", "artistName": "Rockabye Baby!"}, False),
+    ("TXT Sugar Rush Ride", {"trackName": "Sugar Rush Ride", "artistName": "TOMORROW X TOGETHER"}, True),
+    ("Lee Hi Breathe", {"trackName": "BREATHE", "artistName": "LEEHI"}, True),
+    ("LE SSERAFIM UNFORGIVEN", {"trackName": "UNFORGIVEN (feat. Nile Rodgers)", "artistName": "LE SSERAFIM & Nile Rodgers"}, True),
+    ("Paul Kim Me After You", {"trackName": "Me After You", "artistName": "Paul Kim"}, True),
+    ("IU Love wins all", {"trackName": "Love wins all", "artistName": "IU"}, True),
+])
+def test_resultado_do_itunes_e_a_musica_pedida(query, result, ok):
+    # 1.38: a busca devolvia o primeiro resultado, mesmo que fosse outra música
+    from app.official import asked_for
+    assert asked_for(result, query) is ok
