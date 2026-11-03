@@ -25,6 +25,11 @@ def latinize(s: str) -> str:
     return s.translate(CONFUSABLES)
 
 
+def scripts(s: str) -> set[str]:
+    """as escritas de um texto: "아주 NICE" → {"HANGUL", "LATIN"}"""
+    return {unicodedata.name(c, "?").split()[0] for c in nfc(s) if c.isalpha()}
+
+
 def key(s: str) -> str:
     """só letras e números (de qualquer alfabeto), minúsculas e sem acento, para comparar textos.
     Kanji e kana contam (antes viravam "", e dois títulos japoneses quaisquer ficavam iguais, 1.33);

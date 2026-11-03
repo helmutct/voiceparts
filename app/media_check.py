@@ -2,17 +2,17 @@
 áudio; se o arquivo do vídeo for outro (envio diferente, versão trocada, instrumental no lugar
 do original), a letra fica fora de tempo sem nenhuma outra verificação perceber.
 
-Compara o envelope de volume dos dois arquivos (100 por segundo): o mesmo áudio dá correlação
-0,93–0,99 com atraso 0 (mesmo depois do loudnorm); outra música, ~0,1; o instrumental contra o
-original da mesma música, ~0,82 — por isso a regra é relativa: o arquivo tem que bater melhor
-com a fonte certa do que com a outra.
+Compara a variação do volume dos dois arquivos, 100 vezes por segundo (a forma geral engana: toda
+música começa e termina em silêncio). Sem limite tirado de amostra (1.42): o arquivo tem que bater
+com o áudio certo melhor do que com ele mesmo deslocado 99 vezes (1 chance em 100 de ser acaso) e
+melhor do que com a outra faixa da mesma música. Medido: mesmo áudio 0,998–1,000; outra música, ~0.
 """
 import subprocess
 
 import numpy as np
 
 HOP_S = 0.01
-MIN_CORR = 0.7
+SHIFTS = 99
 MAX_LAG_S = 0.02
 
 
@@ -21,7 +21,7 @@ def envelope(path, sr: int = 8000) -> np.ndarray:
                          capture_output=True, check=True).stdout
     x = np.frombuffer(raw, np.int16).astype(np.float32)
     hop = int(sr * HOP_S); n = len(x) // hop
-    return np.log1p(np.sqrt((x[: n * hop].reshape(n, hop) ** 2).mean(1)))
+    return np.diff(np.log1p(np.sqrt((x[: n * hop].reshape(n, hop) ** 2).mean(1))))
 
 
 def match(a: np.ndarray, b: np.ndarray, max_lag_s: float = 2.0) -> tuple[float, float]:
@@ -39,11 +39,22 @@ def match(a: np.ndarray, b: np.ndarray, max_lag_s: float = 2.0) -> tuple[float, 
     return best[0], -best[1] * HOP_S
 
 
+def beats_shifted(a: np.ndarray, b: np.ndarray) -> bool:
+    """a correlação no mesmo instante vence a de `b` deslocado para pontos sorteados (sempre os mesmos)"""
+    n = min(len(a), len(b))
+    if n <= 400:
+        return False
+    a, b = a[:n], b[:n]
+    c = np.corrcoef(a, b)[0, 1]
+    return all(np.corrcoef(a, np.roll(b, int(s)))[0, 1] < c for s in np.random.default_rng(1).integers(200, n - 200, SHIFTS))
+
+
 def same_audio(got, right, wrong) -> tuple[bool, str]:
     """`got` é o áudio `right` (e não o `wrong`), no mesmo tempo e com a mesma duração?"""
     g, r, w = envelope(got), envelope(right), envelope(wrong)
     c, lag = match(r, g)
     cw, _ = match(w, g)
     dur = abs(len(g) - len(r)) * HOP_S
-    ok = c >= MIN_CORR and c > cw and abs(lag) <= MAX_LAG_S and dur <= 0.2
-    return ok, f"correlação {c:.2f} (com o outro {cw:.2f}), atraso {lag * 1000:+.0f} ms, duração ±{dur:.2f}s"
+    first = beats_shifted(g, r)
+    ok = first and c > cw and abs(lag) <= MAX_LAG_S and dur <= 0.2
+    return ok, f"correlação {c:.2f} (com a outra faixa {cw:.2f}; {'vence' if first else 'não vence'} o áudio deslocado), atraso {lag * 1000:+.0f} ms, duração ±{dur:.2f}s"

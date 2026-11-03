@@ -39,3 +39,11 @@ def test_audio_trocado_reprova(tmp_path):
     a, b = _song(1), _song(2)
     ok, _ = media_check.same_audio(_wav(tmp_path / "g.wav", b), _wav(tmp_path / "r.wav", a), _wav(tmp_path / "w.wav", b))
     assert not ok
+
+
+def test_outra_musica_que_nao_e_nenhuma_das_duas_reprova(tmp_path):
+    # 1.42: no arquivo trocado do ASAP, 0,07 × 0,04 "ganhava" da outra faixa; o deslocado reprova
+    a, b, c = _song(1), _song(2), _song(3)
+    n = min(len(a), len(b), len(c))
+    ok, d = media_check.same_audio(_wav(tmp_path / "g.wav", c[:n]), _wav(tmp_path / "r.wav", a[:n]), _wav(tmp_path / "w.wav", b[:n]))
+    assert not ok and "não vence" in d

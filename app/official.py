@@ -67,14 +67,20 @@ def _ytdlp_item(*args: str) -> list[str]:
         return []
 
 
+def looks_other(name: str, wanted: str) -> bool:
+    return any(m in f" {name.lower()} " for m in MV) or is_other_version(name, wanted)
+
+
 def candidates(meta: dict):
     """áudios oficiais possíveis, um de cada vez (quem usa para no primeiro confirmado):
-    primeiro a aba de músicas do YouTube Music, depois "Official Audio" na busca comum"""
+    primeiro a aba de músicas do YouTube Music, depois "Official Audio" na busca comum; por último
+    os que parecem clipe ou outra versão pelo nome (a lista de palavras não cobre toda língua, então
+    só ordena; quem decide é o som, 1.42)"""
     q = f"{clean_artist(meta['artist'])} {clean_title(meta['title'])}"
     searches = (lambda: _ytdlp("--flat-playlist", "--playlist-end", "5", "--print", "%(id)s",
                                f"https://music.youtube.com/search?q={urllib.parse.quote(q)}#songs"),
                 lambda: _ytdlp("--flat-playlist", "--print", "%(id)s", f"ytsearch5:{q} official audio"))
-    seen = set()
+    seen, later = set(), []
     for search in searches:
         for vid in (line.split()[0] for line in search()):
             if vid in seen:
@@ -85,11 +91,14 @@ def candidates(meta: dict):
                 continue
             d = json.loads(info[-1])
             name = d.get("track") or d.get("title") or ""
-            if any(m in f" {name.lower()} " for m in MV) or is_other_version(name, meta["title"]):
-                continue
+            # só para não baixar à toa: um vídeo muito mais longo ou mais curto não é esta gravação
             if abs((d.get("duration") or 0) - meta["duration"]) > 10:
                 continue
-            yield {**d, "name": name}
+            if looks_other(name, meta["title"]):
+                later.append({**d, "name": name})
+            else:
+                yield {**d, "name": name}
+    yield from later
 
 
 def name_rule(meta: dict, d: dict) -> bool:
@@ -97,7 +106,7 @@ def name_rule(meta: dict, d: dict) -> bool:
     name = d.get("name") or d.get("track") or d.get("title") or ""
     same = same_title(name, meta["title"]) or title_in(meta["title"], name)
     artist_ok = same_artist(meta["artist"], [d.get("channel") or "", *(d.get("artists") or [])])
-    return same and artist_ok and abs((d.get("duration") or 0) - meta["duration"]) <= 2
+    return same and artist_ok and not looks_other(name, meta["title"]) and abs((d.get("duration") or 0) - meta["duration"]) <= fingerprint.SAME_RECORDING_S
 
 
 def download_audio(video_id: str, path: Path) -> Path:

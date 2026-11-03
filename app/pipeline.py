@@ -165,7 +165,9 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     else:
         leak = separation_check.leakage_db(inst, vocals)
         sep_cache.write_text(json.dumps({"vazamento_db": leak}), encoding="utf-8")
-    gate("Separação (vazamento)", leak <= -13, f"voz que o separador ainda acha no instrumental: {leak:.1f} dB (limite −13 dB)")
+    # voz que ela ouviria no karaokê, medida contra a voz da própria música. Não impede a música: os
+    # juízes que dependem da separação agora comparam, e reprovam sozinhos se ela for ruim (1.42)
+    gate("Separação (vazamento)", leak <= -13, f"voz que o separador ainda acha no instrumental: {leak:.1f} dB (limite −13 dB)", blocking=False)
     done("separação", t)
 
     # 4) sincronia (frases e palavras) com o Whisper como juiz

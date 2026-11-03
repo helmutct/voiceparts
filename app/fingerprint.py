@@ -8,7 +8,10 @@ import subprocess
 import time
 
 from . import config, net
-from .identity import same_artist, same_title
+from .identity import clean_title, is_other_version, key, same_artist, same_title, scripts
+
+# a mesma gravação tem a mesma duração; a folga é a dos metadados (segundos arredondados, silêncio nas pontas)
+SAME_RECORDING_S = 3
 
 
 def fingerprint(audio_path) -> tuple[int, str]:
@@ -18,19 +21,20 @@ def fingerprint(audio_path) -> tuple[int, str]:
 
 
 def lookup(audio_path) -> list[dict]:
-    """gravações com essa impressão digital: título, artistas, duração e a nota do AcoustID"""
+    """as gravações do melhor resultado da impressão digital (1.42): os resultados abaixo dele são
+    outras gravações parecidas (a versão japonesa com a mesma base dá 0,85). Vazio = sem dados."""
     duration, fp = fingerprint(audio_path)
     d, _ = net.get_json("AcoustID", "https://api.acoustid.org/v2/lookup", method="POST",
-                        data={"client": os.environ["ACOUSTID_API_KEY"], "duration": duration, "fingerprint": fp, "meta": "recordings", "format": "json"})
+                        data={"client": os.environ["ACOUSTID_API_KEY"], "duration": duration, "fingerprint": fp, "meta": "recordings sources", "format": "json"})
     if d.get("status") != "ok":
         raise net.Unavailable(f"AcoustID indisponível ({d.get('error')})")
-    out = []
-    for res in d.get("results", []):
-        for rec in res.get("recordings", []) or []:
-            if rec.get("title"):
-                out.append({"score": res["score"], "title": rec["title"], "artists": [a["name"] for a in rec.get("artists", [])],
-                            "artist_ids": [a["id"] for a in rec.get("artists", []) if a.get("id")], "duration": rec.get("duration")})
-    return out
+    results = d.get("results") or []
+    if not results:
+        return []
+    best = max(results, key=lambda r: r["score"])
+    return [{"score": best["score"], "title": rec["title"], "artists": [a["name"] for a in rec.get("artists", [])],
+             "artist_ids": [a["id"] for a in rec.get("artists", []) if a.get("id")], "duration": rec.get("duration"), "sources": rec.get("sources") or 1}
+            for rec in best.get("recordings") or [] if rec.get("title")]
 
 
 ALIASES = config.DATA / "musicbrainz_artistas.json"
@@ -52,11 +56,10 @@ def artist_aliases(audio_path, artist: str) -> list[str]:
     os outros sites podem chamá-lo por qualquer um (1.38). Só artistas que são o do iTunes."""
     out = []
     for r in lookup(audio_path):
-        if r["score"] >= 0.8:
-            for m in r.get("artist_ids", []):
-                names = artist_names(m)
-                if same_artist(artist, names):
-                    out += names
+        for m in r.get("artist_ids", []):
+            names = artist_names(m)
+            if same_artist(artist, names):
+                out += names
     return list(dict.fromkeys(out))
 
 
@@ -66,25 +69,33 @@ def _same_artist(artist: str, rec: dict) -> bool:
     return same_artist(artist, rec["artists"]) or any(same_artist(artist, artist_names(m)) for m in rec.get("artist_ids", []))
 
 
+def winner(recs: list[dict]) -> list[dict]:
+    """a gravação mais votada do resultado: os rótulos vêm de contribuições, e os errados têm poucos
+    envios ("Control" 3 × "Dynamite" 547; "Penguins" 1 × "Perfect" 5006). Mesmo título e artista somam."""
+    groups = {}
+    for r in recs:
+        groups.setdefault((key(clean_title(r["title"])), tuple(key(a) for a in r["artists"])), []).append(r)
+    return max(groups.values(), key=lambda g: sum(r.get("sources", 1) for r in g))
+
+
 def check(audio_path, title: str, artist: str, duration: float | None = None) -> tuple[str, str]:
-    """("confirmada" | "outra gravação" | "sem dados", detalhe).
-    Com `duration`, a gravação do AcoustID também precisa ter a duração a até 3 s (uma versão
-    ao vivo pode ter o mesmo nome e o mesmo artista)."""
-    recs = [r for r in lookup(audio_path) if r["score"] >= 0.8]
+    """("confirmada" | "outra gravação" | "sem dados", detalhe): a música pedida tem que ser a vencedora
+    do melhor resultado (1.42). Com `duration`, ela também precisa ter a mesma duração."""
+    recs = lookup(audio_path)
     if not recs:
         return "sem dados", "o AcoustID não conhece esta gravação"
-    ok = [r for r in recs if same_title(r["title"], title) and _same_artist(artist, r)
-          and (duration is None or r["duration"] is None or abs(r["duration"] - duration) <= 3)]
-    if ok:
-        return "confirmada", f"{ok[0]['title']} — {', '.join(ok[0]['artists'])} (nota {ok[0]['score']:.2f})"
-    # título em outra língua (1.26): o MusicBrainz guarda o original ("아주 NICE"), o iTunes dá em
-    # inglês ("VERY NICE"). Mesmo artista, mesma duração (±2 s) e nota alta confirmam; a letra e
-    # a nota do alinhador continuam conferindo depois.
-    if duration is not None:
-        alias = [r for r in recs if r["score"] >= 0.9 and _same_artist(artist, r) and r["duration"] is not None
-                 and abs(r["duration"] - duration) <= 2]
-        if alias:
-            r = alias[0]
-            return "confirmada", f"{r['title']} — {', '.join(r['artists'])} (título em outra língua; {r['duration']} s, nota {r['score']:.2f})"
-    r = recs[0]
-    return "outra gravação", f"o som é de {r['title']} — {', '.join(r['artists'])} ({r['duration']} s, nota {r['score']:.2f})"
+    top = winner(recs); r = top[0]
+    votes = sum(x.get("sources", 1) for x in top)
+    who = f"{r['title']} — {', '.join(r['artists'])} ({r['duration']} s, {votes} envios, nota {r['score']:.2f})"
+    known = [x["duration"] for x in top if x["duration"] is not None]
+    fits = duration is None or not known or any(abs(d - duration) <= SAME_RECORDING_S for d in known)
+    if not _same_artist(artist, r) or not fits:
+        return "outra gravação", f"o som é de {who}"
+    if same_title(r["title"], title):
+        return "confirmada", who
+    # título em outra língua (1.26): o MusicBrainz guarda o original ("아주 NICE"), o iTunes dá em inglês
+    # ("VERY NICE"): mesmo artista e duração confirmam, se for outra escrita (dois nomes na mesma escrita são
+    # duas músicas: "Perfect" não é "Penguins") e não for outra versão; a letra confere depois
+    if known and duration is not None and scripts(r["title"]) != scripts(title) and not is_other_version(r["title"], title):
+        return "confirmada", f"{who}; título em outra língua"
+    return "outra gravação", f"o som é de {who}"

@@ -50,3 +50,22 @@ def test_sem_dados_e_nomes_errados_recusa(monkeypatch, tmp_path):
 def test_regra_dos_nomes_recusa_cover_com_mesmo_nome_e_duracao():
     assert not official.name_rule(META, cand("c1", "Kpop Cover Band"))
     assert official.name_rule(META, cand("a1", "aespa"))
+
+
+def test_nome_de_clipe_ou_versao_so_vai_para_o_fim_da_fila(monkeypatch):
+    # 1.42: a lista de palavras não cobre toda língua; ela ordena os candidatos, e quem decide é o som
+    import json
+    infos = {"a": "Supernova (Official MV)", "b": "Supernova"}
+    def ytdlp(*args):
+        if "--flat-playlist" in args:
+            return ["a", "b"]
+        vid = args[-1][-1]
+        return [json.dumps({"id": vid, "title": infos[vid], "channel": "aespa", "duration": 179})]
+    monkeypatch.setattr(official, "_ytdlp", ytdlp)
+    assert [c["id"] for c in official.candidates({"title": "Supernova", "artist": "aespa", "duration": 179})] == ["b", "a"]
+
+
+def test_regra_dos_nomes_nao_aceita_nome_de_versao():
+    meta = {"title": "Supernova", "artist": "aespa", "duration": 179}
+    assert official.name_rule(meta, {"name": "Supernova", "channel": "aespa", "duration": 179})
+    assert not official.name_rule(meta, {"name": "Supernova (Live)", "channel": "aespa", "duration": 179})
