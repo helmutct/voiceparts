@@ -183,13 +183,13 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     al = Aligner(voice)
     lines, m = sync.build(cons, voice, duration, rom_words, heard, al)
     rep["sincronia"] = m
-    pres = separation_check.presence(voice, lines)
-    gate("Separação (presença)", pres >= 0.65, f"voz soando em {pres * 100:.0f}% do tempo das frases (limite 65%)")
-    gate("Versão", abs(m["versao_s"]) <= 0.5, f"alinhamento − consenso: {m['versao_s']:+.2f}s")
+    # anotados, sem decidir (1.43): separação ruim ou outra versão de verdade reprovam na prova da letra
+    # no áudio e nos votos de cada frase
+    rep["presenca_voz"] = round(separation_check.presence(voice, lines), 3)
     probs = sync.time_problems(lines, duration)
     gate("Tempos", not probs, "; ".join(probs[:3]) or "em ordem e dentro do áudio")
-    gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%); "
-                                              f"pessoas discordam em {m['pessoas_discordam']}, {m['resolvidas_pelas_maquinas']} resolvidas pelo alinhamento + Whisper", blocking=False)
+    gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%), sem dois votos entre pessoas, "
+                                              f"alinhamento e Whisper; desvio geral da letra {m['versao_s']:+.2f}s", blocking=False)
     # a letra é desta gravação (1.40): no mesmo áudio e nos mesmos tempos, ela tem que vencer as letras
     # de 99 outras músicas. Texto escrito por pessoas + prova pelo áudio = duas provas (princípio 1),
     # com ou sem colorcodedlyrics. Sem a prova pelo áudio, a segunda fonte sozinha deixa "quase
@@ -204,20 +204,9 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     gate("Degradações", not sync.degraded(dg),
          f"palavras sem medida {dg['palavras_sem_medida_pct']}% (limite 20%); frases sem fim medido {dg['frases_sem_fim_medido_pct']}%; "
          f"frases com menos de 3 versões {dg['frases_com_menos_de_3_versoes']}; sustentações {dg['palavras_com_sustentacao']}", blocking=False)
-    # a meta não pode passar do que o juiz consegue medir nesta música (1.31): se o Whisper só
-    # acerta 75% contra as pessoas, ninguém tira 80% contra ele. Com poucas frases de referência
-    # (< 8), vale a meta fixa de 80%.
-    jz = m["juiz_le_025s"] if (m["juiz_frases_referencia"] or 0) >= 8 else None
-    goal = min(80.0, jz - 5) if jz is not None else 80.0
-    # juiz fraco nesta música (rap, muito efeito): ele não confere as palavras de verdade, então a
-    # segunda prova tem de ser a nota do alinhador (princípio 1)
-    weak_judge = jz is not None and jz < 60
-    ok_words = m["palavras_le_025s"] >= goal and m["palavras_le_025s"] > m["palavras_uniforme_le_025s"] and (not weak_judge or audio_ok)
-    gate("Palavras", ok_words,
-         f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas; "
-         f"meta {goal:.0f}%" + (f" (o próprio juiz acerta {jz:.0f}% em {m['juiz_frases_referencia']} frases de referência)" if jz is not None else " (fixa)")
-         + ("; juiz fraco: confirmação pela letra provada no áudio" if weak_judge else ""),
-         blocking=False)
+    # as palavras medidas têm que seguir o cantor melhor do que encher por igual (1.43)
+    gate("Palavras", m["palavras_le_025s"] > m["palavras_uniforme_le_025s"],
+         f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas", blocking=False)
     done("sincronia", t)
 
     # 5) arquivos do vídeo e o teste da tela

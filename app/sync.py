@@ -44,15 +44,34 @@ def degraded(d: dict) -> bool:
     return d["palavras_sem_medida_pct"] > 20
 
 
+# o erro de início que se nota numa frase (percepção, não tirado de amostra)
+TOLERANCE_S = 0.25
+
+
+def agrees(aligned: float | None, human: float, offset: float) -> bool:
+    """o alinhamento da música inteira e o tempo das pessoas caem no mesmo lugar, descontado o
+    desvio geral da própria música (as pessoas marcam um pouco antes da voz)"""
+    return aligned is not None and abs(aligned - human - offset) <= TOLERANCE_S
+
+
+def humans_agree(count: int, spread: float | None) -> bool:
+    """duas pessoas independentes marcaram a frase no mesmo lugar: já são duas provas"""
+    return count >= 2 and spread is not None and spread <= TOLERANCE_S
+
+
 def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[str]], heard, al=None) -> tuple[list[dict], dict]:
     ref, cs = cons["ref"], cons["cons"]
     texts = [t for _, t in ref]
     al = al or Aligner(voice)
     glob = al.lines(texts)
 
+    version = float(np.median([g - c for (g, _), c in zip(glob, cs) if g is not None]))
+    # as pessoas sincronizaram outro envio (Lee Hi: 6,4 s de introdução): a letra inteira anda junto (1.43)
+    human = cs
+    if abs(version) > TOLERANCE_S:
+        cs = [c + version for c in cs]
     # 1) início: o consenso, com ajuste fino pelo alinhamento quando os dois ficam a até 0,5 s
     starts = [g if g is not None and abs(g - c) <= 0.5 else c for (g, _), c in zip(glob, cs)]
-    version = float(np.median([g - c for (g, _), c in zip(glob, cs) if g is not None]))
 
     on = _voice_on(voice)
     lines, doubts, line_conf = [], [], []
@@ -94,7 +113,7 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
     human_weak = doubts; doubts = []
 
     # 6) palavras: o Whisper como juiz, comparando o medido com o preenchimento uniforme
-    err_m, err_u, line_far, machine_ok = [], [], set(), set()
+    err_m, err_u, machine_ok, first_ok = [], [], set(), set()
     for i, l in enumerate(lines):
         line_diffs = []
         ws = l["text"].split(); end = l.get("sungEnd", l["end"])
@@ -109,13 +128,12 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
             if ts is None:
                 continue
             err_m.append(abs(l["words"][k][0] - ts)); err_u.append(abs(uni[k] - ts))
+            # o voto da frase: a primeira palavra conferida, onde um início errado aparece
+            if not line_diffs and abs(l["words"][k][0] - ts) <= TOLERANCE_S:
+                first_ok.add(i)
             # diferença até a repetição mais próxima da palavra na frase
             same = [x for x, y in zip(l["words"], ws) if x and audit.key(y) == audit.key(w)]
             line_diffs.append(min(abs(x[0] - ts) for x in same))
-        # o Whisper também erra: a frase só fica duvidosa se a maioria das palavras
-        # conferidas nela discorda (mediana acima de 0,5 s), não por uma palavra só
-        if line_diffs and float(np.median(line_diffs)) > 0.5:
-            line_far.add(i)
         # as duas máquinas concordam: as palavras medidas na janela da frase e o que o
         # Whisper ouviu ficam a até 0,25 s
         if line_diffs and float(np.median(line_diffs)) <= 0.25:
@@ -127,11 +145,14 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
         first = next((w for w in lines[i]["words"] if w), None)
         if first:
             lines[i]["start"] = round(first[0], 3)
-    doubts = [(i, w + ["as máquinas não confirmam"]) for i, w in human_weak if i not in machine_ok]
-    for i in sorted(line_far):
-        if i not in [d[0] for d in doubts]:
-            doubts.append((i, ["o Whisper ouviu a palavra em outro tempo"]))
-    doubts.sort()
+    # 7) situação de cada frase (1.43): confirmada com duas provas independentes concordando: duas
+    # pessoas entre si; pessoas e alinhamento da música inteira; ou a primeira palavra medida e o Whisper
+    doubts = []
+    for i, (g, _) in enumerate(glob):
+        people = humans_agree(cons["count"][i], cons["spread"][i])
+        if not people and not agrees(g, human[i], version) and i not in first_ok:
+            lines[i]["duvidosa"] = True
+            doubts.append((i, [f"{cons['count'][i]} sincronização(ões); alinhamento e Whisper não confirmam"]))
     em, eu = np.array(err_m or [9.0]), np.array(err_u or [9.0])
     # precisão do próprio juiz nesta música (1.31): o Whisper contra os inícios de frase em que
     # pessoas independentes concordam (3+ versões, espalhamento ≤ 0,1 s), pela primeira palavra
