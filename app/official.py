@@ -6,7 +6,7 @@ import urllib.parse
 from pathlib import Path
 
 from . import fingerprint, net
-from .identity import BRACKETS, clean_artist, clean_title, is_other_version, key, nfc, same_artist, same_title, title_in, words
+from .identity import BRACKETS, clean_artist, clean_title, is_other_version, key, nfc, same_artist, same_title, scripts, title_in, words
 
 MV = ("m/v", " mv", "music video", "performance", "dance practice", "teaser", "making", "reaction")
 
@@ -19,16 +19,26 @@ def _meta(x: dict) -> dict:
 def asked_for(x: dict, query: str) -> bool:
     """o resultado é a música pedida ("artista música")? O primeiro resultado da busca pode ser outra
     música do artista ("Neverita" para "Bad Bunny Tití Me Preguntó") ou a versão de outro artista
-    (canção de ninar, tributo); os dois nomes precisam estar no pedido (1.38)"""
+    (canção de ninar, tributo). Os dois nomes têm que estar no pedido; um deles pode estar traduzido,
+    o que só se aceita em outra escrita ("TAEYEON 만약에" é "If"; "다비치 거북이" é do DAVICHI, 1.45)."""
     title, artist = x.get("trackName", ""), x.get("artistName", "")
+    query = re.sub(r"[()\[\]]", " ", nfc(query))  # "Knock(널 찾아가)": parêntese colado não é parte da palavra
     title_ok = title_in(title, query) or title_in(re.sub(BRACKETS, " ", title), query)
     q, qk = words(query), key(query)
     names = [nfc(p) for p in re.split(r"\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*", nfc(artist), flags=re.I) if key(p)]
     # "TOMORROW X TOGETHER" pedido como "TXT"; "LEEHI" pedido como "Lee Hi"
     acronym = lambda n: "".join(w[0] for w in re.findall(r"[A-Za-z0-9]+", n)).lower()
-    artist_ok = any(words(n) in q or (len(key(n)) >= 4 and key(n) in qk) or (len(acronym(n)) >= 2 and f" {acronym(n)} " in q)
-                    for n in names)
-    return title_ok and artist_ok
+    found = [n for n in names if words(n) in q or (len(key(n)) >= 4 and key(n) in qk) or (len(acronym(n)) >= 2 and f" {acronym(n)} " in q)]
+    if title_ok and found:
+        return True
+    without = lambda name: re.sub(re.escape(name), " ", query, flags=re.I)
+    if found:
+        rest = scripts(without(found[0]))
+        return bool(rest) and not rest & scripts(title)
+    if title_ok:
+        rest = scripts(without(re.sub(BRACKETS, " ", title).strip()))
+        return bool(rest) and not rest & scripts(artist)
+    return False
 
 
 def itunes(query: str) -> dict | None:

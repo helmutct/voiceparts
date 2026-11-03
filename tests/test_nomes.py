@@ -95,6 +95,13 @@ def test_titulo_que_comeca_com_numero(name, title):
     ("LE SSERAFIM UNFORGIVEN", {"trackName": "UNFORGIVEN (feat. Nile Rodgers)", "artistName": "LE SSERAFIM & Nile Rodgers"}, True),
     ("Paul Kim Me After You", {"trackName": "Me After You", "artistName": "Paul Kim"}, True),
     ("IU Love wins all", {"trackName": "Love wins all", "artistName": "IU"}, True),
+    # 1.45: um dos nomes traduzido, em outra escrita
+    ("ASTRO Knock(널 찾아가)", {"trackName": "Knock", "artistName": "ASTRO"}, True),
+    ("TAEYEON 만약에", {"trackName": "If", "artistName": "TAEYEON"}, True),
+    ("다비치 거북이", {"trackName": "거북이", "artistName": "DAVICHI"}, True),
+    ("TAEYEON 만약에", {"trackName": "If (Piano Version)", "artistName": "Mew Piano"}, False),
+    ("다비치 거북이", {"trackName": "거북이", "artistName": "다른 가수"}, False),
+    ("Bad Bunny Neverita", {"trackName": "Otro Atardecer", "artistName": "Bad Bunny"}, False),
 ])
 def test_resultado_do_itunes_e_a_musica_pedida(query, result, ok):
     # 1.38: a busca devolvia o primeiro resultado, mesmo que fosse outra música
