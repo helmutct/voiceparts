@@ -25,6 +25,8 @@ export const SHOW_BEFORE = 0.9;
 // numa pausa longa, a frase sai da tela este tempo depois de acabar
 export const HIDE_AFTER = 1.0;
 export const LONG_GAP = 4;
+// o mínimo na tela para dar tempo de ler: o padrão de legendas profissionais, 5/6 s (1.46)
+export const MIN_ON_SCREEN = 5 / 6;
 
 export const lineEnd = (l: Line) => l.sungEnd ?? l.end;
 

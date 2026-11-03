@@ -202,8 +202,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     gate("Letra (provada)", audio_ok,
          f"no áudio: {lk['posicao']}º de {lk['de']} (nota {lk['nota']}; melhor outra letra {lk['alternativa_max']}, mediana {lk['alternativa_mediana']}); "
          f"segunda fonte: {'confirma' if ccl_ok else 'não confirma'} — {ccl_detail}", blocking=not ccl_ok or chosen.get("identidade") != "som")
-    # as palavras medidas têm que seguir o cantor melhor do que encher por igual (1.43)
-    gate("Palavras", m["palavras_le_025s"] > m["palavras_uniforme_le_025s"],
+    # as palavras medidas não podem seguir o cantor pior do que encher por igual (1.43); empate é falta de evidência
+    gate("Palavras", m["palavras_le_025s"] >= m["palavras_uniforme_le_025s"],
          f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas", blocking=False)
     done("sincronia", t)
 

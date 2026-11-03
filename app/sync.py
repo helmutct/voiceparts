@@ -41,6 +41,8 @@ def degradations(lines: list[dict], counts: list[int]) -> dict:
 
 # o erro de início que se nota numa frase (percepção, não tirado de amostra)
 TOLERANCE_S = 0.25
+# o mínimo na tela para dar tempo de ler: o padrão de legendas profissionais (1.46)
+MIN_ON_SCREEN_S = 5 / 6
 
 
 def agrees(aligned: float | None, human: float, offset: float) -> bool:
@@ -52,6 +54,36 @@ def agrees(aligned: float | None, human: float, offset: float) -> bool:
 def humans_agree(count: int, spread: float | None) -> bool:
     """duas pessoas independentes marcaram a frase no mesmo lugar: já são duas provas"""
     return count >= 2 and spread is not None and spread <= TOLERANCE_S
+
+
+def on_screen(lines: list[dict], i: int) -> float:
+    """quanto tempo a frase fica na tela até a próxima entrar: as mesmas contas de `showTime` em
+    video/src/timing.ts (o teste da tela confere o resultado com o código do vídeo)"""
+    def show(k):
+        prev = lines[k - 1].get("sungEnd", lines[k - 1]["end"]) if k else float("-inf")
+        return min(max(prev, lines[k]["start"] - 0.9), lines[k]["start"] - 0.18)
+    return show(i + 1) - show(i)
+
+
+def join_short(lines: list[dict]) -> list[dict]:
+    """a frase curta demais para ler aparece junto com a seguinte, que é quem a encurta (1.46): a ordem
+    de leitura não muda e cada palavra continua enchendo no seu tempo; o texto continua o das pessoas"""
+    out = [dict(l) for l in lines]
+    i = 0
+    while i < len(out) - 1:
+        if on_screen(out, i) >= MIN_ON_SCREEN_S:
+            i += 1; continue
+        a, b = out[i], out[i + 1]
+        joined = {**b, "start": a["start"], "text": f"{a['text']} {b['text']}", "rom": f"{a['rom']} {b['rom']}",
+                  "hasHangul": a["hasHangul"] or b["hasHangul"], "words": (a.get("words") or []) + (b.get("words") or [])}
+        if a.get("duvidosa") or b.get("duvidosa"):
+            # uma parte sem prova: a frase inteira no plano seguro
+            joined["duvidosa"] = True; joined.pop("sungEnd", None)
+            joined["words"] = [None] * len(joined["words"])
+        out[i:i + 2] = [joined]
+        if i:  # a frase anterior pode ficar curta com a nova entrada
+            i -= 1
+    return out
 
 
 def simplify(lines: list[dict], doubts: list[int], people: list[float]) -> None:
@@ -165,6 +197,7 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
         if not people and not agrees(g, human[i], version) and i not in first_ok:
             doubts.append((i, [f"{cons['count'][i]} sincronização(ões); alinhamento e Whisper não confirmam"]))
     simplify(lines, [i for i, _ in doubts], cs)
+    lines = join_short(lines)
     em, eu = np.array(err_m or [9.0]), np.array(err_u or [9.0])
     # precisão do próprio juiz nesta música (1.31): o Whisper contra os inícios de frase em que
     # pessoas independentes concordam (3+ versões, espalhamento ≤ 0,1 s), pela primeira palavra

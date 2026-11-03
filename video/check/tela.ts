@@ -2,7 +2,7 @@
 // frase, se ela está na tela e enchendo enquanto é cantada (início e fim do canto
 // medidos no áudio). Uso: node tela.js <song.json> [<song.json> ...]
 import { readFileSync } from "node:fs";
-import { currentLine, lineProgress, wordProgress, LEAD, type Line } from "../src/timing";
+import { currentLine, lineProgress, showTime, wordProgress, LEAD, MIN_ON_SCREEN, type Line } from "../src/timing";
 
 const STEP = 0.01;
 let failed = false;
@@ -37,11 +37,13 @@ for (const file of process.argv.slice(2)) {
     }
     return false;
   }).length;
+  // tempo para ler: a frase fica na tela até a próxima entrar (1.46)
+  const short = lines.slice(0, -1).filter((_, i) => showTime(lines, i + 1) - showTime(lines, i) < MIN_ON_SCREEN - 0.001).length;
   const n = measured.length;
   const pct = (k: number) => `${((100 * k) / Math.max(n, 1)).toFixed(0)}%`;
-  const ok = cut / n <= 0.05 && late / n <= 0.05 && early / n <= 0.05 && partial === 0;
+  const ok = cut / n <= 0.05 && late / n <= 0.05 && early / n <= 0.05 && partial === 0 && short === 0;
   failed ||= !ok;
-  console.log(`${ok ? "PASSOU" : "FALHOU"} ${song.title}: ${n} frases medidas | cortadas ${pct(cut)} | aparecem tarde ${pct(late)} | destaque termina cedo ${pct(early)}${partial ? ` | duvidosas enchendo por partes: ${partial}` : ""}`);
+  console.log(`${ok ? "PASSOU" : "FALHOU"} ${song.title}: ${n} frases medidas | cortadas ${pct(cut)} | aparecem tarde ${pct(late)} | destaque termina cedo ${pct(early)}${partial ? ` | duvidosas enchendo por partes: ${partial}` : ""}${short ? ` | curtas demais para ler: ${short}` : ""}`);
   worst.slice(0, 3).forEach((w) => console.log("   " + w));
 }
 process.exit(failed ? 1 : 0);

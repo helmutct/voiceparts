@@ -52,3 +52,29 @@ def test_tempo_das_pessoas_fora_de_ordem_nao_e_usado():
     lines = [{"start": 10.0, "end": 14.0, "words": []}, {"start": 20.0, "end": 26.0, "words": []}, {"start": 30.0, "end": 34.0, "words": []}]
     sync.simplify(lines, [1], [10.0, 35.0, 30.0])
     assert lines[1]["start"] == 20.0
+
+
+def _l(start, end, text, words, **k):
+    return {"start": start, "end": end, "sungEnd": end, "text": text, "rom": text, "hasHangul": False, "words": words, **k}
+
+
+def test_frase_curta_aparece_junto_com_a_seguinte():
+    from app import sync
+    lines = [_l(10.0, 14.0, "frase longa", [[10.0, 12.0], [12.0, 14.0]]), _l(14.0, 14.1, "maniac", [[14.0, 14.1]]), _l(14.1, 18.0, "depois vem", [[14.1, 16.0], [16.0, 18.0]])]
+    out = sync.join_short(lines)
+    assert [l["text"] for l in out] == ["frase longa", "maniac depois vem"]
+    j = out[1]
+    assert j["start"] == 14.0 and j["sungEnd"] == 18.0 and j["words"] == [[14.0, 14.1], [14.1, 16.0], [16.0, 18.0]]
+
+
+def test_frase_com_tempo_para_ler_fica_como_esta():
+    from app import sync
+    lines = [_l(10.0, 12.0, "uma frase", [None, None]), _l(13.0, 15.0, "outra frase", [None, None])]
+    assert sync.join_short(lines) == lines
+
+
+def test_juntar_com_duvidosa_deixa_a_frase_inteira_no_plano_seguro():
+    from app import sync
+    lines = [_l(14.0, 14.1, "maniac", [[14.0, 14.1]]), _l(14.1, 18.0, "depois", [[14.1, 18.0]], duvidosa=True)]
+    j = sync.join_short(lines)[0]
+    assert j["duvidosa"] and j["words"] == [None, None] and "sungEnd" not in j
