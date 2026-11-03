@@ -32,16 +32,26 @@ HOLDOUT_B = [
     ("k-pop em inglês", "BTS Dynamite"),
     ("fora do k-pop", "Olivia Rodrigo drivers license"), ("fora do k-pop", "Anitta Envolver"), ("fora do k-pop", "Bad Bunny Tití Me Preguntó"),
 ]
-LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json")}
+# lote C (1.45): sorteado da LRCLIB com semente fixa (20261103), sem escolha: 15 em coreano e 5 em letras
+# latinas, entre as com 5+ letras sincronizadas. Teste de fumaça: acha quebras, não ajusta números.
+HOLDOUT_C = [("sorteio coreano", q) for q in (
+    "ASTRO Knock(널 찾아가)", "TAEYEON 만약에", "WINNER LUXURY", "SEVENTEEN Pretty U", "TREASURE MMM", "SEVENTEEN Pretty U (예쁘다)", "Whee In D-DAY",
+    "Baby V.O.X 야야야", "BIGBANG We Like 2 Party", "NCT 127 Dreams Come True", "Janet Suhh Why", "Girls' Generation-Oh!GG Lil’ Touch", "다비치 거북이",
+    "SUPER JUNIOR 폭풍 (Storm)", "BOYNEXTDOOR VIRAL")] + [("sorteio latino", q) for q in (
+    "Noizu Summer 91 (Looking Back)", "NBSPLV Downpour", "Nine Inch Nails Closer", "Children of Bodom Shovel Knockout", "Beck Missing")]
+LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json"), "C": (HOLDOUT_C, "holdout_c.json")}
 
 
 def run_isolated(q: str) -> dict:
     """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas"""
     p = subprocess.run([sys.executable, "-m", "app.pipeline", q], cwd=config.ROOT, capture_output=True, text=True, encoding="utf-8")
     last = [line for line in p.stdout.splitlines() if line.startswith("{")]
-    slug = json.loads(last[-1]).get("slug") if last else None
+    row = json.loads(last[-1]) if last else {}
+    slug = row.get("slug")
     if slug and (config.SONGS / slug / "relatorio.json").exists():
         return json.loads((config.SONGS / slug / "relatorio.json").read_text(encoding="utf-8"))
+    if row.get("situacao"):  # parou antes de criar a pasta (não achou a música no iTunes): não é erro
+        return {"verificacoes": {}, **row}
     return {"situacao": "erro", "parou_em": (p.stderr.strip().splitlines() or ["sem saída"])[-1][:160], "verificacoes": {}}
 
 
