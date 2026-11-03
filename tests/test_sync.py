@@ -78,3 +78,21 @@ def test_juntar_com_duvidosa_deixa_a_frase_inteira_no_plano_seguro():
     lines = [_l(14.0, 14.1, "maniac", [[14.0, 14.1]]), _l(14.1, 18.0, "depois", [[14.1, 18.0]], duvidosa=True)]
     j = sync.join_short(lines)[0]
     assert j["duvidosa"] and j["words"] == [None, None] and "sungEnd" not in j
+
+
+def test_frase_que_nao_cabe_vira_duas_no_tempo_medido():
+    from app import sync
+    l = _l(10.0, 18.0, "uma duas tres quatro", [[10.0, 12.0], [12.0, 14.0], [14.0, 16.0], [16.0, 18.0]])
+    a, b = sync.split_line([l], 0)
+    assert (a["text"], b["text"]) == ("uma duas", "tres quatro") and (a["rom"], b["rom"]) == ("uma duas", "tres quatro")
+    assert a["sungEnd"] == 14.0 and a["end"] == 14.0 and b["start"] == 14.0 and b["sungEnd"] == 18.0
+    assert a["words"] == [[10.0, 12.0], [12.0, 14.0]] and b["words"] == [[14.0, 16.0], [16.0, 18.0]]
+
+
+def test_frase_duvidosa_dividida_continua_duvidosa_e_uma_palavra_nao_divide():
+    from app import sync
+    l = {"start": 10.0, "end": 16.0, "text": "uma duas", "rom": "uma duas", "hasHangul": False, "words": [None, None], "duvidosa": True}
+    a, b = sync.split_line([l], 0)
+    assert a["duvidosa"] and b["duvidosa"] and 10.0 < b["start"] < 16.0
+    only = _l(10.0, 12.0, "ringdingdong", [[10.0, 12.0]])
+    assert sync.split_line([only], 0) == [only]

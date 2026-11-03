@@ -51,16 +51,19 @@ def artist_names(mbid: str) -> list[str]:
     return cache[mbid]
 
 
-def artist_aliases(audio_path, artist: str) -> list[str]:
-    """todos os nomes do artista desta gravação no MusicBrainz ("BOL4" → "볼빨간사춘기", "Bolbbalgan4"):
-    os outros sites podem chamá-lo por qualquer um (1.38). Só artistas que são o do iTunes."""
-    out = []
-    for r in lookup(audio_path):
+def recording_names(audio_path, artist: str) -> tuple[list[str], list[str]]:
+    """os nomes que o som revela: todos os nomes do artista desta gravação no MusicBrainz ("BOL4" →
+    "볼빨간사춘기", "Bolbbalgan4") e o título da gravação ("If" → "만약에"). Os outros sites podem
+    usar qualquer um (1.38, 1.45). Só artistas que são o do iTunes."""
+    aliases = []
+    recs = lookup(audio_path)
+    for r in recs:
         for m in r.get("artist_ids", []):
             names = artist_names(m)
             if same_artist(artist, names):
-                out += names
-    return list(dict.fromkeys(out))
+                aliases += names
+    titles = [r["title"] for r in winner(recs)] if recs else []
+    return list(dict.fromkeys(aliases)), list(dict.fromkeys(titles))
 
 
 def _same_artist(artist: str, rec: dict) -> bool:

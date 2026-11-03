@@ -121,7 +121,18 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
 
     # 2) a letra: banco local da LRCLIB + confirmação do colorcodedlyrics
     t = time.time()
+    # os nomes que o som revelou (1.45): o iTunes diz "If", a gravação e as letras dizem "만약에"
+    if "titulos" not in chosen and chosen.get("identidade") == "som":
+        chosen["aliases"], chosen["titulos"] = fingerprint.recording_names(folder / "audio.m4a", meta["artist"])
+        saved.write_text(json.dumps(chosen, ensure_ascii=False), encoding="utf-8")
+    aliases = chosen.get("aliases") or []
+    other_titles = [t for t in (clean_title(x) for x in chosen.get("titulos") or []) if key(t) != key(title)]
     ents, info = lrclib.entries(artist, title, duration, old_src.get("lrclib_ids"))
+    # nada com o nome do iTunes: os outros nomes, primeiro os do artista e depois os da música
+    for a, n in [(x, title) for x in aliases] + [(x, n) for n in other_titles for x in [artist, *aliases]]:
+        if ents:
+            break
+        ents, info = lrclib.entries(a, n, duration, old_src.get("lrclib_ids"))
     rep["lrclib"] = info
     gate("Letra (existe)", len(ents) > 0, f"{len(ents)} letras sincronizadas aproveitáveis")
     cons = lrclib.consensus(ents)
@@ -129,11 +140,10 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     rep["fontes"] = {"audio_id": chosen["id"], "itunes_id": meta.get("itunes_id"), "lrclib_ids": sorted(lid for lid, _ in ents),
                      "lrclib_referencia": cons["ref_id"]}
     try:
-        # os outros nomes do artista, pela gravação que o som confirmou: o site pode usar qualquer um (1.38)
-        if "aliases" not in chosen and chosen.get("identidade") == "som":
-            chosen["aliases"] = fingerprint.artist_aliases(folder / "audio.m4a", meta["artist"])
-            saved.write_text(json.dumps(chosen, ensure_ascii=False), encoding="utf-8")
-        pid = old_src.get("colorcodedlyrics_post") if redo else ccl.find_post(artist, title, chosen.get("aliases") or [])
+        pid = old_src.get("colorcodedlyrics_post")
+        if not redo:
+            for n in [title, *other_titles]:
+                pid = pid or ccl.find_post(artist, n, aliases)
         b = ccl.blocks(pid) if pid else {}
         # post achado sem nenhum bloco de letra lido: dizer, em vez de só "post" (1.38)
         ccl_state = f"post {pid} sem letra legível" if pid else "sem post"
@@ -226,11 +236,21 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     ok_o, d_o = media_check.same_audio(pub / "original.m4a", folder / "audio.wav", inst)
     ok_i, d_i = media_check.same_audio(pub / "instrumental.m4a", inst, folder / "audio.wav")
     gate("Áudio do vídeo", ok_o and ok_i, f"com voz: {d_o}; sem voz: {d_i}")
+    # contrato visual (1.21): o componente real, frase por frase: área segura, 2 linhas, fontes.
+    # Frase que não cabe em 2 linhas nem com a fonte menor vira duas, e confere de novo (1.45)
+    for _ in range(10):
+        vis = subprocess.run(["node", "check/visual.mjs", str(pub / "song.json")], cwd=config.VIDEO, capture_output=True, text=True, encoding="utf-8")
+        long_lines = sorted({int(x) for x in re.findall(r"frase (\d+) \(\w+\): \d+ linhas", vis.stdout)}, reverse=True)
+        if not long_lines:
+            break
+        for i in long_lines:
+            lines = sync.split_line(lines, i)
+        song["lines"] = lines
+        (folder / "song.json").write_text(json.dumps(song, ensure_ascii=False, indent=1), encoding="utf-8")
+        shutil.copy(folder / "song.json", pub / "song.json")
+    gate("Visual", vis.returncode == 0, " | ".join(vis.stdout.strip().splitlines()[:3]) if vis.stdout else vis.stderr[-200:])
     tela = subprocess.run(["node", str(config.VIDEO / "out" / "tela.cjs"), str(pub / "song.json")], capture_output=True, text=True, encoding="utf-8")
     gate("Tela", tela.returncode == 0, tela.stdout.strip().splitlines()[0] if tela.stdout else tela.stderr[-200:])
-    # contrato visual (1.21): o componente real, frase por frase: área segura, 2 linhas, fontes
-    vis = subprocess.run(["node", "check/visual.mjs", str(pub / "song.json")], cwd=config.VIDEO, capture_output=True, text=True, encoding="utf-8")
-    gate("Visual", vis.returncode == 0, " | ".join(vis.stdout.strip().splitlines()[:3]) if vis.stdout else vis.stderr[-200:])
     done("tela", t)
 
     # 6) vídeo

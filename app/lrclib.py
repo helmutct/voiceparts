@@ -21,7 +21,8 @@ def entries(artist: str, title: str, duration: float, only_ids: list[int] | None
     """todas as letras sincronizadas da gravação, já sem versões erradas; com `only_ids`,
     só as letras usadas antes (1.23)"""
     db = sqlite3.connect(f"file:{config.LRCLIB_DB}?mode=ro", uri=True)
-    fts = f'artist_name_lower:"{artist.lower()}" AND name_lower:"{title.lower()}"'.replace("'", " ")
+    clean = lambda x: x.lower().replace('"', " ")
+    fts = f'artist_name_lower:"{clean(artist)}" AND name_lower:"{clean(title)}"'.replace("'", " ")
     rows = db.execute("""select l.id, t.name, l.synced_lyrics from tracks_fts f join tracks t on t.id = f.rowid
                          join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_synced_lyrics""", (fts,)).fetchall()
     korean = None

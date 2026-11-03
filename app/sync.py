@@ -86,6 +86,30 @@ def join_short(lines: list[dict]) -> list[dict]:
     return out
 
 
+def split_line(lines: list[dict], i: int) -> list[dict]:
+    """a frase que não cabe na tela nem com a fonte menor vira duas, no intervalo entre palavras mais
+    perto do meio (1.45): cada parte fica no tempo medido, e o texto continua o das pessoas"""
+    l = lines[i]
+    text, rom = l["text"].split(), l["rom"].split()
+    if len(text) < 2:
+        return lines
+    half = len(l["text"]) / 2
+    pos = [sum(len(w) + 1 for w in text[:k]) for k in range(1, len(text))]
+    k = 1 + min(range(len(pos)), key=lambda j: abs(pos[j] - half))
+    # a romanização pode ter outro número de palavras: corta na mesma proporção
+    r = k if len(rom) == len(text) else max(1, min(len(rom) - 1, round(len(rom) * k / len(text))))
+    words = l.get("words") or [None] * len(text)
+    end = l.get("sungEnd", l["end"])
+    at = words[k][0] if len(words) == len(text) and words[k] else round(l["start"] + (end - l["start"]) * pos[k - 1] / len(l["text"]), 3)
+    a = {**l, "text": " ".join(text[:k]), "rom": " ".join(rom[:r]), "end": at, "words": words[:k],
+         "hasHangul": any("가" <= c <= "힣" for c in "".join(text[:k]))}
+    if "sungEnd" in l:
+        a["sungEnd"] = at
+    b = {**l, "start": at, "text": " ".join(text[k:]), "rom": " ".join(rom[r:]), "words": words[k:],
+         "hasHangul": any("가" <= c <= "힣" for c in "".join(text[k:]))}
+    return lines[:i] + [a, b] + lines[i + 1:]
+
+
 def simplify(lines: list[dict], doubts: list[int], people: list[float]) -> None:
     """a frase duvidosa sai no plano seguro (1.44): no tempo das pessoas, se couber entre as vizinhas,
     e sem medida por palavra nem fim medido, que não têm prova; o vídeo a acende inteira"""

@@ -13,7 +13,7 @@ def base(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "SONGS", tmp_path)
     monkeypatch.setattr(official, "itunes", lambda q: META)
     monkeypatch.setattr(official, "choose", lambda meta, folder: (dict(CHOSEN), ["ok"]))
-    monkeypatch.setattr(fingerprint, "artist_aliases", lambda path, artist: [])
+    monkeypatch.setattr(fingerprint, "recording_names", lambda path, artist: ([], []))
     monkeypatch.setattr(pipeline, "audio_seconds", lambda p: 179.0)
     monkeypatch.setattr(lrclib, "entries", lambda a, t, d, only_ids=None: ([(i, LINES) for i in range(5)], {}))
     monkeypatch.setattr(ccl, "find_post", lambda a, t, aliases=(): 1)
@@ -50,3 +50,17 @@ def test_tempos_fora_de_ordem_sao_pegos():
     lines = [{"start": 5.0, "end": 8.0, "words": []}, {"start": 2.0, "end": 4.0, "words": []}]
     assert any("antes da anterior" in p for p in sync.time_problems(lines, 179))
     assert sync.time_problems([{"start": 2.0, "end": 4.0, "words": [[2.1, 3.0]]}], 179) == []
+
+
+def test_letra_pelo_nome_que_o_som_revelou(base):
+    # 1.45: o iTunes diz "If"; a gravação e as letras dizem "만약에"
+    base.setattr(pipeline.official, "choose", lambda meta, folder: ({**CHOSEN, "aliases": ["태연"], "titulos": ["만약에"]}, ["ok"]))
+    asked = []
+
+    def entries(a, t, d, only_ids=None):
+        asked.append((a, t))
+        return ([(i, LINES) for i in range(3)], {}) if t == "만약에" else ([], {})
+    base.setattr(lrclib, "entries", entries)
+    base.setattr(separate, "separate", lambda folder: (_ for _ in ()).throw(pipeline.Stop("depois da letra")))
+    rep = pipeline.run("aespa Supernova", video=False)
+    assert rep["verificacoes"]["Letra (existe)"]["passou"] and asked[-1][1] == "만약에"

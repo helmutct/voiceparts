@@ -73,7 +73,8 @@ function rowsAt(text: string, fontFamily: string, fontSize: number, fontWeight: 
   for (const w of text.split(/\s+/).filter(Boolean)) {
     const parts = pieces(w);
     parts.forEach((part, j) => {
-      const ww = measureText({ text: part, fontFamily, fontSize, fontWeight }).width + (j === parts.length - 1 ? GAP_EM * fontSize : 0);
+      // arredondado para cima: o navegador quebra a linha um pouco antes da conta exata (1.45)
+      const ww = Math.ceil(measureText({ text: part, fontFamily, fontSize, fontWeight }).width + (j === parts.length - 1 ? GAP_EM * fontSize : 0)) + 1;
       if (x > 0 && x + ww > TEXT_WIDTH) { rows++; x = 0; }
       x += ww;
     });
