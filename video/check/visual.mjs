@@ -50,20 +50,23 @@ for (const file of args) {
   const missing = [...(await page.evaluate((t) => window.__glyphs(t, ["Jua", "Nunito"]), text)), ...(await page.evaluate((t) => window.__glyphs(t, ["Nunito"]), rom))];
   if (missing.length) problems.push(`caracteres sem fonte: ${[...new Set(missing)].join(" ")}`);
   if (video) {
-    // 6 frases espalhadas: o quadro do vídeo bate com a página no mesmo instante, e não com o de outra frase
-    const pick = [...new Set([0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((q) => Math.floor(q * song.lines.length)))];
+    // 6 frases espalhadas e até 2 duvidosas: o quadro do vídeo bate com a página no mesmo instante, e não
+    // com o de outra frase (de texto diferente: um refrão repetido é quase igual). Com música errada, cada
+    // quadro ganha por acaso metade das vezes; todos juntos, ~1 vez em 100 (1.44)
+    const doubtful = song.lines.flatMap((l, i) => (l.duvidosa ? [i] : [])).slice(0, 2);
+    const pick = [...new Set([0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((q) => Math.floor(q * song.lines.length)).concat(doubtful))];
     const shot = async (f) => { await page.evaluate((x) => window.__measure(x), f);
       return "data:image/png;base64," + (await page.screenshot({ encoding: "base64", clip: { x: 0, y: 0, width: 1080, height: 1920 } })); };
     const diffs = [], late = [];
     for (const i of pick) {
-      const l = song.lines[i], f = Math.round(((l.start + (l.sungEnd ?? l.end)) / 2) * FPS), g = Math.round(song.lines[(i + 3) % song.lines.length].start * FPS + 9);
+      const l = song.lines[i], f = Math.round(((l.start + (l.sungEnd ?? l.end)) / 2) * FPS), g = Math.round((song.lines.slice(i + 1).concat(song.lines).find((o) => o.text !== l.text && o.rom !== l.rom) ?? l).start * FPS + 9);
       const v = videoFrame(f), same = await page.evaluate((a, b) => window.__diff(a, b), v, await shot(f));
       const other = await page.evaluate((a, b) => window.__diff(a, b), v, await shot(g));
       // o tempo: o quadro bate mais com a página no mesmo instante do que 0,5 s antes ou depois
       const near = Math.min(await page.evaluate((a, b) => window.__diff(a, b), v, await shot(f - 15)),
                             await page.evaluate((a, b) => window.__diff(a, b), v, await shot(f + 15)));
       diffs.push(`${i}:${same.toFixed(1)}/${near.toFixed(1)}/${other.toFixed(1)}`);
-      if (!(same <= 3 && same * 2 <= other)) problems.push(`frase ${i}: o vídeo não bate com a página (diferença ${same.toFixed(1)}; com outra frase ${other.toFixed(1)})`);
+      if (!(same <= other)) problems.push(`frase ${i}: o vídeo não bate com a página (diferença ${same.toFixed(1)}; com outra frase ${other.toFixed(1)})`);
       else if (!(same < near)) late.push(i);
     }
     // numa nota longa o quadro de ±0,5 s pode ser igual: o tempo reprova só com a maioria fora

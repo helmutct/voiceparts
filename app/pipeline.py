@@ -188,22 +188,20 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     rep["presenca_voz"] = round(separation_check.presence(voice, lines), 3)
     probs = sync.time_problems(lines, duration)
     gate("Tempos", not probs, "; ".join(probs[:3]) or "em ordem e dentro do áudio")
-    gate("Sincronia", m["pct_duvidosas"] <= 5, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%), sem dois votos entre pessoas, "
+    # pronta = nenhuma frase duvidosa (decisão do papai, 1.44); com alguma, já dá para cantar em versão simples
+    gate("Sincronia", m["frases_duvidosas"] == 0, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%), sem duas provas entre pessoas, "
                                               f"alinhamento e Whisper; desvio geral da letra {m['versao_s']:+.2f}s", blocking=False)
     # a letra é desta gravação (1.40): no mesmo áudio e nos mesmos tempos, ela tem que vencer as letras
     # de 99 outras músicas. Texto escrito por pessoas + prova pelo áudio = duas provas (princípio 1),
     # com ou sem colorcodedlyrics. Sem a prova pelo áudio, a segunda fonte sozinha deixa "quase
-    # pronta" (ela confirma "É essa a letra?"); sem nenhuma das duas, não dá.
+    # pronta" (ela confirma "É essa a letra?"); sem nenhuma das duas, não dá. Áudio escolhido só pelos
+    # nomes (sem dados no AcoustID) não tem outra prova de que é esta gravação: precisa desta (1.44).
     lk = lyric_check.check(al, lines); rep["letra_no_audio"] = lk
     audio_ok = lk["posicao"] == 1
     del al
     gate("Letra (provada)", audio_ok,
          f"no áudio: {lk['posicao']}º de {lk['de']} (nota {lk['nota']}; melhor outra letra {lk['alternativa_max']}, mediana {lk['alternativa_mediana']}); "
-         f"segunda fonte: {'confirma' if ccl_ok else 'não confirma'} — {ccl_detail}", blocking=not ccl_ok)
-    dg = m["degradacoes"]
-    gate("Degradações", not sync.degraded(dg),
-         f"palavras sem medida {dg['palavras_sem_medida_pct']}% (limite 20%); frases sem fim medido {dg['frases_sem_fim_medido_pct']}%; "
-         f"frases com menos de 3 versões {dg['frases_com_menos_de_3_versoes']}; sustentações {dg['palavras_com_sustentacao']}", blocking=False)
+         f"segunda fonte: {'confirma' if ccl_ok else 'não confirma'} — {ccl_detail}", blocking=not ccl_ok or chosen.get("identidade") != "som")
     # as palavras medidas têm que seguir o cantor melhor do que encher por igual (1.43)
     gate("Palavras", m["palavras_le_025s"] > m["palavras_uniforme_le_025s"],
          f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas", blocking=False)

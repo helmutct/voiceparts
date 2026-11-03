@@ -14,6 +14,8 @@ export type Line = {
   text: string;
   rom: string;
   hasHangul: boolean;
+  // sincronia sem duas provas: sem medida por palavra, a frase acende inteira
+  duvidosa?: boolean;
 };
 
 // o destaque vem um pouco antes da voz: o olho lê antes de cantar
@@ -88,6 +90,7 @@ function syllables(word: string): number {
 // primeiras sílabas enchem até o fim marcado e a última se estica até a voz parar.
 export function wordProgress(l: Line, t: number): number[] {
   const words = l.text.split(/\s+/).filter(Boolean);
+  if (l.duvidosa) return words.map(() => (t + LEAD >= l.start ? 1 : 0));
   return wordTimes(l).map(([a, b], k) => {
     const hold = l.words?.[k]?.[2];
     const x = t + LEAD;

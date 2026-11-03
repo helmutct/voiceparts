@@ -39,11 +39,6 @@ def degradations(lines: list[dict], counts: list[int]) -> dict:
     }
 
 
-def degraded(d: dict) -> bool:
-    """plano B demais para a música passar"""
-    return d["palavras_sem_medida_pct"] > 20
-
-
 # o erro de início que se nota numa frase (percepção, não tirado de amostra)
 TOLERANCE_S = 0.25
 
@@ -57,6 +52,23 @@ def agrees(aligned: float | None, human: float, offset: float) -> bool:
 def humans_agree(count: int, spread: float | None) -> bool:
     """duas pessoas independentes marcaram a frase no mesmo lugar: já são duas provas"""
     return count >= 2 and spread is not None and spread <= TOLERANCE_S
+
+
+def simplify(lines: list[dict], doubts: list[int], people: list[float]) -> None:
+    """a frase duvidosa sai no plano seguro (1.44): no tempo das pessoas, se couber entre as vizinhas,
+    e sem medida por palavra nem fim medido, que não têm prova; o vídeo a acende inteira"""
+    for i in doubts:
+        l = lines[i]
+        before = lines[i - 1]["start"] if i else 0.0
+        after = lines[i + 1]["start"] if i + 1 < len(lines) else float("inf")
+        if before <= people[i] <= after:
+            l["start"] = round(people[i], 3)
+        l["end"] = round(min(after, l["start"] + 6), 3)
+        l.pop("sungEnd", None)
+        l["words"] = [None] * len(l["words"])
+        l["duvidosa"] = True
+        if i:
+            lines[i - 1]["end"] = round(min(l["start"], lines[i - 1]["start"] + 6), 3)
 
 
 def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[str]], heard, al=None) -> tuple[list[dict], dict]:
@@ -151,8 +163,8 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
     for i, (g, _) in enumerate(glob):
         people = humans_agree(cons["count"][i], cons["spread"][i])
         if not people and not agrees(g, human[i], version) and i not in first_ok:
-            lines[i]["duvidosa"] = True
             doubts.append((i, [f"{cons['count'][i]} sincronização(ões); alinhamento e Whisper não confirmam"]))
+    simplify(lines, [i for i, _ in doubts], cs)
     em, eu = np.array(err_m or [9.0]), np.array(err_u or [9.0])
     # precisão do próprio juiz nesta música (1.31): o Whisper contra os inícios de frase em que
     # pessoas independentes concordam (3+ versões, espalhamento ≤ 0,1 s), pela primeira palavra
