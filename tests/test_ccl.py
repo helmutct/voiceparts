@@ -96,3 +96,39 @@ def test_outro_nome_do_artista_acha_o_post():
     title = "Bolbbalgan4 (볼빨간사춘기) &#8211; Some (썸 탈꺼야)"
     assert not ccl._same_post(title, "BOL4", "Some (썸 탈꺼야)")
     assert ccl._same_post(title, "BOL4", "Some (썸 탈꺼야)", ccl._names("BOL4", ["볼빨간사춘기", "BOL4", "Bolbbalgan4", "赤頬思春期"]))
+
+
+def _b(*lines):
+    return {"Hangul": list(lines)}
+
+
+def test_post_certo_em_primeiro_confirma_mesmo_com_transcricao_diferente():
+    # 1.41: semelhança baixa não contradiz se nenhum outro post é mais parecido (refrão em outra escrita)
+    lrc = ["링딩동 링딩동", "눈이 번쩍 머린 stop"]
+    r = ccl.compare(lrc, _b("Ring ding dong", "눈이 번쩍 머린"), [_b("전혀 다른 노래"), _b("또 다른 가사 입니다")])
+    assert r["posicao"] == 1 and r["de"] == 3
+
+
+def test_outro_post_mais_parecido_contradiz():
+    lrc = ["전혀 다른 노래", "두번째 줄"]
+    assert ccl.compare(lrc, _b("링딩동 링딩동"), [_b("전혀 다른 노래", "두번째 줄")])["posicao"] == 2
+
+
+def test_sem_comparacao_nao_contradiz():
+    assert ccl.compare(["가나다"], {"Credits": ["x"]}, [_b("가나다")]) is None
+    assert ccl.compare(["가나다"], _b("가나다"), []) is None
+
+
+def test_outra_versao_da_mesma_musica_nao_compete(monkeypatch):
+    def get(url, params=None, **k):
+        if url.endswith("/posts/1"):
+            return Resp(200, {"title": {"rendered": "BTS &#8211; Spring Day"}, "categories": [10, 5]})
+        if url.endswith("/categories"):
+            return Resp(200, [{"id": 10, "parent": 5}, {"id": 5, "parent": 0}])
+        if params["categories"] == 10:
+            return Resp(200, [{"id": 1, "title": {"rendered": "BTS &#8211; Spring Day"}, "content": {"rendered": OLD}},
+                              {"id": 2, "title": {"rendered": "BTS &#8211; Spring Day (Japanese ver.)"}, "content": {"rendered": OLD}},
+                              {"id": 3, "title": {"rendered": "BTS &#8211; DNA"}, "content": {"rendered": OLD}}])
+        return Resp(200, [{"id": 4, "title": {"rendered": "IU &#8211; Palette"}, "content": {"rendered": OLD}}])
+    _patch(monkeypatch, get)
+    assert len(ccl.rivals(1, "Spring Day", n=5)) == 2  # DNA, do artista, e Palette, da categoria geral

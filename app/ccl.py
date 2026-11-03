@@ -113,6 +113,8 @@ def blocks(post_id: int) -> dict[str, list[str]]:
 
 # blocos que não são a letra cantada
 NOT_LYRICS = ("translation", "credits", "tradução")
+# com quantos outros posts o da música compete: em 1º por acaso, 1 vez em 20 (número estatístico, 1.41)
+RIVALS = 19
 
 
 def confirm(lrc_lines: list[str], b: dict) -> float | None:
@@ -127,6 +129,41 @@ def confirm(lrc_lines: list[str], b: dict) -> float | None:
     if not blocks:
         return None
     return max(Levenshtein.normalized_similarity(key(" ".join(v)), key(lrc)) for v in blocks)
+
+
+def rivals(post_id: int, song: str, n: int = RIVALS) -> list[dict]:
+    """os blocos de n outros posts: primeiro os do artista (a categoria com categoria-pai), completando
+    com os da categoria geral; nunca outra versão da mesma música, que teria a mesma letra de propósito"""
+    me = _get(f"posts/{post_id}", _fields="title,categories")[0]
+    cats = _get("categories", include=",".join(map(str, me["categories"])), _fields="id,parent", per_page=100)[0]
+    own = {_bare(song)} | {_bare(nfc(me["title"]["rendered"]).split(" – ", 1)[-1])}
+    out, seen = [], {post_id}
+    for cat in sorted(cats, key=lambda c: c["parent"] == 0):
+        for p in _get("posts", categories=cat["id"], per_page=n + 10, _fields="id,title,content")[0]:
+            name = _bare(nfc(p["title"]["rendered"]).split(" – ", 1)[-1])
+            if p["id"] in seen or any(o and (o in name or name in o) for o in own):
+                continue
+            seen.add(p["id"])
+            b = parse_blocks(p["content"]["rendered"])
+            if b and len(out) < n:
+                out.append(b)
+        if len(out) >= n:
+            break
+    return out
+
+
+def compare(lrc_lines: list[str], mine: dict, others: list[dict]) -> dict | None:
+    """posição do post da música entre os outros, pela semelhança com a letra (1.41): em 1º confirma;
+    outro post mais parecido contradiz. None = sem com o que comparar: sem dados, não contradição"""
+    sim = confirm(lrc_lines, mine)
+    theirs = [x for x in (confirm(lrc_lines, o) for o in others) if x is not None]
+    if sim is None or not theirs:
+        return None
+    return {"posicao": 1 + sum(x > sim for x in theirs), "de": len(theirs) + 1, "semelhanca": round(sim, 3), "melhor_outro": round(max(theirs), 3)}
+
+
+def contest(lrc_lines: list[str], post_id: int, mine: dict, song: str) -> dict | None:
+    return compare(lrc_lines, mine, rivals(post_id, song))
 
 
 def fan_romanization(lrc_lines: list[str], b: dict) -> tuple[list[list[str]], float]:

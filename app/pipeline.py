@@ -14,11 +14,6 @@ from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
 
-# semelhança LRCLIB × colorcodedlyrics (1.38): abaixo, a letra é de outra música; a partir de, confirmada
-LYRIC_CONTRADICTS = 0.41
-LYRIC_CONFIRMS = 0.85
-
-
 def slugify(s: str) -> str:
     # sem acento: "Marília Mendonça" → "marilia-mendonca" (1.29)
     import unicodedata
@@ -142,24 +137,22 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         b = ccl.blocks(pid) if pid else {}
         # post achado sem nenhum bloco de letra lido: dizer, em vez de só "post" (1.38)
         ccl_state = f"post {pid} sem letra legível" if pid else "sem post"
+        duel = ccl.contest(texts, pid, b, title) if b else None
     except ccl.Unavailable as e:
         # não sabemos se existe: a letra fica sem confirmação, com o motivo certo (1.25)
-        pid, b, ccl_state = None, {}, str(e)
-    conf = ccl.confirm(texts, b) if b else None
+        pid, b, duel, ccl_state = None, {}, None, str(e)
     rep["fontes"]["colorcodedlyrics_post"] = pid
     rom_words, fan = ccl.fan_romanization(texts, b) if b else ([[w for w in x.split()] for x in texts], 0.0)
     if not b:  # sem post: romanização automática
         from korean_romanizer.romanizer import Romanizer
         rom_words = [[Romanizer(w).romanize() if HANGUL.search(w) else w for w in x.split()] for x in texts]
     detail = (f"{cons['versions_kept']} sincronizações independentes da mesma versão ({cons['copies']} cópias descartadas), texto igual {cons['same_text']:.0f}%; colorcodedlyrics "
-              + ((f"post {pid}, semelhança {conf:.2f}" if conf is not None else f"post {pid} sem bloco de letra comparável")
+              + ((f"post {pid}, {duel['posicao']}º de {duel['de']} posts (semelhança {duel['semelhanca']:.2f}; melhor outro {duel['melhor_outro']:.2f})" if duel else f"post {pid} sem bloco de letra comparável")
                  + f", romanização dos fãs em {fan * 100:.0f}% das palavras" if b else ccl_state))
-    # três zonas medidas (1.38, `calibrate --letra`): post de outra música dá até 0,245; o post certo,
-    # 0,68–1,00 (0,68 = refrão em Hangul numa fonte e em letras latinas na outra; 0,87 = ad-libs
-    # transcritos diferente). Abaixo do meio das faixas a letra contradiz: é outra música (bloqueia).
-    gate("Letra (não contradiz)", conf is None or conf >= LYRIC_CONTRADICTS, detail + f" (contradiz abaixo de {LYRIC_CONTRADICTS})")
-    # a segunda fonte confirma o texto; a prova pelo áudio vem depois da sincronia (1.40)
-    ccl_ok, ccl_detail = conf is not None and conf >= LYRIC_CONFIRMS, detail
+    # a segunda fonte, por comparação (1.41): outro post mais parecido que o da música = a letra é de
+    # outra música (bloqueia); em 1º, confirma. A prova pelo áudio vem depois da sincronia (1.40)
+    gate("Letra (não contradiz)", duel is None or duel["posicao"] == 1, detail)
+    ccl_ok, ccl_detail = duel is not None and duel["posicao"] == 1, detail
     done("letra", t)
 
     # 3) voz isolada
