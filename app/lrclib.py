@@ -42,13 +42,14 @@ def entries(artist: str, title: str, duration: float, only_ids: list[int] | None
         out.append((lid, lines))
     # nenhuma letra chega perto do fim (Children of Bodom, 1.45): valem as que terminam antes dele; a
     # letra ainda tem que vencer as outras no áudio. Com alguma que chega, as curtas podem estar cortadas
-    if not out and ended_early:
+    used_early = not out and bool(ended_early)
+    if used_early:
         out = ended_early; why["fim fora do áudio"] -= len(ended_early)
     # se a maioria tem Hangul, a letra é em coreano: descartar as sem Hangul
     with_h = [e for e in out if any(HANGUL.search(t) for _, t in e[1])]
     if len(with_h) >= len(out) / 2 and with_h:
         why["sem hangul"] = len(out) - len(with_h); out = with_h
-    return out, {"encontradas": len(rows), "aproveitadas": len(out), "descartadas": why}
+    return out, {"encontradas": len(rows), "aproveitadas": len(out), "descartadas": why, "terminam_antes_do_fim": used_early}
 
 
 def independent(ents: list) -> list[tuple[list, list]]:

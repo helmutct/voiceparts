@@ -16,6 +16,35 @@ from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
 
+# Regras nascidas de um caso (1.48): podem estar erradas para as outras músicas, então cada uma fica
+# anotada, e as marcadas com True não deixam a música pronta sozinhas: ela confirma com uma pergunta.
+# Toda regra nova criada depois de ver uma música entra aqui. Só sai com evidência do uso real (8.8).
+CASE_RULES = {
+    "so_o_whisper_provou_a_letra": True,  # Whee In: o alinhador não venceu; só o que o Whisper ouviu
+    "audio_so_pelos_nomes": True,  # sem dados no AcoustID, e a letra sem as duas provas no áudio
+    "letra_movida_mais_de_1s": True,  # Lee Hi: as pessoas sincronizaram outro envio
+    "letra_termina_antes_do_fim": True,  # Children of Bodom: nenhuma letra chega perto do fim
+    "titulo_em_outra_lingua": False,  # o som não tem nome para comparar; a letra já precisa de prova
+}
+MOVED_S = 1.0  # um erro de 1 s já é muito (decisão do papai)
+
+
+def case_rules(letter: dict, identity: str | None, moved: float, ended_early: bool, translated: bool) -> list[str]:
+    """as regras de caso que esta música precisou usar"""
+    used = []
+    if letter["posicao"] != 1 and letter["ouvida_posicao"] == 1:
+        used.append("so_o_whisper_provou_a_letra")
+    if identity != "som" and not (letter["posicao"] == 1 and letter["ouvida_posicao"] == 1):
+        used.append("audio_so_pelos_nomes")
+    if abs(moved) > MOVED_S:
+        used.append("letra_movida_mais_de_1s")
+    if ended_early:
+        used.append("letra_termina_antes_do_fim")
+    if translated:
+        used.append("titulo_em_outra_lingua")
+    return used
+
+
 def slugify(s: str) -> str:
     # sem acento: "Marília Mendonça" → "marilia-mendonca" (1.29)
     import unicodedata
@@ -222,6 +251,9 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     gate("Letra (provada)", audio_ok,
          f"no áudio: alinhador {lk['posicao']}º de {lk['de']} (nota {lk['nota']}; melhor outra letra {lk['alternativa_max']}), Whisper {lk['ouvida_posicao']}º (ouviu {lk['ouvida'] * 100:.0f}%; melhor outra {lk['ouvida_alternativa_max'] * 100:.0f}%); "
          f"segunda fonte: {'confirma' if ccl_ok else 'não confirma'} — {ccl_detail}", blocking=not ccl_ok or chosen.get("identidade") != "som")
+    rep["regras_usadas"] = case_rules(lk, chosen.get("identidade"), m["versao_s"], info.get("terminam_antes_do_fim", False), bool(other_titles))
+    weak = [r for r in rep["regras_usadas"] if CASE_RULES[r]]
+    gate("Prova forte", not weak, "só por regras nascidas de um caso: " + ", ".join(weak) if weak else "sem depender de regra nascida de um caso", blocking=False)
     # as palavras medidas não podem seguir o cantor pior do que encher por igual (1.43); empate é falta de evidência
     gate("Palavras", m["palavras_le_025s"] >= m["palavras_uniforme_le_025s"],
          f"{m['palavras_le_025s']}% a até 0,25 s do Whisper (uniforme: {m['palavras_uniforme_le_025s']}%), {m['palavras_conferidas']} conferidas", blocking=False)

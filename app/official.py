@@ -6,7 +6,7 @@ import urllib.parse
 from pathlib import Path
 
 from . import fingerprint, net
-from .identity import BRACKETS, clean_artist, clean_title, is_other_version, key, nfc, same_artist, same_title, scripts, title_in, words
+from .identity import BRACKETS, clean_artist, clean_title, is_other_version, key, nfc, same_artist, same_title, title_in, words
 
 MV = ("m/v", " mv", "music video", "performance", "dance practice", "teaser", "making", "reaction")
 
@@ -17,51 +17,29 @@ def _meta(x: dict) -> dict:
 
 
 def asked_for(x: dict, query: str) -> bool:
-    return match_level(x, query) > 0
-
-
-def match_level(x: dict, query: str) -> int:
-    """o resultado é a música pedida ("artista música")? 2 = os dois nomes estão no pedido; 1 = um deles
-    pode estar traduzido; 0 = não é. O primeiro resultado da busca pode ser outra
-    música do artista ("Neverita" para "Bad Bunny Tití Me Preguntó") ou a versão de outro artista
-    (canção de ninar, tributo). Os dois nomes têm que estar no pedido; um deles pode estar traduzido,
-    o que só se aceita em outra escrita ("TAEYEON 만약에" é "If"; "다비치 거북이" é do DAVICHI, 1.45)."""
+    """o resultado é a música pedida ("artista música")? Os dois nomes têm que estar no pedido. Só a
+    busca por texto usa isto (testes e linha de comando); no app, ela escolhe a faixa no card. Nome
+    traduzido fica sem achar: sem remendos aqui (1.49)."""
     title, artist = x.get("trackName", ""), x.get("artistName", "")
     query = re.sub(r"[()\[\]]", " ", nfc(query))  # "Knock(널 찾아가)": parêntese colado não é parte da palavra
-    title_ok = title_in(title, query) or title_in(re.sub(BRACKETS, " ", title), query)
+    if not (title_in(title, query) or title_in(re.sub(BRACKETS, " ", title), query)):
+        return False
     q, qk = words(query), key(query)
-    names = [nfc(p) for p in re.split(r"\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*", nfc(artist), flags=re.I) if key(p)]
+    names = re.split(r"\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*", nfc(artist), flags=re.I)
     # "TOMORROW X TOGETHER" pedido como "TXT"; "LEEHI" pedido como "Lee Hi"
     acronym = lambda n: "".join(w[0] for w in re.findall(r"[A-Za-z0-9]+", n)).lower()
-    found = [n for n in names if words(n) in q or (len(key(n)) >= 4 and key(n) in qk) or (len(acronym(n)) >= 2 and f" {acronym(n)} " in q)]
-    if title_ok and found:
-        return 2
-    without = lambda name: re.sub(re.escape(name), " ", query, flags=re.I)
-    if found:
-        rest = scripts(without(found[0]))
-        return int(bool(rest) and not rest & scripts(title))
-    if title_ok:
-        rest = scripts(without(re.sub(BRACKETS, " ", title).strip()))
-        # "다비치" pode ser o DAVICHI; letras latinas no pedido não viram um artista em katakana (a loja
-        # do Japão traduz os nomes: "Bad Bunny…" pegava "BAD!" e "Nine Inch Nails Closer", os Chainsmokers)
-        return int(bool(rest) and "LATIN" not in rest and not rest & scripts(artist))
-    return 0
+    return any(key(n) and (words(n) in q or (len(key(n)) >= 4 and key(n) in qk) or (len(acronym(n)) >= 2 and f" {acronym(n)} " in q)) for n in names)
 
 
 def itunes(query: str) -> dict | None:
-    """nome, artista, álbum, ano e duração oficial da gravação; None se nenhum resultado for a música pedida.
-    Nome exato em qualquer loja vem antes de uma possível tradução: "Nine Inch Nails Closer" não é o
-    "Closer" da loja do Japão, com o artista em katakana (1.45)"""
-    translated = None
+    """nome, artista, álbum, ano e duração oficial da gravação; None se nenhum resultado for a música pedida"""
     # a loja da Coreia não responde; a dos EUA tem o K-pop, e BR/JP ficam de reserva
     for country in ("US", "BR", "JP"):
         body, _ = net.get_json("iTunes", "https://itunes.apple.com/search", {"term": query, "entity": "song", "limit": 25, "country": country})
-        items = [x for x in body.get("results", []) if not is_other_version(x.get("trackName", ""), query)]
-        exact = [x for x in items if match_level(x, query) == 2]
-        if exact:
-            return _meta(exact[0])
-        translated = translated or next((x for x in items if match_level(x, query) == 1), None)
-    return _meta(translated) if translated else None
+        items = [x for x in body.get("results", []) if not is_other_version(x.get("trackName", ""), query) and asked_for(x, query)]
+        if items:
+            return _meta(items[0])
+    return None
 
 
 def itunes_track(track_id: int) -> dict | None:

@@ -64,3 +64,24 @@ def test_letra_pelo_nome_que_o_som_revelou(base):
     base.setattr(separate, "separate", lambda folder: (_ for _ in ()).throw(pipeline.Stop("depois da letra")))
     rep = pipeline.run("aespa Supernova", video=False)
     assert rep["verificacoes"]["Letra (existe)"]["passou"] and asked[-1][1] == "만약에"
+
+
+@pytest.mark.parametrize("letter,identity,moved,early,translated,want", [
+    ((1, 1), "som", 0.1, False, False, []),
+    ((5, 1), "som", 0.1, False, False, ["so_o_whisper_provou_a_letra"]),
+    ((1, 3), "som", 0.1, False, False, []),  # o alinhador sozinho é a prova de sempre
+    ((1, 1), "nomes", 0.1, False, False, []),  # só pelos nomes, mas com as duas provas no áudio (Janet Suhh)
+    ((1, 2), "nomes", 0.1, False, False, ["audio_so_pelos_nomes"]),
+    ((1, 1), "som", -6.4, False, False, ["letra_movida_mais_de_1s"]),
+    ((1, 1), "som", 0.4, True, False, ["letra_termina_antes_do_fim"]),
+    ((1, 1), "som", 0.1, False, True, ["titulo_em_outra_lingua"]),
+])
+def test_regras_de_caso(letter, identity, moved, early, translated, want):
+    # 1.48: a regra usada fica anotada
+    got = pipeline.case_rules({"posicao": letter[0], "ouvida_posicao": letter[1]}, identity, moved, early, translated)
+    assert got == want
+
+
+def test_toda_regra_de_caso_declara_se_exige_pergunta():
+    used = pipeline.case_rules({"posicao": 5, "ouvida_posicao": 1}, "nomes", 9, True, True)
+    assert set(used) <= set(pipeline.CASE_RULES) and all(isinstance(v, bool) for v in pipeline.CASE_RULES.values())

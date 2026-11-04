@@ -42,9 +42,11 @@ HOLDOUT_C = [("sorteio coreano", q) for q in (
 LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json"), "C": (HOLDOUT_C, "holdout_c.json")}
 
 
-def run_isolated(q: str) -> dict:
-    """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas"""
-    p = subprocess.run([sys.executable, "-m", "app.pipeline", q], cwd=config.ROOT, capture_output=True, text=True, encoding="utf-8")
+def run_isolated(q: str, itunes_id: int | None = None) -> dict:
+    """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas.
+    Com `itunes_id`, a faixa escolhida no card, o mesmo caminho do app (1.49)"""
+    args = [sys.executable, "-m", "app.pipeline", q] + (["--itunes-id", str(itunes_id)] if itunes_id else [])
+    p = subprocess.run(args, cwd=config.ROOT, capture_output=True, text=True, encoding="utf-8")
     last = [line for line in p.stdout.splitlines() if line.startswith("{")]
     row = json.loads(last[-1]) if last else {}
     slug = row.get("slug")
@@ -59,9 +61,9 @@ def main():
     lote = sys.argv[sys.argv.index("--lote") + 1] if "--lote" in sys.argv else "A"
     songs, result = LOTES[lote]
     out = []
-    for kind, q in songs:
+    for kind, q, *track in songs:
         t = time.time()
-        rep = run_isolated(q)
+        rep = run_isolated(q, *track)
         failed = [k for k, v in rep.get("verificacoes", {}).items() if not v["passou"]]
         row = {"tipo": kind, "musica": q, "situacao": rep.get("situacao"), "parou_em": rep.get("parou_em"), "indisponivel": rep.get("indisponivel"), "erro": (rep.get("erro") or {}).get("tipo"), "falhou": failed,
                "slug": rep.get("slug"), "s": round(time.time() - t)}
