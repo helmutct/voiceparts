@@ -3,7 +3,7 @@ import json
 import pathlib
 import re
 
-from app import ama_erro, history
+from app import ama_erro, config, history
 
 
 def run(when, situacao, slug=None, pedido="p", titulo=None, artista=None, **rep):
@@ -72,11 +72,25 @@ def test_relatorio_antigo_sem_campos_novos_nao_quebra():
     assert json.loads(ama_erro.last_error()["relatorio"])["pedido"] == "velho"
 
 
-def test_japones_nao_e_explicado_como_outra_versao():
+def _heard(slug, words):
+    folder = config.SONGS / slug; folder.mkdir(parents=True)
+    (folder / "whisper.json").write_text(json.dumps([[float(i), w] for i, w in enumerate(words)]), encoding="utf-8")
+
+
+def test_japones_e_pelo_que_o_whisper_ouviu():
     v = {"Tempos": {"passou": False, "detalhe": "frase 0 fora do áudio", "bloqueante": True}}
-    run("2026-11-01T10:00:00", "não dá", slug="y", verificacoes=v, lrclib={"descartadas": {"kana": 20}})
+    _heard("y", ["アイドル", "ですか", "무엇"])
+    run("2026-11-01T10:00:00", "não dá", slug="y", verificacoes=v)
     text = ama_erro.explain(ama_erro.last_error())
     assert "japonês" in text and "outra versão" not in text.split("Detalhes técnicos")[0]
+
+
+def test_musica_coreana_com_copias_em_japones_nao_vira_japones():
+    # "Gee": 13 letras da versão japonesa descartadas, e a gravação é em coreano
+    v = {"Sincronia": {"passou": False, "detalhe": "4/74 frases duvidosas (5.4%), x", "bloqueante": False}}
+    _heard("g", ["소녀", "시대", "ジー"])
+    run("2026-11-01T10:00:00", "quase pronta", slug="g", verificacoes=v, lrclib={"descartadas": {"kana": 13}})
+    assert "japonês" not in ama_erro.explain(ama_erro.last_error())
 
 
 def test_mostra_o_que_foi_pedido_quando_a_musica_e_outra():
