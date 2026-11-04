@@ -96,3 +96,10 @@ def test_frase_duvidosa_dividida_continua_duvidosa_e_uma_palavra_nao_divide():
     assert a["duvidosa"] and b["duvidosa"] and 10.0 < b["start"] < 16.0
     only = _l(10.0, 12.0, "ringdingdong", [[10.0, 12.0]])
     assert sync.split_line([only], 0) == [only]
+
+
+def test_ultima_frase_duvidosa_nao_passa_do_fim_da_musica():
+    from app import sync
+    lines = [{"start": 170.0, "end": 174.0, "words": []}, {"start": 174.58, "end": 178.0, "words": []}]
+    sync.simplify(lines, [1], [170.0, 174.58], 176.0)
+    assert lines[1]["end"] == 176.0 and sync.time_problems(lines, 176.0) == []

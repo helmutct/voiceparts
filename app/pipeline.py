@@ -132,7 +132,9 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     for a, n in [(x, title) for x in aliases] + [(x, n) for n in other_titles for x in [artist, *aliases]]:
         if ents:
             break
-        ents, info = lrclib.entries(a, n, duration, old_src.get("lrclib_ids"))
+        ents, other = lrclib.entries(a, n, duration, old_src.get("lrclib_ids"))
+        # sem nada pelos outros nomes, o relatório continua com o motivo do nome principal
+        info = other if ents else info
     rep["lrclib"] = info
     gate("Letra (existe)", len(ents) > 0, f"{len(ents)} letras sincronizadas aproveitáveis")
     cons = lrclib.consensus(ents)

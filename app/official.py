@@ -17,7 +17,12 @@ def _meta(x: dict) -> dict:
 
 
 def asked_for(x: dict, query: str) -> bool:
-    """o resultado é a música pedida ("artista música")? O primeiro resultado da busca pode ser outra
+    return match_level(x, query) > 0
+
+
+def match_level(x: dict, query: str) -> int:
+    """o resultado é a música pedida ("artista música")? 2 = os dois nomes estão no pedido; 1 = um deles
+    pode estar traduzido; 0 = não é. O primeiro resultado da busca pode ser outra
     música do artista ("Neverita" para "Bad Bunny Tití Me Preguntó") ou a versão de outro artista
     (canção de ninar, tributo). Os dois nomes têm que estar no pedido; um deles pode estar traduzido,
     o que só se aceita em outra escrita ("TAEYEON 만약에" é "If"; "다비치 거북이" é do DAVICHI, 1.45)."""
@@ -30,27 +35,31 @@ def asked_for(x: dict, query: str) -> bool:
     acronym = lambda n: "".join(w[0] for w in re.findall(r"[A-Za-z0-9]+", n)).lower()
     found = [n for n in names if words(n) in q or (len(key(n)) >= 4 and key(n) in qk) or (len(acronym(n)) >= 2 and f" {acronym(n)} " in q)]
     if title_ok and found:
-        return True
+        return 2
     without = lambda name: re.sub(re.escape(name), " ", query, flags=re.I)
     if found:
         rest = scripts(without(found[0]))
-        return bool(rest) and not rest & scripts(title)
+        return int(bool(rest) and not rest & scripts(title))
     if title_ok:
         rest = scripts(without(re.sub(BRACKETS, " ", title).strip()))
-        return bool(rest) and not rest & scripts(artist)
-    return False
+        return int(bool(rest) and not rest & scripts(artist))
+    return 0
 
 
 def itunes(query: str) -> dict | None:
-    """nome, artista, álbum, ano e duração oficial da gravação; None se nenhum resultado for a música pedida"""
-    items = []
+    """nome, artista, álbum, ano e duração oficial da gravação; None se nenhum resultado for a música pedida.
+    Nome exato em qualquer loja vem antes de uma possível tradução: "Nine Inch Nails Closer" não é o
+    "Closer" da loja do Japão, com o artista em katakana (1.45)"""
+    translated = None
     # a loja da Coreia não responde; a dos EUA tem o K-pop, e BR/JP ficam de reserva
     for country in ("US", "BR", "JP"):
         body, _ = net.get_json("iTunes", "https://itunes.apple.com/search", {"term": query, "entity": "song", "limit": 25, "country": country})
-        items = [x for x in body.get("results", []) if not is_other_version(x.get("trackName", ""), query) and asked_for(x, query)]
-        if items:
-            break
-    return _meta(items[0]) if items else None
+        items = [x for x in body.get("results", []) if not is_other_version(x.get("trackName", ""), query)]
+        exact = [x for x in items if match_level(x, query) == 2]
+        if exact:
+            return _meta(exact[0])
+        translated = translated or next((x for x in items if match_level(x, query) == 1), None)
+    return _meta(translated) if translated else None
 
 
 def itunes_track(track_id: int) -> dict | None:

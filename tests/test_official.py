@@ -69,3 +69,14 @@ def test_regra_dos_nomes_nao_aceita_nome_de_versao():
     meta = {"title": "Supernova", "artist": "aespa", "duration": 179}
     assert official.name_rule(meta, {"name": "Supernova", "channel": "aespa", "duration": 179})
     assert not official.name_rule(meta, {"name": "Supernova (Live)", "channel": "aespa", "duration": 179})
+
+
+def test_nome_exato_em_outra_loja_vem_antes_de_possivel_traducao(monkeypatch):
+    from app import net
+    x = {"trackId": 1, "trackTimeMillis": 200000}
+    stores = {"US": [{**x, "trackName": "Closer", "artistName": "ザ・チェインスモーカーズ"}],
+              "BR": [{**x, "trackName": "Closer", "artistName": "Nine Inch Nails"}], "JP": []}
+    monkeypatch.setattr(net, "get_json", lambda service, url, params: ({"results": stores[params["country"]]}, {}))
+    assert official.itunes("Nine Inch Nails Closer")["artist"] == "Nine Inch Nails"
+    stores["BR"] = []
+    assert official.itunes("Nine Inch Nails Closer")["artist"] == "ザ・チェインスモーカーズ"  # reserva: o som ainda decide
