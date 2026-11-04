@@ -26,7 +26,7 @@ def entries(artist: str, title: str, duration: float, only_ids: list[int] | None
     rows = db.execute("""select l.id, t.name, l.synced_lyrics from tracks_fts f join tracks t on t.id = f.rowid
                          join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_synced_lyrics""", (fts,)).fetchall()
     korean = None
-    out, why = [], {"versão": 0, "kana": 0, "fim fora do áudio": 0}
+    out, ended_early, why = [], [], {"versão": 0, "kana": 0, "fim fora do áudio": 0}
     if only_ids is not None:
         keep = set(only_ids); rows = [r for r in rows if r[0] in keep]
     for lid, name, lrc in rows:
@@ -35,9 +35,15 @@ def entries(artist: str, title: str, duration: float, only_ids: list[int] | None
         if KANA.search(lrc):
             why["kana"] += 1; continue
         lines = parse(nfc(lrc))
+        if lines and lines[-1][0] < duration - 30:
+            ended_early.append((lid, lines))  # pode ser só um solo longo no fim da música
         if not lines or not (duration - 30 <= lines[-1][0] <= duration):
             why["fim fora do áudio"] += 1; continue
         out.append((lid, lines))
+    # nenhuma letra chega perto do fim (Children of Bodom, 1.45): valem as que terminam antes dele; a
+    # letra ainda tem que vencer as outras no áudio. Com alguma que chega, as curtas podem estar cortadas
+    if not out and ended_early:
+        out = ended_early; why["fim fora do áudio"] -= len(ended_early)
     # se a maioria tem Hangul, a letra é em coreano: descartar as sem Hangul
     with_h = [e for e in out if any(HANGUL.search(t) for _, t in e[1])]
     if len(with_h) >= len(out) / 2 and with_h:
