@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import time
 
-from . import audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, net, official, separate, separation_check, sync
+from . import audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, net, official, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
@@ -107,6 +107,7 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
     rep = {"pedido": query, "verificacoes": {}, "etapas_s": {}, "versao": provenance()}
     box = {}
     try:
+        resources.check()
         _run(rep, query, video, itunes_id, box, redo)
     except Stop as e:
         rep["parou_em"] = str(e)
@@ -114,8 +115,12 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
         # um serviço de fora não respondeu: nada foi decidido, a música volta para a fila (1.32)
         rep["indisponivel"] = str(e)
     except Exception as e:
-        # defeito do programa: a música não sai, mas o erro completo fica guardado para investigar (1.47)
-        rep["erro"] = {"tipo": type(e).__name__, "detalhe": (traceback.format_exc() + str(getattr(e, "stderr", "") or ""))[-6000:]}
+        if resources.out_of_memory(e):
+            # falta de memória: é do computador naquele momento, nada foi decidido sobre a música (1.53)
+            rep["indisponivel"] = f"o computador ficou sem memória ({str(e).splitlines()[0][:80] if str(e) else type(e).__name__})"
+        else:
+            # defeito do programa: a música não sai, mas o erro completo fica guardado para investigar (1.47)
+            rep["erro"] = {"tipo": type(e).__name__, "detalhe": (traceback.format_exc() + str(getattr(e, "stderr", "") or ""))[-6000:]}
     failed = [k for k, v in rep["verificacoes"].items() if not v["passou"]]
     # erro: defeito do programa; tentar depois: serviço fora do ar; não dá: parou numa bloqueante;
     # quase pronta: só falhas de qualidade, que ela confere (2.17)

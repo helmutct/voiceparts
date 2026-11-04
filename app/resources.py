@@ -1,0 +1,58 @@
+"""Folga de disco e de memória antes de preparar uma música (1.53).
+
+Sem folga, a placa de vídeo falha com mensagens enganosas ("out of memory" com a placa livre, "unknown
+error", "resource already mapped"): a placa também depende da memória comprometida do Windows (RAM +
+arquivo de paginação). Medido: uma separação usa ~6,5 GB dela. Nada aqui é escolhido olhando músicas: são o
+tamanho medido dos passos.
+"""
+import ctypes
+import ctypes.wintypes as wt
+import shutil
+
+from . import config, net
+
+COMMIT_NEEDED_GB = 7.0  # uma separação compromete ~6,5 GB
+DISK_NEEDED_GB = {"projeto": 5.0, "sistema": 1.0}  # uma música ocupa ~1 GB, com o vídeo; o C: guarda a paginação
+
+
+class _Perf(ctypes.Structure):
+    _fields_ = [("cb", wt.DWORD), ("CommitTotal", ctypes.c_size_t), ("CommitLimit", ctypes.c_size_t), ("CommitPeak", ctypes.c_size_t),
+                ("PhysicalTotal", ctypes.c_size_t), ("PhysicalAvailable", ctypes.c_size_t), ("SystemCache", ctypes.c_size_t),
+                ("KernelTotal", ctypes.c_size_t), ("KernelPaged", ctypes.c_size_t), ("KernelNonpaged", ctypes.c_size_t),
+                ("PageSize", ctypes.c_size_t), ("HandleCount", wt.DWORD), ("ProcessCount", wt.DWORD), ("ThreadCount", wt.DWORD)]
+
+
+def commit_free_gb() -> float:
+    p = _Perf(); p.cb = ctypes.sizeof(_Perf)
+    ctypes.WinDLL("psapi").GetPerformanceInfo(ctypes.byref(p), p.cb)
+    return (p.CommitLimit - p.CommitTotal) * p.PageSize / 2**30
+
+
+def disk_free_gb(path) -> float:
+    return shutil.disk_usage(path).free / 2**30
+
+
+def problems(commit_gb: float, project_gb: float, system_gb: float) -> list[str]:
+    out = []
+    if commit_gb < COMMIT_NEEDED_GB:
+        out.append(f"memória do Windows com {commit_gb:.1f} GB de folga (precisa de {COMMIT_NEEDED_GB:.0f}): feche programas ou reinicie o PC")
+    if project_gb < DISK_NEEDED_GB["projeto"]:
+        out.append(f"disco do projeto com {project_gb:.1f} GB livres (precisa de {DISK_NEEDED_GB['projeto']:.0f})")
+    if system_gb < DISK_NEEDED_GB["sistema"]:
+        out.append(f"disco C: com {system_gb:.1f} GB livres (precisa de {DISK_NEEDED_GB['sistema']:.0f})")
+    return out
+
+
+def check() -> None:
+    """sem folga, a música fica para depois, com o motivo: nada foi decidido sobre ela"""
+    system = disk_free_gb("C:\\")
+    # o Windows aumenta o arquivo de paginação sozinho, enquanto houver espaço no C: (medido: 19 → 21 GB)
+    commit = commit_free_gb() + max(0.0, system - DISK_NEEDED_GB["sistema"])
+    bad = problems(commit, disk_free_gb(config.ROOT), system)
+    if bad:
+        raise net.Unavailable("sem folga no computador: " + "; ".join(bad))
+
+
+def out_of_memory(e: BaseException) -> bool:
+    """falha de memória ou da placa: é do computador naquele momento, não da música nem um defeito do programa"""
+    return isinstance(e, MemoryError) or type(e).__name__ in ("AcceleratorError", "OutOfMemoryError") or "CUDA error" in str(e)

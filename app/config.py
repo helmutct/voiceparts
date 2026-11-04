@@ -1,5 +1,6 @@
 """Caminhos e constantes do preparador."""
 import os
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -9,6 +10,15 @@ MODELS = DATA / "models"
 HISTORY = DATA / "historico.sqlite3"
 LRCLIB_DB = DATA / "lrclib" / "lrclib-db-dump-20261030T182259Z.sqlite3"
 VIDEO = ROOT / "video"
+
+# nada do projeto escreve no C:, que quase não tem espaço (1.53): temporários (inclusive os quadros do
+# render e os do yt-dlp), modelos. Os programas chamados por aqui herdam estes caminhos.
+TMP = DATA / "tmp"
+TMP.mkdir(parents=True, exist_ok=True)
+for _name in ("TEMP", "TMP", "TMPDIR"):
+    os.environ[_name] = str(TMP)
+tempfile.tempdir = str(TMP)  # o Python guarda a pasta temporária da primeira vez que a usa
+os.environ["HF_HOME"] = str(MODELS / "huggingface")
 
 USER_AGENT = "voiceparts-on-stage/0.1 (https://github.com/helmutct/voiceparts-on-stage)"
 

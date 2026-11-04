@@ -30,6 +30,8 @@ dev = [
 ]
 
 [tool.uv]
+# o cache do uv fica no D:, porque o C: quase não tem espaço (1.53)
+cache-dir = "data/uv-cache"
 # o diffq (só dos modelos Demucs) não tem wheel para Python 3.14 e não compila; os Roformer não usam
 override-dependencies = [
     "diffq-fixed; sys_platform == 'never'",
