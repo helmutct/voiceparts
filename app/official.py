@@ -42,7 +42,9 @@ def match_level(x: dict, query: str) -> int:
         return int(bool(rest) and not rest & scripts(title))
     if title_ok:
         rest = scripts(without(re.sub(BRACKETS, " ", title).strip()))
-        return int(bool(rest) and not rest & scripts(artist))
+        # "다비치" pode ser o DAVICHI; letras latinas no pedido não viram um artista em katakana (a loja
+        # do Japão traduz os nomes: "Bad Bunny…" pegava "BAD!" e "Nine Inch Nails Closer", os Chainsmokers)
+        return int(bool(rest) and "LATIN" not in rest and not rest & scripts(artist))
     return 0
 
 

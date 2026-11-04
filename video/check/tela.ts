@@ -41,7 +41,8 @@ for (const file of process.argv.slice(2)) {
   const short = lines.slice(0, -1).filter((_, i) => showTime(lines, i + 1) - showTime(lines, i) < MIN_ON_SCREEN - 0.001).length;
   const n = measured.length;
   const pct = (k: number) => `${((100 * k) / Math.max(n, 1)).toFixed(0)}%`;
-  const ok = cut / n <= 0.05 && late / n <= 0.05 && early / n <= 0.05 && partial === 0 && short === 0;
+  // sem nenhuma frase medida (todas duvidosas) não há o que cortar nem atrasar
+  const ok = (!n || (cut / n <= 0.05 && late / n <= 0.05 && early / n <= 0.05)) && partial === 0 && short === 0;
   failed ||= !ok;
   console.log(`${ok ? "PASSOU" : "FALHOU"} ${song.title}: ${n} frases medidas | cortadas ${pct(cut)} | aparecem tarde ${pct(late)} | destaque termina cedo ${pct(early)}${partial ? ` | duvidosas enchendo por partes: ${partial}` : ""}${short ? ` | curtas demais para ler: ${short}` : ""}`);
   worst.slice(0, 3).forEach((w) => console.log("   " + w));

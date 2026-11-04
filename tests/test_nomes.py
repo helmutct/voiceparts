@@ -102,6 +102,8 @@ def test_titulo_que_comeca_com_numero(name, title):
     ("TAEYEON 만약에", {"trackName": "If (Piano Version)", "artistName": "Mew Piano"}, False),
     ("다비치 거북이", {"trackName": "거북이", "artistName": "다른 가수"}, False),
     ("Bad Bunny Neverita", {"trackName": "Otro Atardecer", "artistName": "Bad Bunny"}, False),
+    ("Bad Bunny Tití Me Preguntó", {"trackName": "BAD!", "artistName": "エックスエックスエックステンタシオン"}, False),
+    ("Nine Inch Nails Closer", {"trackName": "Closer (feat. Halsey)", "artistName": "ザ・チェインスモーカーズ"}, False),
 ])
 def test_resultado_do_itunes_e_a_musica_pedida(query, result, ok):
     # 1.38: a busca devolvia o primeiro resultado, mesmo que fosse outra música

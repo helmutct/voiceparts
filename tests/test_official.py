@@ -79,4 +79,7 @@ def test_nome_exato_em_outra_loja_vem_antes_de_possivel_traducao(monkeypatch):
     monkeypatch.setattr(net, "get_json", lambda service, url, params: ({"results": stores[params["country"]]}, {}))
     assert official.itunes("Nine Inch Nails Closer")["artist"] == "Nine Inch Nails"
     stores["BR"] = []
-    assert official.itunes("Nine Inch Nails Closer")["artist"] == "ザ・チェインスモーカーズ"  # reserva: o som ainda decide
+    assert official.itunes("Nine Inch Nails Closer") is None
+    # a tradução ainda vale como reserva, quando faz sentido
+    stores.update(US=[{**x, "trackName": "거북이", "artistName": "DAVICHI"}], BR=[], JP=[])
+    assert official.itunes("다비치 거북이")["artist"] == "DAVICHI"
