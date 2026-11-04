@@ -3,6 +3,7 @@
 uso: uv run python -m app.pipeline "aespa Supernova" [--video]
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -50,6 +51,26 @@ def slugify(s: str) -> str:
     import unicodedata
     plain = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
     return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", plain.lower())).strip("-") or key(s)
+
+
+def folder_name(artist: str, title: str) -> str:
+    """a pasta da música. O nome legível só guarda letras latinas: "PSY 챔피언" e "PSY 낙원" cairiam ambas em
+    `psy`, e a segunda usaria o áudio guardado da primeira (1.52). Com outra escrita, entra uma marca do nome inteiro."""
+    slug = slugify(f"{artist}-{title}")
+    whole = f"{key(artist)}|{key(title)}"
+    return f"{slug}-{hashlib.sha1(whole.encode('utf-8')).hexdigest()[:8]}" if re.search(r"[^a-z0-9|]", whole) else slug
+
+
+def same_song_in_folder(folder, meta: dict) -> bool:
+    """a pasta guarda esta música? O mesmo artista e título podem ser músicas diferentes ("Intro" de dois
+    álbuns): com outro id do iTunes e outra duração, é outra"""
+    f = folder / "relatorio.json"
+    if not f.exists():
+        return True
+    old = json.loads(f.read_text(encoding="utf-8")).get("musica") or {}
+    if not old.get("itunes_id") or not meta.get("itunes_id") or old["itunes_id"] == meta["itunes_id"]:
+        return True
+    return abs(float(old.get("duration") or 0) - float(meta.get("duration") or 0)) <= fingerprint.SAME_RECORDING_S
 
 
 def ffmpeg(*args):
@@ -125,7 +146,9 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     if not meta:
         gate("Áudio", False, "não achei a música no iTunes")
     artist = primary_artist(meta["artist"]); title = clean_title(meta["title"])
-    slug = slugify(f"{artist}-{title}")
+    slug = folder_name(artist, title)
+    if not same_song_in_folder(config.SONGS / slug, meta):
+        slug = f"{slug}-{meta['itunes_id']}"
     folder = config.SONGS / slug
     folder.mkdir(parents=True, exist_ok=True); box["folder"] = folder; rep["slug"] = slug
     # refazer: as mesmas fontes da última vez (1.23)

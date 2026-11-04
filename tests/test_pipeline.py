@@ -85,3 +85,34 @@ def test_regras_de_caso(letter, identity, moved, early, translated, want):
 def test_toda_regra_de_caso_declara_se_exige_pergunta():
     used = pipeline.case_rules({"posicao": 5, "ouvida_posicao": 1}, "nomes", 9, True, True)
     assert set(used) <= set(pipeline.CASE_RULES) and all(isinstance(v, bool) for v in pipeline.CASE_RULES.values())
+
+
+def test_titulos_em_hangul_do_mesmo_artista_ficam_em_pastas_diferentes():
+    # 1.52: "안녕이라고 말하지마" usou o áudio guardado de "거북이", na mesma pasta `davichi`
+    a, b = pipeline.folder_name("DAVICHI", "거북이"), pipeline.folder_name("DAVICHI", "안녕이라고 말하지마")
+    assert a != b and a.startswith("davichi-") and a == pipeline.folder_name("DAVICHI", "거북이")
+    assert pipeline.folder_name("다비치", "This Love") != pipeline.folder_name("다른가수", "This Love")
+
+
+def test_nomes_latinos_continuam_com_a_mesma_pasta():
+    assert pipeline.folder_name("aespa", "Supernova") == "aespa-supernova"
+    assert pipeline.folder_name("Marília Mendonça", "Supera") == "marilia-mendonca-supera"
+    assert pipeline.folder_name("LE SSERAFIM", "UNFORGIVEN") == "le-sserafim-unforgiven"
+
+
+def test_mesmo_nome_com_outra_duracao_e_outra_musica(tmp_path):
+    import json
+    (tmp_path / "relatorio.json").write_text(json.dumps({"musica": {"itunes_id": 1, "duration": 100.0}}), encoding="utf-8")
+    assert not pipeline.same_song_in_folder(tmp_path, {"itunes_id": 2, "duration": 200.0})  # "Intro" de outro álbum
+    assert pipeline.same_song_in_folder(tmp_path, {"itunes_id": 2, "duration": 101.0})  # a mesma, em outro álbum
+    assert pipeline.same_song_in_folder(tmp_path, {"itunes_id": 1, "duration": 200.0})
+    assert pipeline.same_song_in_folder(tmp_path / "nao-existe", {"itunes_id": 2, "duration": 200.0})
+
+
+def test_musica_diferente_com_mesmo_nome_nao_usa_o_audio_guardado(base, tmp_path):
+    import json
+    folder = config.SONGS / "aespa-supernova"; folder.mkdir(parents=True)
+    (folder / "relatorio.json").write_text(json.dumps({"musica": {"itunes_id": 1, "duration": 100.0}}), encoding="utf-8")
+    base.setattr(official, "itunes", lambda q: {**META, "itunes_id": 2})
+    base.setattr(separate, "separate", lambda f: (_ for _ in ()).throw(pipeline.Stop("depois da letra")))
+    assert pipeline.run("aespa Supernova", video=False)["slug"] == "aespa-supernova-2"
