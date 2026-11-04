@@ -206,11 +206,11 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # com ou sem colorcodedlyrics. Sem a prova pelo áudio, a segunda fonte sozinha deixa "quase
     # pronta" (ela confirma "É essa a letra?"); sem nenhuma das duas, não dá. Áudio escolhido só pelos
     # nomes (sem dados no AcoustID) não tem outra prova de que é esta gravação: precisa desta (1.44).
-    lk = lyric_check.check(al, lines); rep["letra_no_audio"] = lk
-    audio_ok = lk["posicao"] == 1
+    lk = lyric_check.check(al, lines, heard); rep["letra_no_audio"] = lk
+    audio_ok = lk["posicao"] == 1 or lk["ouvida_posicao"] == 1
     del al
     gate("Letra (provada)", audio_ok,
-         f"no áudio: {lk['posicao']}º de {lk['de']} (nota {lk['nota']}; melhor outra letra {lk['alternativa_max']}, mediana {lk['alternativa_mediana']}); "
+         f"no áudio: alinhador {lk['posicao']}º de {lk['de']} (nota {lk['nota']}; melhor outra letra {lk['alternativa_max']}), Whisper {lk['ouvida_posicao']}º (ouviu {lk['ouvida'] * 100:.0f}%; melhor outra {lk['ouvida_alternativa_max'] * 100:.0f}%); "
          f"segunda fonte: {'confirma' if ccl_ok else 'não confirma'} — {ccl_detail}", blocking=not ccl_ok or chosen.get("identidade") != "som")
     # as palavras medidas não podem seguir o cantor pior do que encher por igual (1.43); empate é falta de evidência
     gate("Palavras", m["palavras_le_025s"] >= m["palavras_uniforme_le_025s"],

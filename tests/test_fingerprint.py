@@ -73,3 +73,9 @@ def test_so_o_melhor_resultado_conta(monkeypatch):
     monkeypatch.setattr(net, "get_json", lambda *a, **k: (body, {}))
     monkeypatch.setenv("ACOUSTID_API_KEY", "teste")
     assert [r["title"] for r in fingerprint.lookup("x")] == ["DNA -Japanese ver.-"]
+
+
+def test_mesmo_titulo_e_artista_pelo_som_nao_depende_da_duracao(monkeypatch):
+    # 1.45: "야야야" tem 233 s no iTunes e 230 s na gravação
+    monkeypatch.setattr(fingerprint, "lookup", fake([_rec("야야야", ["Baby V.O.X"], 230, 3)]))
+    assert fingerprint.check("x", "야야야", "Baby V.O.X", 233.1)[0] == "confirmada"

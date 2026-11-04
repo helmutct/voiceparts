@@ -53,3 +53,11 @@ def test_alternativa_em_outra_escrita_fica_de_fora(tmp_path):
     a = lyric_check.alternatives([f"my song {k}" for k in range(10)], 5, path)
     assert len(a) == 5 and all(s[0].startswith("song") for s in a)
     assert lyric_check.script(["우리 노래"]) == "HANGUL" and lyric_check.script(["песня"]) == "CYRILLIC"
+
+
+def test_whisper_conta_as_palavras_ouvidas():
+    heard = [(1.0, "다가서"), (2.0, "두려움"), (3.0, "supernova")]
+    score = lyric_check.heard_score(heard)
+    assert score(["다가서 두려움 난"]) == 1.0  # "난" é curta demais para contar
+    assert score(["다가서 사랑해"]) == 0.5
+    assert score(["전혀 없는 가사들"]) == 0.0

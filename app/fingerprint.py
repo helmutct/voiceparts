@@ -83,7 +83,9 @@ def winner(recs: list[dict]) -> list[dict]:
 
 def check(audio_path, title: str, artist: str, duration: float | None = None) -> tuple[str, str]:
     """("confirmada" | "outra gravação" | "sem dados", detalhe): a música pedida tem que ser a vencedora
-    do melhor resultado (1.42). Com `duration`, ela também precisa ter a mesma duração."""
+    do melhor resultado (1.42). O som dizendo o mesmo título e artista basta: a duração varia entre
+    álbuns ("야야야": 233 s no iTunes, 230 s na gravação), e os tempos são conferidos depois (1.45).
+    Título em outra língua, sem nome para comparar, precisa também da mesma duração."""
     recs = lookup(audio_path)
     if not recs:
         return "sem dados", "o AcoustID não conhece esta gravação"
@@ -92,10 +94,12 @@ def check(audio_path, title: str, artist: str, duration: float | None = None) ->
     who = f"{r['title']} — {', '.join(r['artists'])} ({r['duration']} s, {votes} envios, nota {r['score']:.2f})"
     known = [x["duration"] for x in top if x["duration"] is not None]
     fits = duration is None or not known or any(abs(d - duration) <= SAME_RECORDING_S for d in known)
-    if not _same_artist(artist, r) or not fits:
+    if not _same_artist(artist, r):
         return "outra gravação", f"o som é de {who}"
     if same_title(r["title"], title):
         return "confirmada", who
+    if not fits:
+        return "outra gravação", f"o som é de {who}"
     # título em outra língua (1.26): o MusicBrainz guarda o original ("아주 NICE"), o iTunes dá em inglês
     # ("VERY NICE"): mesmo artista e duração confirmam, se for outra escrita (dois nomes na mesma escrita são
     # duas músicas: "Perfect" não é "Penguins") e não for outra versão; a letra confere depois

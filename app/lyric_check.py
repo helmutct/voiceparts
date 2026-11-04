@@ -1,5 +1,5 @@
-"""A letra é desta gravação? (1.40) A letra candidata é alinhada no áudio junto com letras de
-outras músicas nos mesmos tempos; ela só vale se vencer todas.
+"""A letra é desta gravação? (1.40) A letra candidata é comparada, no mesmo áudio, com letras de
+outras músicas (no alinhador, nos mesmos tempos, e no que o Whisper ouviu); ela só vale se vencer todas.
 
 Não há limite tirado de amostra: com 99 alternativas, uma letra errada fica em 1º por acaso 1 vez
 em 100 (número estatístico, escolhido pelo risco aceito). Medido no protótipo: letra certa em 1º
@@ -16,7 +16,8 @@ from collections import Counter
 import numpy as np
 
 from . import config
-from .identity import nfc
+from .audit import marked
+from .identity import key, nfc
 
 ALTERNATIVES = 99
 
@@ -82,6 +83,22 @@ def aligner_score(al, lines: list[dict]):
     return score
 
 
-def check(al, lines: list[dict]) -> dict:
+def heard_score(heard: list) -> "callable":
+    """quanto da letra o Whisper ouviu: a fração das palavras marcantes que ele escutou na música"""
+    got = {key(x) for _, x in heard}
+
+    def score(texts: list[str]) -> float:
+        ws = [key(w) for t in texts for w in t.split() if marked(w)]
+        return sum(w in got for w in ws) / len(ws) if ws else 0.0
+    return score
+
+
+def check(al, lines: list[dict], heard: list) -> dict:
+    """duas medidas independentes do áudio (1.45): o alinhador sofre com voz difícil (Whee In "D-DAY":
+    5º de 100, com a letra certa), e o Whisper ouve as palavras. Vencer em uma delas prova a letra;
+    uma letra errada faz isso por acaso ~2 vezes em 100."""
     texts = [l["text"] for l in lines]
-    return rank(aligner_score(al, lines), texts, alternatives(texts))
+    others = alternatives(texts)
+    r = rank(aligner_score(al, lines), texts, others)
+    h = rank(heard_score(heard), texts, others)
+    return {**r, "ouvida_posicao": h["posicao"], "ouvida": h["nota"], "ouvida_alternativa_max": h["alternativa_max"]}
