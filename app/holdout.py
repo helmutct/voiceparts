@@ -63,7 +63,7 @@ def main():
         t = time.time()
         rep = run_isolated(q)
         failed = [k for k, v in rep.get("verificacoes", {}).items() if not v["passou"]]
-        row = {"tipo": kind, "musica": q, "situacao": rep.get("situacao"), "parou_em": rep.get("parou_em"), "indisponivel": rep.get("indisponivel"), "falhou": failed,
+        row = {"tipo": kind, "musica": q, "situacao": rep.get("situacao"), "parou_em": rep.get("parou_em"), "indisponivel": rep.get("indisponivel"), "erro": (rep.get("erro") or {}).get("tipo"), "falhou": failed,
                "slug": rep.get("slug"), "s": round(time.time() - t)}
         out.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)

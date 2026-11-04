@@ -57,10 +57,10 @@ def main():
     any_worse = False
     for q in PLACAR:
         rep = pipeline.run(q, video=False)
-        if rep["situacao"] == "tentar depois":
-            # serviço fora do ar: não deu para conferir; nem compara nem vira referência (1.32)
+        if rep["situacao"] in ("tentar depois", "erro"):
+            # serviço fora do ar ou defeito do programa: não deu para conferir; nem compara nem vira referência (1.32)
             any_worse = True
-            print(f"⏳ {q:24} não deu para conferir: {rep['indisponivel']}")
+            print(f"⏳ {q:24} não deu para conferir: {rep.get('indisponivel') or rep['erro']['tipo']}")
             continue
         slug = rep.get("slug"); folder = config.SONGS / slug
         ref = REF / slug

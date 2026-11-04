@@ -3,6 +3,7 @@ __pycache__/
 node_modules/
 data/songs/
 data/logs/
+data/historico.sqlite3
 .DS_Store
 Thumbs.db
 .env

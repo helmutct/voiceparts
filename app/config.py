@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 SONGS = DATA / "songs"
 MODELS = DATA / "models"
+HISTORY = DATA / "historico.sqlite3"
 LRCLIB_DB = DATA / "lrclib" / "lrclib-db-dump-20261030T182259Z.sqlite3"
 VIDEO = ROOT / "video"
 

@@ -5,11 +5,13 @@ uso: uv run python -m app.pipeline "aespa Supernova" [--video]
 import argparse
 import json
 import re
+import sys
+import traceback
 import shutil
 import subprocess
 import time
 
-from . import audit, ccl, config, fingerprint, lrclib, lyric_check, media_check, net, official, separate, separation_check, sync
+from . import audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, net, official, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 
@@ -61,15 +63,21 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
     except net.Unavailable as e:
         # um serviço de fora não respondeu: nada foi decidido, a música volta para a fila (1.32)
         rep["indisponivel"] = str(e)
+    except Exception as e:
+        # defeito do programa: a música não sai, mas o erro completo fica guardado para investigar (1.47)
+        rep["erro"] = {"tipo": type(e).__name__, "detalhe": (traceback.format_exc() + str(getattr(e, "stderr", "") or ""))[-6000:]}
     failed = [k for k, v in rep["verificacoes"].items() if not v["passou"]]
-    # tentar depois: serviço fora do ar; não dá: parou numa bloqueante; quase pronta: só falhas de
-    # qualidade, que ela confere (2.17)
-    rep["situacao"] = ("tentar depois" if rep.get("indisponivel") else "não dá" if rep.get("parou_em")
+    # erro: defeito do programa; tentar depois: serviço fora do ar; não dá: parou numa bloqueante;
+    # quase pronta: só falhas de qualidade, que ela confere (2.17)
+    rep["situacao"] = ("erro" if rep.get("erro") else "tentar depois" if rep.get("indisponivel") else "não dá" if rep.get("parou_em")
                        else "quase pronta" if failed else "pronta")
     rep["passou_tudo"] = not failed
     rep["total_s"] = round(time.time() - t0, 1)
-    if "folder" in box:
-        (box["folder"] / "relatorio.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    # sempre há relatório: sem a pasta da música (não achou no iTunes, erro cedo), numa pasta do pedido
+    folder = box.get("folder") or config.SONGS / "_sem_musica" / (slugify(query) or "pedido")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "relatorio.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    history.record(rep)
     return rep
 
 
@@ -291,6 +299,9 @@ def main():
     for name, v in rep["verificacoes"].items():
         print(f"{'✅' if v['passou'] else '❌'} {name}: {v['detalhe']}")
     print(json.dumps({k: rep.get(k) for k in ("slug", "situacao", "parou_em", "indisponivel", "total_s", "etapas_s")}, ensure_ascii=False))
+    if rep.get("erro"):
+        print(rep["erro"]["detalhe"], file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
