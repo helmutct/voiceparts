@@ -1,6 +1,6 @@
 """Teste com músicas nunca vistas e regras congeladas (0.26).
 
-uso: uv run python -m app.holdout [--lote B]
+uso: uv run python -m app.holdout [--lote B|C|D]
 Nenhuma destas músicas foi usada para desenvolver ou ajustar o pipeline.
 """
 import json
@@ -39,7 +39,18 @@ HOLDOUT_C = [("sorteio coreano", q) for q in (
     "Baby V.O.X 야야야", "BIGBANG We Like 2 Party", "NCT 127 Dreams Come True", "Janet Suhh Why", "Girls' Generation-Oh!GG Lil’ Touch", "다비치 거북이",
     "SUPER JUNIOR 폭풍 (Storm)", "BOYNEXTDOOR VIRAL")] + [("sorteio latino", q) for q in (
     "Noizu Summer 91 (Looking Back)", "NBSPLV Downpour", "Nine Inch Nails Closer", "Children of Bodom Shovel Knockout", "Beck Missing")]
-LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json"), "C": (HOLDOUT_C, "holdout_c.json")}
+# lote D (1.51): sorteado da LRCLIB com semente fixa (20261105), sem escolha: 15 com letra em Hangul e 5 em
+# letras latinas, entre as com 5+ letras sincronizadas. Card escolhido antes de rodar, como ela escolheria (o
+# normal da música; nunca ao vivo, instrumental ou remix). Só medir: nenhuma correção em cima deste lote.
+HOLDOUT_D = [("sorteio coreano", q, t) for q, t in (
+    ("TWICE SAY YES", 1555401617), ("PSY 챔피언", 1574482348), ("Def. BoY", 6812259215), ("Dreamcatcher JUSTICE", 1891932158),
+    ("Stray Kids Side Effects", 1608249563), ("RAIN 악수", 1698695771), ("SISTAR So Cool", 455907059), ("Gyubin Really Like You", 1725079522),
+    ("FIRE BOMBER PLANET DANCE", 1554831402), ("Stray Kids Walkin On Water", 1780412269), ("Kim Kwang Seok 이등병의 편지", 1501119436),
+    ("Brown Eyed Girls Abracadabra", 1804699150), ("HENRY RADIO", 1644314930), ("Jaurim Vlad", 1486143563), ("Weeekly After School", 1558430433))] + [
+    ("sorteio latino", q, t) for q, t in (
+    ("Peter Frampton Baby I Love Your Way", 203805758), ("Adam and the Ants Kings of the Wild Frontier", 187938944),
+    ("Marillion Three Boats Down from the Candy", 691334192), ("Roxette It Must Have Been Love", 976541447), ("Dusty Springfield Son of a Preacher Man", 302307353))]
+LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json"), "C": (HOLDOUT_C, "holdout_c.json"), "D": (HOLDOUT_D, "holdout_d.json")}
 
 
 def run_isolated(q: str, itunes_id: int | None = None) -> dict:
