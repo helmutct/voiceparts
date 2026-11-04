@@ -23,6 +23,7 @@ from .identity import HANGUL, KANA, clean_artist, clean_title, key
 CASE_RULES = {
     "so_o_whisper_provou_a_letra": True,  # Whee In: o alinhador não venceu; só o que o Whisper ouviu
     "audio_so_pelos_nomes": True,  # sem dados no AcoustID, e a letra sem as duas provas no áudio
+    "audio_contra_o_som": True,  # RAIN: o som recusou todos, talvez por um rótulo errado com poucos envios
     "letra_movida_mais_de_1s": True,  # Lee Hi: as pessoas sincronizaram outro envio
     "letra_termina_antes_do_fim": True,  # Children of Bodom: nenhuma letra chega perto do fim
     "titulo_em_outra_lingua": False,  # o som não tem nome para comparar; a letra já precisa de prova
@@ -35,7 +36,9 @@ def case_rules(letter: dict, identity: str | None, moved: float, ended_early: bo
     used = []
     if letter["posicao"] != 1 and letter["ouvida_posicao"] == 1:
         used.append("so_o_whisper_provou_a_letra")
-    if identity != "som" and not (letter["posicao"] == 1 and letter["ouvida_posicao"] == 1):
+    if identity == "nomes_contra_som":
+        used.append("audio_contra_o_som")
+    elif identity != "som" and not (letter["posicao"] == 1 and letter["ouvida_posicao"] == 1):
         used.append("audio_so_pelos_nomes")
     if abs(moved) > MOVED_S:
         used.append("letra_movida_mais_de_1s")
@@ -106,6 +109,9 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
     t0 = time.time()
     rep = {"pedido": query, "verificacoes": {}, "etapas_s": {}, "versao": provenance()}
     box = {}
+    net.calls.clear()
+    # para descobrir se a memória comprometida sobe a cada música, sem depender de medição à mão (1.56)
+    rep["memoria_comprometida_gb"] = {"inicio": round(resources.commit_used_gb(), 1)}
     try:
         resources.check()
         _run(rep, query, video, itunes_id, box, redo)
@@ -128,6 +134,8 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
                        else "quase pronta" if failed else "pronta")
     rep["passou_tudo"] = not failed
     rep["total_s"] = round(time.time() - t0, 1)
+    rep["memoria_comprometida_gb"]["fim"] = round(resources.commit_used_gb(), 1)
+    rep["pedidos"] = dict(net.calls)
     # sempre há relatório: sem a pasta da música (não achou no iTunes, erro cedo), numa pasta do pedido
     folder = box.get("folder") or config.SONGS / "_sem_musica" / (slugify(query) or "pedido")
     folder.mkdir(parents=True, exist_ok=True)

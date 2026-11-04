@@ -64,13 +64,60 @@ def test_youtube_fora_do_ar_nao_vira_nenhum_candidato(monkeypatch):
         list(official.candidates(meta))
 
 
-def test_um_video_indisponivel_so_pula_o_candidato(monkeypatch):
+def _yt(monkeypatch, videos, search="a\nb\n"):
+    """`videos`: o que cada vídeo responde; texto começando com ERROR é falha"""
+    calls = []
+
     def run(args, **k):
+        calls.append(args)
         if "--flat-playlist" in args:
-            return subprocess.CompletedProcess(args, 0, "abc\n", "")
-        return subprocess.CompletedProcess(args, 1, "", "ERROR: Video unavailable")
+            return subprocess.CompletedProcess(args, 0, search, "")
+        answer = videos[args[-1][-1]]
+        if answer.startswith("ERROR"):
+            return subprocess.CompletedProcess(args, 1, "", answer)
+        return subprocess.CompletedProcess(args, 0, answer + "\n", "")
     monkeypatch.setattr(net.subprocess, "run", run)
-    assert list(official.candidates({"title": "Supernova", "artist": "aespa", "duration": 178})) == []
+    return calls
+
+
+META = {"title": "Supernova", "artist": "aespa", "duration": 178}
+GOOD = '{"id": "b", "title": "Supernova", "channel": "aespa", "duration": 178}'
+
+
+def test_um_video_indisponivel_so_pula_o_candidato(monkeypatch):
+    _yt(monkeypatch, {"a": "ERROR: Video unavailable", "b": GOOD})
+    assert [c["id"] for c in official.candidates(META)] == ["b"]
+
+
+def test_todos_falhando_nao_vira_nenhum_candidato(monkeypatch):
+    # 1.54: Peter Frampton saiu "não dá", sem nenhum candidato
+    _yt(monkeypatch, {"a": "ERROR: Video unavailable", "b": "ERROR: Video unavailable"})
+    with pytest.raises(net.Unavailable):
+        list(official.candidates(META))
+
+
+def test_bloqueio_do_youtube_para_na_hora_e_nao_insiste(monkeypatch):
+    calls = _yt(monkeypatch, {"a": "ERROR: [youtube] a: Sign in to confirm you\u2019re not a bot.", "b": GOOD})
+    with pytest.raises(net.Blocked, match="robô"):
+        list(official.candidates(META))
+    assert len([c for c in calls if "--flat-playlist" not in c]) == 1
+
+
+def test_bloqueio_no_meio_vira_tentar_depois(monkeypatch):
+    from app import pipeline
+    monkeypatch.setattr(official, "itunes", lambda q: {**META, "album": "", "itunes_id": 1})
+    monkeypatch.setattr(pipeline, "provenance", lambda: {})
+    _yt(monkeypatch, {"a": "ERROR: Sign in to confirm you\u2019re not a bot", "b": GOOD})
+    rep = pipeline.run("aespa Supernova", video=False)
+    assert rep["situacao"] == "tentar depois" and "robô" in rep["indisponivel"] and rep["pedidos"]["YouTube"] == 2
+
+
+def test_pedidos_e_memoria_ficam_no_relatorio(monkeypatch):
+    from app import pipeline
+    monkeypatch.setattr(official, "itunes", lambda q: None)
+    rep = pipeline.run("x y", video=False)
+    assert set(rep["memoria_comprometida_gb"]) == {"inicio", "fim"} and "pedidos" in rep
+
 
 
 def test_pipeline_com_servico_fora_do_ar_e_tentar_depois(monkeypatch):

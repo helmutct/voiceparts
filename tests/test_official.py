@@ -69,3 +69,20 @@ def test_regra_dos_nomes_nao_aceita_nome_de_versao():
     meta = {"title": "Supernova", "artist": "aespa", "duration": 179}
     assert official.name_rule(meta, {"name": "Supernova", "channel": "aespa", "duration": 179})
     assert not official.name_rule(meta, {"name": "Supernova (Live)", "channel": "aespa", "duration": 179})
+
+
+def test_ultima_chance_para_o_candidato_de_nome_certo_que_o_som_recusou(monkeypatch, tmp_path):
+    # 1.55: RAIN: um rótulo errado, com 2 envios, recusava até o canal oficial
+    run = setup(monkeypatch, tmp_path, [cand("x", "Kpop Covers"), cand("y", "aespa")], {"x": "outra gravação", "y": "outra gravação"})
+    chosen, _ = run()
+    assert chosen["id"] == "y" and chosen["identidade"] == "nomes_contra_som"
+
+
+def test_som_confirmado_vem_antes_da_ultima_chance(monkeypatch, tmp_path):
+    run = setup(monkeypatch, tmp_path, [cand("y", "aespa"), cand("z", "aespa")], {"y": "outra gravação", "z": "confirmada"})
+    assert run()[0]["id"] == "z"
+
+
+def test_sem_nome_certo_nao_ha_ultima_chance(monkeypatch, tmp_path):
+    run = setup(monkeypatch, tmp_path, [cand("x", "Kpop Covers")], {"x": "outra gravação"})
+    assert run()[0] is None

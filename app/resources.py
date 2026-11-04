@@ -28,6 +28,12 @@ def commit_free_gb() -> float:
     return (p.CommitLimit - p.CommitTotal) * p.PageSize / 2**30
 
 
+def commit_used_gb() -> float:
+    p = _Perf(); p.cb = ctypes.sizeof(_Perf)
+    ctypes.WinDLL("psapi").GetPerformanceInfo(ctypes.byref(p), p.cb)
+    return p.CommitTotal * p.PageSize / 2**30
+
+
 def disk_free_gb(path) -> float:
     return shutil.disk_usage(path).free / 2**30
 

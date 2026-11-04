@@ -75,6 +75,7 @@ def test_letra_pelo_nome_que_o_som_revelou(base):
     ((1, 1), "som", -6.4, False, False, ["letra_movida_mais_de_1s"]),
     ((1, 1), "som", 0.4, True, False, ["letra_termina_antes_do_fim"]),
     ((1, 1), "som", 0.1, False, True, ["titulo_em_outra_lingua"]),
+    ((1, 1), "nomes_contra_som", 0.1, False, False, ["audio_contra_o_som"]),  # mesmo com as duas provas, fica a pergunta
 ])
 def test_regras_de_caso(letter, identity, moved, early, translated, want):
     # 1.48: a regra usada fica anotada

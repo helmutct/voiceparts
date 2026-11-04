@@ -1,22 +1,34 @@
 """Um único jeito de chamar serviços externos (1.32): tenta de novo e, se continuar falhando,
 levanta `Unavailable`. Falha de rede nunca vira "não existe" nem "não achei".
 """
+import re
 import subprocess
 import time
+from collections import Counter
 
 import requests
 
 from . import config
 
 
+# pedidos a cada serviço, por música: para medir o que o YouTube aceita, em vez de adivinhar (1.54)
+calls = Counter()
+BLOCKED = re.compile(r"not a bot|not a robot|HTTP Error 429|too many requests", re.I)
+
+
 class Unavailable(Exception):
     """um serviço externo não respondeu direito: não dá para decidir agora (tentar depois)"""
+
+
+class Blocked(Unavailable):
+    """o serviço está recusando este computador ("confirme que não é um robô"): insistir só piora (1.54)"""
 
 
 def get_json(service: str, url: str, params: dict | None = None, tries: int = 4, timeout: int = 60, method: str = "GET", data=None):
     """resposta JSON de um serviço, ou `Unavailable(service)`. Devolve (json, headers)."""
     last = None
     for attempt in range(tries):
+        calls[service] += 1
         try:
             r = requests.request(method, url, params=params, data=data, headers={"User-Agent": config.USER_AGENT}, timeout=timeout)
             if r.status_code == 200:
@@ -35,11 +47,14 @@ def run(service: str, args: list[str], tries: int = 3, timeout: int = 300) -> su
     """um programa que fala com a rede (yt-dlp): tenta de novo; falha persistente vira `Unavailable`"""
     last = None
     for attempt in range(tries):
+        calls[service] += 1
         try:
             p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
             if p.returncode == 0:
                 return p
             last = (p.stderr.strip().splitlines() or [f"saiu com {p.returncode}"])[-1][:160]
+            if BLOCKED.search(p.stderr):
+                raise Blocked(f"{service} pediu para confirmar que não é um robô")
         except subprocess.TimeoutExpired:
             last = "demorou demais"
         if attempt + 1 < tries:

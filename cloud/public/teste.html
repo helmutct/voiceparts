@@ -15,16 +15,14 @@
   </style>
 </head>
 <body>
-  <h1>Teste do player 🎤</h1>
-  <p><b>Vídeo</b> (o jeito novo): a letra está dentro do vídeo, e o celular toca imagem e som juntos. "Com a voz" toca a música original, para conferir se a letra acompanha o canto; "Karaokê", só o instrumental.</p>
+  <h1>Audição 🎧</h1>
+  <p>Assista a um trecho de cada música e diga o que achou. <b>"Com a voz"</b> é o melhor para conferir se a letra acompanha o cantor. A ordem é sorteada, e a página não mostra o que as verificações do app acharam de cada uma, para isso não influenciar.</p>
   <div id="list"></div>
   <script>
-    const videos = ["unforgiven"];
-    const songs = [["unforgiven", "UNFORGIVEN — LE SSERAFIM"], ["supernova", "Supernova — aespa"], ["maniac", "MANIAC — Stray Kids"], ["supershy", "Super Shy — NewJeans"], ["asap", "ASAP — STAYC"]];
-    document.getElementById("list").innerHTML = songs.map(([id, name]) =>
-      `<div class="song"><b>${name}</b>` + (videos.includes(id)
-        ? `<a href="/video?musica=_teste/${id}&v=comvoz">Vídeo com a voz</a><a class="inst" href="/video?musica=_teste/${id}">Vídeo karaokê</a>`
-        : `<span style="opacity:.6">vídeo ainda não gerado</span>`) + `</div>`).join("");
+    fetch("/files/musicas/_teste/lista.json").then((r) => r.json()).then((songs) => {
+      document.getElementById("list").innerHTML = songs.map(({ id, nome }) =>
+        `<div class="song"><b>${nome}</b><a href="/video?musica=_teste/${id}&v=comvoz">Com a voz</a><a class="inst" href="/video?musica=_teste/${id}">Karaokê</a></div>`).join("");
+    });
   </script>
 </body>
 </html>

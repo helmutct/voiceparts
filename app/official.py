@@ -58,14 +58,6 @@ def _ytdlp(*args: str) -> list[str]:
     return [line for line in out.stdout.splitlines() if line.strip()]
 
 
-def _ytdlp_item(*args: str) -> list[str]:
-    """dados de UM vídeo: se ele estiver indisponível (privado, removido), só pula o candidato"""
-    try:
-        return _ytdlp(*args)
-    except net.Unavailable:
-        return []
-
-
 def looks_other(name: str, wanted: str) -> bool:
     return any(m in f" {name.lower()} " for m in MV) or is_other_version(name, wanted)
 
@@ -80,24 +72,32 @@ def candidates(meta: dict):
                                f"https://music.youtube.com/search?q={urllib.parse.quote(q)}#songs"),
                 lambda: _ytdlp("--flat-playlist", "--print", "%(id)s", f"ytsearch5:{q} official audio"))
     seen, later = set(), []
+    failed, found = None, False
     for search in searches:
         for vid in (line.split()[0] for line in search()):
             if vid in seen:
                 continue
             seen.add(vid)
-            info = _ytdlp_item("--skip-download", "--print", "%(.{id,title,track,channel,artists,duration,album})j", f"https://music.youtube.com/watch?v={vid}")
-            if not info:
-                continue
+            try:
+                info = _ytdlp("--skip-download", "--print", "%(.{id,title,track,channel,artists,duration,album})j", f"https://music.youtube.com/watch?v={vid}")
+            except net.Blocked:
+                raise
+            except net.Unavailable as e:  # um vídeo privado ou removido só pula o candidato
+                failed = e; continue
             d = json.loads(info[-1])
             name = d.get("track") or d.get("title") or ""
             # só para não baixar à toa: um vídeo muito mais longo ou mais curto não é esta gravação
             if abs((d.get("duration") or 0) - meta["duration"]) > 10:
                 continue
+            found = True
             if looks_other(name, meta["title"]):
                 later.append({**d, "name": name})
             else:
                 yield {**d, "name": name}
     yield from later
+    # todos falharam: não sabemos se existe, então nada é decidido (família 1.32)
+    if failed and not found:
+        raise failed
 
 
 def name_rule(meta: dict, d: dict) -> bool:
@@ -115,26 +115,33 @@ def download_audio(video_id: str, path: Path) -> Path:
 
 
 def choose(meta: dict, folder: Path, check=fingerprint.check, download=download_audio) -> tuple[dict | None, list[str]]:
-    """o áudio oficial: o primeiro candidato que o som confirma; sem dados no AcoustID, a regra dos nomes"""
-    log, fallback = [], None
+    """o áudio oficial: o primeiro candidato que o som confirma; sem dados no AcoustID, a regra dos nomes.
+    Última chance (1.55): se o som recusou todos, o de nome, artista e duração certos, porque um rótulo errado
+    na impressão digital não pode barrar a música sozinho (RAIN: "Maddie", com 2 envios). Ele só passa se a
+    letra vencer as outras no áudio, e a música fica no máximo quase pronta (`pipeline.CASE_RULES`)."""
+    log, fallback, last_chance = [], None, None
     work = folder / "candidatos"
-    for d in candidates(meta):
-        path = download(d["id"], work / f"{d['id']}.m4a")
-        try:
-            status, detail = check(path, meta["title"], meta["artist"], meta["duration"])
-        except net.Unavailable as e:  # AcoustID fora do ar: não decide pelo som; vale a regra dos nomes, registrada
-            status, detail = "sem dados", str(e)
-        log.append(f"{d['id']} ({d.get('channel')}, {d.get('duration')}s): {status} — {detail}")
-        if status == "confirmada":
-            chosen = {**d, "identidade": "som"}
-            break
-        if status == "sem dados" and fallback is None and name_rule(meta, d):
-            fallback = {**d, "identidade": "nomes"}
-    else:
-        chosen = fallback
-    if chosen:
-        shutil.copy(work / f"{chosen['id']}.m4a", folder / "audio.m4a")
-        _ytdlp("--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg", "-o", str(folder / "capa"),
-               f"https://music.youtube.com/watch?v={chosen['id']}")
-    shutil.rmtree(work, ignore_errors=True)
-    return chosen, log
+    try:
+        for d in candidates(meta):
+            path = download(d["id"], work / f"{d['id']}.m4a")
+            try:
+                status, detail = check(path, meta["title"], meta["artist"], meta["duration"])
+            except net.Unavailable as e:  # AcoustID fora do ar: não decide pelo som; vale a regra dos nomes, registrada
+                status, detail = "sem dados", str(e)
+            log.append(f"{d['id']} ({d.get('channel')}, {d.get('duration')}s): {status} — {detail}")
+            if status == "confirmada":
+                chosen = {**d, "identidade": "som"}
+                break
+            if status == "sem dados" and fallback is None and name_rule(meta, d):
+                fallback = {**d, "identidade": "nomes"}
+            if status == "outra gravação" and last_chance is None and name_rule(meta, d):
+                last_chance = {**d, "identidade": "nomes_contra_som"}
+        else:
+            chosen = fallback or last_chance
+        if chosen:
+            shutil.copy(work / f"{chosen['id']}.m4a", folder / "audio.m4a")
+            _ytdlp("--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg", "-o", str(folder / "capa"),
+                   f"https://music.youtube.com/watch?v={chosen['id']}")
+        return chosen, log
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
