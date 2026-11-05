@@ -18,3 +18,22 @@ def test_consenso_nao_e_dominado_por_copias():
     c = lrclib.consensus(ents)
     assert c["copies"] == 9 and c["count"][0] == 3
     assert abs(c["cons"][0] - 1.05) < 1e-6
+
+
+def test_varios_tempos_na_mesma_linha_sao_o_mesmo_refrao_varias_vezes():
+    # 1.58: 60 frases em 28 de 79 músicas mostravam "[00:13.84] jeo meolri" na tela
+    out = lrclib.parse("[00:50.00] depois\n[00:20.00][01:20.00] refrão\n[00:30.00] meio")
+    assert out == [(20.0, "refrão"), (30.0, "meio"), (50.0, "depois"), (80.0, "refrão")]
+
+
+def test_tempo_repetido_igual_e_uma_frase_so():
+    assert lrclib.parse("[00:13.84] [00:13.84] jeo meolri") == [(13.84, "jeo meolri")]
+
+
+def test_tempo_por_palavra_nao_aparece_na_letra():
+    assert lrclib.parse("[00:30.00]<00:30.00> palavra <00:30.50> por <00:31.00> palavra") == [(30.0, "palavra  por  palavra")]
+
+
+def test_linha_sem_tempo_e_vazia_ficam_de_fora():
+    assert lrclib.parse("[ar: artista]\n[length: 03:00]\n[00:10.00]\ntexto solto\n[00:12.00] certo") == [(12.0, "certo")]
+

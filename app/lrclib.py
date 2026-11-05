@@ -9,12 +9,23 @@ from . import config
 from .identity import HANGUL, KANA, is_other_version, key, latinize, nfc, same_song_name
 
 
+TAG = r"\[(\d+):(\d+(?:\.\d+)?)\]"
+INLINE = re.compile(r"<\d+:\d+(?:\.\d+)?>")  # tempo por palavra, no meio do texto
+
+
 def parse(lrc: str) -> list[tuple[float, str]]:
+    """(tempo, texto) de cada frase, em ordem. Uma linha pode ter vários tempos: "[00:20.00][01:20.00] refrão"
+    é o mesmo refrão duas vezes. Antes, só o primeiro era lido e o outro aparecia na letra (1.58)."""
     out = []
-    for m in re.finditer(r"\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)", lrc or ""):
-        if m.group(3).strip():
-            out.append((int(m.group(1)) * 60 + float(m.group(2)), latinize(m.group(3).strip())))
-    return out
+    for raw in (lrc or "").splitlines():
+        head = re.match(rf"\s*((?:{TAG}\s*)+)(.*)", raw)
+        if not head:
+            continue
+        text = INLINE.sub("", head.group(head.lastindex)).strip()
+        times = {int(a) * 60 + float(b) for a, b in re.findall(TAG, head.group(1))}
+        if text:
+            out += [(t, latinize(text)) for t in times]
+    return sorted(out, key=lambda x: x[0])
 
 
 def entries(artist: str, title: str, duration: float, only_ids: list[int] | None = None) -> tuple[list, dict]:

@@ -103,3 +103,10 @@ def test_ultima_frase_duvidosa_nao_passa_do_fim_da_musica():
     lines = [{"start": 170.0, "end": 174.0, "words": []}, {"start": 174.58, "end": 178.0, "words": []}]
     sync.simplify(lines, [1], [170.0, 174.58], 176.0)
     assert lines[1]["end"] == 176.0 and sync.time_problems(lines, 176.0) == []
+
+
+def test_tempo_escrito_na_letra_e_pego():
+    from app import sync
+    lines = [{"start": 5.0, "end": 8.0, "text": "[00:13.84] jeo meolri", "words": []}]
+    assert any("tempo escrito" in p for p in sync.time_problems(lines, 179))
+

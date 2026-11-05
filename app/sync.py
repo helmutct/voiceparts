@@ -1,4 +1,6 @@
 """Sincronia de cada frase e de cada palavra (0.20, 4.3), com as medidas das verificações."""
+import re
+
 import numpy as np
 
 from . import audit
@@ -17,6 +19,8 @@ def time_problems(lines: list[dict], duration: float) -> list[str]:
     out = []
     for i, l in enumerate(lines):
         end = l.get("sungEnd", l["end"])
+        if re.search(r"\[\d+:\d+|<\d+:\d+", l.get("text", "")):
+            out.append(f"frase {i}: tem um tempo escrito na letra")
         if not (0 <= l["start"] < end <= duration + 0.5):
             out.append(f"frase {i}: {l['start']:.2f}-{end:.2f}s fora do áudio ou sem duração")
         if i and l["start"] < lines[i - 1]["start"] - 0.05:
