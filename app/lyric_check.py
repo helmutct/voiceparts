@@ -56,8 +56,17 @@ def alternatives(texts: list[str], n: int = ALTERNATIVES, db_path=None) -> list[
 
 def fit(texts: list[str], other: list[str]) -> list[str]:
     """a letra de outra música encaixada na candidata: para cada frase, a de tamanho mais parecido
-    (frases longas demais não cabem na janela e ficariam sem nota, o que favoreceria a candidata)"""
-    return [min(other, key=lambda x: abs(len(x) - len(t))) for t in texts]
+    (frases longas demais não cabem na janela e ficariam sem nota, o que favoreceria a candidata).
+    Sem repetir frase da outra letra: reduzida a uma ou duas frases, a nota dela oscilava e uma
+    entre 99 vencia a letra certa por acaso (1.62). Frase repetida na candidata repete a mesma."""
+    free, given, out = list(other), {}, []
+    for t in texts:
+        if t not in given:
+            free = free or list(other)
+            given[t] = min(free, key=lambda x: abs(len(x) - len(t)))
+            free.remove(given[t])
+        out.append(given[t])
+    return out
 
 
 def rank(score, texts: list[str], others: list[list[str]]) -> dict:

@@ -25,6 +25,17 @@ def test_encaixe_usa_frase_de_tamanho_parecido():
     assert lyric_check.fit(["abc", "abcdefghij"], ["xy", "xyzwvutsrq", "xyz"]) == ["xyz", "xyzwvutsrq"]
 
 
+def test_encaixe_nao_reduz_a_outra_letra_a_uma_frase():
+    # 1.62: frases de tamanho parecido recebiam todas a mesma frase da outra letra, e a nota dela oscilava
+    got = lyric_check.fit(["aaaa", "bbbb", "cccc", "aaaa"], ["wxyz", "klmn", "pqrs", "a"])
+    assert got[:3] == ["wxyz", "klmn", "pqrs"]
+    assert got[3] == got[0]  # refrão continua refrão
+
+
+def test_encaixe_recomeca_quando_acabam_as_frases():
+    assert lyric_check.fit(["aa", "bb", "cc"], ["xy", "zw"]) == ["xy", "zw", "xy"]
+
+
 def _db(tmp_path, songs):
     path = tmp_path / "l.sqlite3"
     db = sqlite3.connect(path)
