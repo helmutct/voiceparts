@@ -107,6 +107,7 @@ def test_musica_que_parou_explica_so_o_motivo_da_parada():
     text = ama_erro.explain(ama_erro.last_error())
     main, tech = text.split("Detalhes técnicos")
     assert "provar que esta letra" in main and "podem estar certas" not in main.lower() and "46/46" in tech
+    assert "É essa a letra" not in main  # a música não saiu: não há o que confirmar
 
 
 def test_quase_pronta_explica_todas_as_falhas():
