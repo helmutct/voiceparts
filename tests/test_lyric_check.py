@@ -61,3 +61,14 @@ def test_whisper_conta_as_palavras_ouvidas():
     assert score(["다가서 두려움 난"]) == 1.0  # "난" é curta demais para contar
     assert score(["다가서 사랑해"]) == 0.5
     assert score(["전혀 없는 가사들"]) == 0.0
+
+
+def test_alternativas_sao_lidas_como_as_letras_da_musica(tmp_path):
+    # "[tempo] [tempo] frase": a limpeza própria deixava o segundo tempo no texto da alternativa
+    path = tmp_path / "l.sqlite3"
+    db = sqlite3.connect(path)
+    db.execute("create table lyrics (id integer primary key, synced_lyrics text, has_synced_lyrics integer)")
+    lrc = "\n".join(f"[00:{i:02}.00] [00:{i:02}.00] frase numero {i} da outra musica" for i in range(20))
+    db.execute("insert into lyrics values (1, ?, 1)", (lrc,)); db.commit(); db.close()
+    got = lyric_check.alternatives(["uma frase qualquer aqui"], 1, path)
+    assert got and not any("[" in x for x in got[0])

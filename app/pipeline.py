@@ -212,6 +212,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     gate("Letra (existe)", len(ents) > 0, f"{len(ents)} letras sincronizadas aproveitáveis")
     cons = lrclib.consensus(ents)
     texts = [x for _, x in cons["ref"]]
+    # só a letra usada de referência decide o que aparece na tela
+    rep["linhas_sem_tempo"] = info.get("linhas_sem_tempo", {}).get(cons["ref_id"], [])
     rep["fontes"] = {"audio_id": chosen["id"], "itunes_id": meta.get("itunes_id"), "lrclib_ids": sorted(lid for lid, _ in ents),
                      "lrclib_referencia": cons["ref_id"]}
     try:

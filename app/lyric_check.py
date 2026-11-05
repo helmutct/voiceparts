@@ -15,7 +15,7 @@ from collections import Counter
 
 import numpy as np
 
-from . import config
+from . import config, lrclib
 from .audit import marked
 from .identity import key, nfc
 
@@ -47,8 +47,8 @@ def alternatives(texts: list[str], n: int = ALTERNATIVES, db_path=None) -> list[
         row = db.execute("select synced_lyrics from lyrics where id >= ? and has_synced_lyrics limit 1", (rng.randrange(top + 1),)).fetchone()
         if not row or not row[0]:
             continue
-        lines = [nfc(re.sub(r"^(\[[^\]]*\])+", "", x)).strip() for x in row[0].splitlines()]
-        lines = [x for x in lines if x and _plain(x) and _plain(x) not in own]
+        lines = [x for _, x in lrclib.timed(nfc(row[0]))]
+        lines = [x for x in lines if _plain(x) and _plain(x) not in own]
         if len(lines) >= 15 and script(lines) == mine:
             out.append(lines)
     return out

@@ -9,23 +9,39 @@ from . import config
 from .identity import HANGUL, KANA, is_other_version, key, latinize, nfc, same_song_name
 
 
-TAG = r"\[(\d+):(\d+(?:\.\d+)?)\]"
-INLINE = re.compile(r"<\d+:\d+(?:\.\d+)?>")  # tempo por palavra, no meio do texto
+TAG = r"\[(\d+):(\d+)(?:[.:,](\d+))?\]"  # [00:13.84], e também [00:13:84], [00:13,84] e [00:13]
+INLINE = re.compile(r"<\d+:\d+(?:[.:,]\d+)?>")  # tempo por palavra, no meio do texto
+BOM = "\ufeff"  # marca invisível no início do arquivo
 
 
-def parse(lrc: str) -> list[tuple[float, str]]:
-    """(tempo, texto) de cada frase, em ordem. Uma linha pode ter vários tempos: "[00:20.00][01:20.00] refrão"
-    é o mesmo refrão duas vezes. Antes, só o primeiro era lido e o outro aparecia na letra (1.58)."""
+def _head(raw: str):
+    return re.match(rf"\s*((?:{TAG}\s*)+)(.*)", raw)
+
+
+def timed(lrc: str) -> list[tuple[float, str]]:
+    """(tempo, texto) de cada frase, em ordem e na escrita original. Uma linha pode ter vários tempos:
+    "[00:20.00][01:20.00] refrão" é o mesmo refrão duas vezes. Antes, só o primeiro era lido e o outro
+    aparecia na letra (1.58)."""
     out = []
-    for raw in (lrc or "").splitlines():
-        head = re.match(rf"\s*((?:{TAG}\s*)+)(.*)", raw)
+    for raw in (lrc or "").replace(BOM, "").splitlines():
+        head = _head(raw)
         if not head:
             continue
         text = INLINE.sub("", head.group(head.lastindex)).strip()
-        times = {int(a) * 60 + float(b) for a, b in re.findall(TAG, head.group(1))}
+        times = {int(a) * 60 + float(f"{b}.{c or 0}") for a, b, c in re.findall(TAG, head.group(1))}
         if text:
-            out += [(t, latinize(text)) for t in times]
+            out += [(t, text) for t in times]
     return sorted(out, key=lambda x: x[0])
+
+
+def parse(lrc: str) -> list[tuple[float, str]]:
+    return [(t, latinize(x)) for t, x in timed(lrc)]
+
+
+def lost_lines(lrc: str) -> list[str]:
+    """linhas que parecem frase e ficam de fora por não terem tempo; "[ar: artista]" e "[Refrão]" não são frases"""
+    lines = (lrc or "").replace(BOM, "").splitlines()
+    return [x.strip() for x in lines if x.strip() and not _head(x) and not re.fullmatch(r"\s*\[[^\]]*\]\s*", x)]
 
 
 def entries(artist: str, title: str, duration: float, only_ids: list[int] | None = None) -> tuple[list, dict]:
@@ -38,6 +54,7 @@ def entries(artist: str, title: str, duration: float, only_ids: list[int] | None
                          join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_synced_lyrics""", (fts,)).fetchall()
     korean = None
     out, ended_early, why = [], [], {"versão": 0, "kana": 0, "fim fora do áudio": 0}
+    lost = {}
     if only_ids is not None:
         keep = set(only_ids); rows = [r for r in rows if r[0] in keep]
     for lid, name, lrc in rows:
@@ -46,6 +63,8 @@ def entries(artist: str, title: str, duration: float, only_ids: list[int] | None
         if KANA.search(lrc):
             why["kana"] += 1; continue
         lines = parse(nfc(lrc))
+        if found := lost_lines(lrc):
+            lost[lid] = found
         if lines and lines[-1][0] < duration - 30:
             ended_early.append((lid, lines))  # pode ser só um solo longo no fim da música
         if not lines or not (duration - 30 <= lines[-1][0] <= duration):
@@ -60,7 +79,7 @@ def entries(artist: str, title: str, duration: float, only_ids: list[int] | None
     with_h = [e for e in out if any(HANGUL.search(t) for _, t in e[1])]
     if len(with_h) >= len(out) / 2 and with_h:
         why["sem hangul"] = len(out) - len(with_h); out = with_h
-    return out, {"encontradas": len(rows), "aproveitadas": len(out), "descartadas": why, "terminam_antes_do_fim": used_early}
+    return out, {"encontradas": len(rows), "aproveitadas": len(out), "descartadas": why, "terminam_antes_do_fim": used_early, "linhas_sem_tempo": lost}
 
 
 def independent(ents: list) -> list[tuple[list, list]]:

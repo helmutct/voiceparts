@@ -37,3 +37,16 @@ def test_tempo_por_palavra_nao_aparece_na_letra():
 def test_linha_sem_tempo_e_vazia_ficam_de_fora():
     assert lrclib.parse("[ar: artista]\n[length: 03:00]\n[00:10.00]\ntexto solto\n[00:12.00] certo") == [(12.0, "certo")]
 
+
+def test_outras_formas_de_escrever_o_tempo_nao_perdem_a_frase():
+    out = lrclib.parse("[00:13:84] dois pontos\n[00:15,50] vírgula\n[0:17.25] curto\n[00:19] sem fração\n[00:21.125] milésimos")
+    assert out == [(13.84, "dois pontos"), (15.5, "vírgula"), (17.25, "curto"), (19.0, "sem fração"), (21.125, "milésimos")]
+
+
+def test_marca_invisivel_no_comeco_nao_perde_a_primeira_frase():
+    assert lrclib.parse("\ufeff[00:01.00] primeira\n[00:02.00] segunda") == [(1.0, "primeira"), (2.0, "segunda")]
+
+
+def test_linha_que_parece_frase_sem_tempo_e_contada():
+    lrc = "\ufeff[ar: artista]\n[Refrão]\n\n[00:10.00]\n[00:12.00] certo\nfrase sem tempo\n[00:14,00] outra certa"
+    assert lrclib.lost_lines(lrc) == ["frase sem tempo"]
