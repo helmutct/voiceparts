@@ -98,3 +98,21 @@ def test_mostra_o_que_foi_pedido_quando_a_musica_e_outra():
     assert "Pedido: Bad Bunny Tití" in ama_erro.explain(ama_erro.last_error())
     run("2026-11-02T10:00:00", "não dá", slug="s", pedido="aespa Spicy", titulo="Spicy", artista="aespa")
     assert "Pedido" not in ama_erro.explain(ama_erro.last_error())
+
+
+def test_musica_que_parou_explica_so_o_motivo_da_parada():
+    v = {"Sincronia": {"passou": False, "detalhe": "46/46 frases duvidosas (100.0%), x", "bloqueante": False},
+         "Letra (provada)": {"passou": False, "detalhe": "alinhador 53º", "bloqueante": True}}
+    run("2026-11-01T10:00:00", "não dá", slug="h", parou_em="Letra (provada)", verificacoes=v)
+    text = ama_erro.explain(ama_erro.last_error())
+    main, tech = text.split("Detalhes técnicos")
+    assert "provar que esta letra" in main and "podem estar certas" not in main.lower() and "46/46" in tech
+
+
+def test_quase_pronta_explica_todas_as_falhas():
+    v = {"Sincronia": {"passou": False, "detalhe": "3/53 frases duvidosas (5.7%), x", "bloqueante": False},
+         "Palavras": {"passou": False, "detalhe": "x", "bloqueante": False}}
+    run("2026-11-01T10:00:00", "quase pronta", slug="q", verificacoes=v)
+    main = ama_erro.explain(ama_erro.last_error()).split("Detalhes técnicos")[0]
+    assert "3/53" in main and "palavra por palavra não ficou melhor" in main
+
