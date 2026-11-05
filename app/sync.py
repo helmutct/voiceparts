@@ -19,7 +19,7 @@ def time_problems(lines: list[dict], duration: float) -> list[str]:
     out = []
     for i, l in enumerate(lines):
         end = l.get("sungEnd", l["end"])
-        if re.search(r"\[\d+:\d+|<\d+:\d+", l.get("text", "")):
+        if re.search(r"\[\d+:\d+|<\d+:\d+", f"{l.get('text', '')} {l.get('rom') or ''}"):
             out.append(f"frase {i}: tem um tempo escrito na letra")
         if not (0 <= l["start"] < end <= duration + 0.5):
             out.append(f"frase {i}: {l['start']:.2f}-{end:.2f}s fora do áudio ou sem duração")

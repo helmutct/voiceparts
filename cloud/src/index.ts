@@ -52,7 +52,8 @@ async function serveFile(request: Request, env: Env, key: string): Promise<Respo
   object.writeHttpMetadata(headers);
   headers.set("ETag", object.httpEtag);
   headers.set("Accept-Ranges", "bytes");
-  headers.set("Cache-Control", "private, max-age=3600");
+  // sempre pergunta (ETag): um vídeo refeito no mesmo endereço não pode continuar tocando a cópia velha
+  headers.set("Cache-Control", "private, no-cache");
 
   if (!("body" in object)) return new Response(null, { status: 304, headers });
 

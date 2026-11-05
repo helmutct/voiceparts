@@ -110,3 +110,10 @@ def test_tempo_escrito_na_letra_e_pego():
     lines = [{"start": 5.0, "end": 8.0, "text": "[00:13.84] jeo meolri", "words": []}]
     assert any("tempo escrito" in p for p in sync.time_problems(lines, 179))
 
+
+
+def test_tempo_escrito_na_romanizacao_tambem_e_pego():
+    # a romanização é o texto em destaque na tela
+    from app import sync
+    lines = [{"start": 5.0, "end": 8.0, "text": "저 멀리", "rom": "[00:13.84] jeo meolri", "words": []}]
+    assert any("tempo escrito" in p for p in sync.time_problems(lines, 179))
