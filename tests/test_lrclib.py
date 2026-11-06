@@ -50,3 +50,18 @@ def test_marca_invisivel_no_comeco_nao_perde_a_primeira_frase():
 def test_linha_que_parece_frase_sem_tempo_e_contada():
     lrc = "\ufeff[ar: artista]\n[Refrão]\n\n[00:10.00]\n[00:12.00] certo\nfrase sem tempo\n[00:14,00] outra certa"
     assert lrclib.lost_lines(lrc) == ["frase sem tempo"]
+
+
+def test_simbolo_musical_nao_vira_frase():
+    # 1.59: "♪" sozinho reprovava a música inteira na tela, porque a fonte não tem o símbolo
+    assert lrclib.parse("[00:10.00] canta\n[00:20.00] ♪\n[00:30.00] ♪ volta ♪\n[00:40.00] ...") == [(10.0, "canta"), (30.0, "volta")]
+
+
+def test_nome_procurado_como_o_dump_guarda():
+    assert lrclib.searchable("A World I'm Ready") == "a world im ready"
+    assert lrclib.searchable("Nàng Thơ Xứ Huế") == "nang tho xu hue"
+    assert lrclib.searchable("The Fox’s Den") == "the foxs den"
+    assert lrclib.searchable("CONTROL Resonant, Costee & Frida Amundsen") == "control resonant costee frida amundsen"
+    assert lrclib.searchable("다비치 거북이") == "다비치 거북이"
+    assert lrclib.searchable('Say "Hi"') == "say hi"
+

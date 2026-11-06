@@ -122,16 +122,23 @@ def compare(gab_lines: list[dict], song_lines: list[dict]) -> list[tuple[float, 
     return out
 
 
-def errors(pairs: list[tuple[float, float, bool]]) -> dict:
-    """erro por palavra, descontado o desvio geral da música (a letra do gabarito pode vir de um arquivo
-    deslocado); a primeira palavra da frase separada das outras, que são as que 1.59–1.61 querem medir"""
-    if not pairs:
-        return {}
+def shifted(pairs: list[tuple[float, float, bool]]) -> tuple[float, list[tuple[float, bool]]]:
+    """erro de cada palavra, descontado o desvio geral da música (a letra do gabarito pode vir de um
+    arquivo deslocado). O desvio é de cada música: somar músicas antes de descontar inflava o erro"""
     shift = statistics.median(s - g for g, s, _ in pairs)
-    e = [(abs(s - g - shift), first) for g, s, first in pairs]
+    return shift, [(abs(s - g - shift), first) for g, s, first in pairs]
+
+
+def errors(pairs: list[tuple[float, float, bool]] | None = None, e: list[tuple[float, bool]] | None = None) -> dict:
+    """a primeira palavra da frase separada das outras, que são as que 1.59–1.61 querem medir"""
+    shift = None
+    if pairs:
+        shift, e = shifted(pairs)
+    if not e:
+        return {}
     pct = lambda xs: round(100 * sum(x <= TOLERANCE_S for x in xs) / len(xs), 1) if xs else None
     inner, first = [x for x, f in e if not f], [x for x, f in e if f]
-    return {"palavras": len(e), "desvio_geral_s": round(shift, 2), "ate_025s": pct([x for x, _ in e]),
+    return {"palavras": len(e), **({"desvio_geral_s": round(shift, 2)} if shift is not None else {}), "ate_025s": pct([x for x, _ in e]),
             "primeira_ate_025s": pct(first), "dentro_ate_025s": pct(inner),
             "dentro_mediana_s": round(statistics.median(inner), 3) if inner else None,
             "dentro_acima_1s": round(100 * sum(x > 1 for x in inner) / len(inner), 1) if inner else None}
@@ -154,12 +161,13 @@ def measure() -> dict:
         pairs = compare(gab[item["lrclib_id"]]["lines"], song["lines"])
         r = errors(pairs)
         print(f"{item['parte']:11} {folder.name[:34]:34} {rep['situacao']:13} {r}")
-        parts[item["parte"]].append(pairs)
+        if pairs:
+            parts[item["parte"]].append(shifted(pairs)[1])
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=config.ROOT, capture_output=True, text=True).stdout.strip()
     total = {"commit": commit, "quando": time.strftime("%Y-%m-%dT%H:%M:%S")}
     for name, ps in parts.items():
         # cada música pesa igual no total? Não: cada palavra. Música longa pesa mais, e isso é o que ela canta
-        total[name] = {"musicas": len(ps), **errors([x for p in ps for x in p])} if ps else {}
+        total[name] = {"musicas": len(ps), **errors(e=[x for p in ps for x in p])} if ps else {}
         print(f"\n{name}: {total[name]}")
     old = json.loads(MEDIDAS.read_text(encoding="utf-8")) if MEDIDAS.exists() else []
     MEDIDAS.write_text(json.dumps(old + [total], ensure_ascii=False, indent=1), encoding="utf-8")

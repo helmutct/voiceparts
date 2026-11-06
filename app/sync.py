@@ -141,7 +141,7 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
     # as pessoas sincronizaram outro envio (Lee Hi: 6,4 s de introdução): a letra inteira anda junto (1.43)
     human = cs
     if abs(version) > TOLERANCE_S:
-        cs = [c + version for c in cs]
+        cs = [max(0.0, c + version) for c in cs]  # cantada logo no início: não pode começar antes do áudio
     # 1) início: o consenso, com ajuste fino pelo alinhamento quando os dois ficam a até 0,5 s
     starts = [g if g is not None and abs(g - c) <= 0.5 else c for (g, _), c in zip(glob, cs)]
 

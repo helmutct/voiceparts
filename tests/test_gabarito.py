@@ -44,3 +44,10 @@ def test_desvio_geral_e_descontado_e_a_primeira_palavra_fica_separada():
 def test_parte_e_fixa():
     assert gabarito.part(27769140) == gabarito.part(27769140)
     assert {gabarito.part(i) for i in range(20)} == {"medir", "desenvolver"}
+
+
+def test_desvio_e_descontado_por_musica_antes_de_somar():
+    a = gabarito.shifted([(10.0, 10.0, True), (11.0, 11.0, False)])[1]
+    b = gabarito.shifted([(10.0, 12.0, True), (11.0, 13.0, False)])[1]  # outra música, 2 s deslocada
+    assert gabarito.errors(e=a + b)["ate_025s"] == 100.0
+

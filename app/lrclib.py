@@ -1,6 +1,7 @@
 """Letras sincronizadas do banco local da LRCLIB (0.27) e o consenso de cada frase (0.20)."""
 import re
 import sqlite3
+import unicodedata
 
 import numpy as np
 from rapidfuzz import fuzz
@@ -12,6 +13,7 @@ from .identity import HANGUL, KANA, is_other_version, key, latinize, nfc, same_s
 TAG = r"\[(\d+):(\d+)(?:[.:,](\d+))?\]"  # [00:13.84], e também [00:13:84], [00:13,84] e [00:13]
 INLINE = re.compile(r"<\d+:\d+(?:[.:,]\d+)?>")  # tempo por palavra, no meio do texto
 BOM = "\ufeff"  # marca invisível no início do arquivo
+SYMBOLS = re.compile(r"[\u2669-\u266c]")  # ♩♪♫♬: marcam trecho instrumental; a fonte do vídeo não tem
 
 
 def _head(raw: str):
@@ -27,9 +29,10 @@ def timed(lrc: str) -> list[tuple[float, str]]:
         head = _head(raw)
         if not head:
             continue
-        text = INLINE.sub("", head.group(head.lastindex)).strip()
+        text = SYMBOLS.sub("", INLINE.sub("", head.group(head.lastindex))).strip()
         times = {int(a) * 60 + float(f"{b}.{c or 0}") for a, b, c in re.findall(TAG, head.group(1))}
-        if text:
+        # "♪", "..." ou "-" sozinhos não têm o que cantar
+        if any(ch.isalnum() for ch in text):
             out += [(t, text) for t in times]
     return sorted(out, key=lambda x: x[0])
 
@@ -44,12 +47,19 @@ def lost_lines(lrc: str) -> list[str]:
     return [x.strip() for x in lines if x.strip() and not _head(x) and not re.fullmatch(r"\s*\[[^\]]*\]\s*", x)]
 
 
+def searchable(s: str) -> str:
+    """o nome como o dump guarda em `*_lower`: sem acento, sem apóstrofo, sem pontuação ("I'm" = "im",
+    "Nàng Thơ Xứ Huế" = "nang tho xu hue"). O Hangul não pode ser decomposto"""
+    t = unicodedata.normalize("NFKD", nfc(s).lower())
+    t = unicodedata.normalize("NFC", "".join(c for c in t if not "\u0300" <= c <= "\u036f")).replace("đ", "d")
+    return " ".join(re.sub(r"\W+", " ", re.sub(r"['’`´]", "", t)).replace("_", " ").split())
+
+
 def entries(artist: str, title: str, duration: float, only_ids: list[int] | None = None) -> tuple[list, dict]:
     """todas as letras sincronizadas da gravação, já sem versões erradas; com `only_ids`,
     só as letras usadas antes (1.23)"""
     db = sqlite3.connect(f"file:{config.LRCLIB_DB}?mode=ro", uri=True)
-    clean = lambda x: x.lower().replace('"', " ")
-    fts = f'artist_name_lower:"{clean(artist)}" AND name_lower:"{clean(title)}"'.replace("'", " ")
+    fts = f'artist_name_lower:"{searchable(artist)}" AND name_lower:"{searchable(title)}"'
     rows = db.execute("""select l.id, t.name, l.synced_lyrics from tracks_fts f join tracks t on t.id = f.rowid
                          join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_synced_lyrics""", (fts,)).fetchall()
     korean = None
