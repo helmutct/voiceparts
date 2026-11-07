@@ -41,7 +41,7 @@ def disk_free_gb(path) -> float:
 def problems(commit_gb: float, project_gb: float, system_gb: float) -> list[str]:
     out = []
     if commit_gb < COMMIT_NEEDED_GB:
-        out.append(f"memória do Windows com {commit_gb:.1f} GB de folga (precisa de {COMMIT_NEEDED_GB:.0f}): feche programas ou reinicie o PC")
+        out.append(f"memória do Windows com {commit_gb:.1f} GB de folga (precisa de {COMMIT_NEEDED_GB:.0f}): feche programas pesados")
     if project_gb < DISK_NEEDED_GB["projeto"]:
         out.append(f"disco do projeto com {project_gb:.1f} GB livres (precisa de {DISK_NEEDED_GB['projeto']:.0f})")
     if system_gb < DISK_NEEDED_GB["sistema"]:
