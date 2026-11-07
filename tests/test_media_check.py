@@ -47,3 +47,69 @@ def test_outra_musica_que_nao_e_nenhuma_das_duas_reprova(tmp_path):
     n = min(len(a), len(b), len(c))
     ok, d = media_check.same_audio(_wav(tmp_path / "g.wav", c[:n]), _wav(tmp_path / "r.wav", a[:n]), _wav(tmp_path / "w.wav", b[:n]))
     assert not ok and "não vence" in d
+
+
+def _loud_wav(path, x, sr=48000):
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+    return path
+
+
+def _music(seconds=12, sr=48000):
+    """notas com volumes diferentes, como uma música: o volume integrado e o pico não coincidem"""
+    rng = np.random.default_rng(3); t = np.arange(int(sr * 0.25)) / sr
+    return np.concatenate([np.sin(2 * np.pi * rng.uniform(150, 900) * t) * rng.uniform(0.1, 1.0) for _ in range(seconds * 4)])
+
+
+def test_volume_alto_demais_e_pico_estourado_reprovam(tmp_path):
+    # 1.8: a AKMU saiu com pico de +1,1 dB depois do loudnorm de uma passada
+    i, peak = media_check.loudness(_loud_wav(tmp_path / "alto.wav", _music() * 1.6))
+    assert not media_check.loudness_ok(i, peak)
+
+
+def test_duas_passadas_deixam_no_volume_e_com_folga_no_pico(tmp_path):
+    src = _loud_wav(tmp_path / "alto.wav", _music() * 1.6)
+    media_check.normalize(src, tmp_path / "ok.m4a")
+    i, peak = media_check.loudness(tmp_path / "ok.m4a")
+    assert media_check.loudness_ok(i, peak), (i, peak)
+
+
+def _mp4(path, *extra):
+    import subprocess
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", *extra, str(path)],
+                   check=True)
+    return path
+
+
+def test_mp4_sem_indice_no_comeco_ou_sem_bt709_reprova(tmp_path):
+    # 1.11: o celular só começa a tocar antes de baixar tudo com o índice (moov) no começo; cor BT.709 no vídeo
+    plain = media_check.mp4_ok(_mp4(tmp_path / "a.mp4"))
+    good = media_check.mp4_ok(_mp4(tmp_path / "b.mp4", "-movflags", "+faststart", "-colorspace", "bt709", "-color_primaries", "bt709",
+                                   "-color_trc", "bt709", "-color_range", "tv"))
+    assert plain[0] is False and good[0] is True, (plain, good)
+
+
+def _dense(seconds=12, sr=48000):
+    """como uma mixagem de K-pop: ruído largo, comprimido até quase o máximo o tempo todo"""
+    rng = np.random.default_rng(5)
+    x = rng.normal(0, 0.5, seconds * sr)
+    return np.tanh(3 * x) * 0.35   # ~ −8 LUFS, como os masters de K-pop
+
+
+def test_mixagem_muito_comprimida_tambem_fica_com_folga_no_pico(tmp_path):
+    # 1.8: com a AKMU, as duas passadas deixavam o pico em +0,7 dB depois da compressão AAC
+    src = _loud_wav(tmp_path / "denso.wav", _dense())
+    media_check.normalize(src, tmp_path / "ok.m4a")
+    i, peak = media_check.loudness(tmp_path / "ok.m4a")
+    assert media_check.loudness_ok(i, peak), (i, peak)
+
+
+def test_pico_que_passa_depois_da_compressao_baixa_o_teto_e_refaz(tmp_path, monkeypatch):
+    # o pico só é conhecido depois do AAC: passou, o limitador desce o que passou e o arquivo é refeito
+    chains, peaks = [], iter([0.7, -1.6])
+    monkeypatch.setattr(media_check, "_encode", lambda src, dst, chain: chains.append(chain))
+    monkeypatch.setattr(media_check, "loudness", lambda path: (-14.0, next(peaks)))
+    media_check.normalize(_loud_wav(tmp_path / "a.wav", _music()), tmp_path / "b.m4a")
+    limits = [float(c.split("limit=")[1].split(":")[0]) for c in chains]
+    assert len(limits) == 2 and limits[1] < limits[0]

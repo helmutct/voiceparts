@@ -7,6 +7,8 @@ música começa e termina em silêncio). Sem limite tirado de amostra (1.42): o 
 com o áudio certo melhor do que com ele mesmo deslocado 99 vezes (1 chance em 100 de ser acaso) e
 melhor do que com a outra faixa da mesma música. Medido: mesmo áudio 0,998–1,000; outra música, ~0.
 """
+import json
+import re
 import subprocess
 
 import numpy as np
@@ -14,6 +16,15 @@ import numpy as np
 HOP_S = 0.01
 SHIFTS = 99
 MAX_LAG_S = 0.02
+# volume do áudio do vídeo (1.8): o nível das plataformas; o pico verdadeiro até −1 dB para não estourar
+LOUDNESS_LUFS = -14.0
+LOUDNESS_TOL = 1.0
+PEAK_MAX_DBTP = -1.0
+# a meta do pico tem folga: a compressão AAC sobe o pico (medido: até +2 dB numa passada só)
+PEAK_TARGET_DBTP = -2.0
+AUDIO_ARGS = ("-ar", "48000", "-c:a", "aac", "-b:a", "192k")
+# muda sempre que a normalização mudar: os áudios já feitos com a receita antiga são refeitos
+NORMALIZE_VERSION = "loudnorm 2 passadas + limitador sem atraso, conferido depois do AAC"
 
 
 def envelope(path, sr: int = 8000) -> np.ndarray:
@@ -47,6 +58,75 @@ def beats_shifted(a: np.ndarray, b: np.ndarray) -> bool:
     a, b = a[:n], b[:n]
     c = np.corrcoef(a, b)[0, 1]
     return all(np.corrcoef(a, np.roll(b, int(s)))[0, 1] < c for s in np.random.default_rng(1).integers(200, n - 200, SHIFTS))
+
+
+def loudness(path) -> tuple[float, float]:
+    """volume integrado (LUFS) e pico verdadeiro (dBTP), pelo filtro ebur128 do ffmpeg"""
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+    summary = err[err.rfind("Summary:"):]
+    i, peak = re.search(r"I:\s*(-?[\d.]+|-inf) LUFS", summary), re.search(r"Peak:\s*(-?[\d.]+|-inf) dBFS", summary)
+    if not i or not peak:
+        raise ValueError(f"sem medida de volume: {path}")
+    return float(i.group(1)), float(peak.group(1))
+
+
+def loudness_ok(i: float, peak: float) -> bool:
+    return abs(i - LOUDNESS_LUFS) <= LOUDNESS_TOL and peak <= PEAK_MAX_DBTP
+
+
+def _encode(src, dst, chain: str) -> None:
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src), "-af", chain, *AUDIO_ARGS, str(dst)], check=True)
+
+
+def normalize(src, dst, tries: int = 6) -> None:
+    """o loudnorm em duas passadas (a primeira mede, a segunda aplica o ganho medido) e um limitador no fim. Numa
+    passada só, o pico passava do limite (AKMU: +1,1 dB); em duas, a compressão AAC ainda subia o pico de uma
+    mixagem muito comprimida (AKMU: +0,7 dB). O pico é medido depois da compressão: passou, o teto do limitador
+    desce o que passou (pelo menos 0,5 dB) e o arquivo é refeito. O render do vídeo recodifica o som, então sobra
+    meio dB de folga. O limitador compensa o próprio atraso: sem isso, o som andava 5 ms e a conferência de que o
+    áudio do vídeo é o mesmo (`same_audio`) caía de 1,00 para 0,65."""
+    target = f"loudnorm=I={LOUDNESS_LUFS}:TP={PEAK_TARGET_DBTP}:LRA=11"
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(src), "-af", f"{target}:print_format=json", "-f", "null", "-"],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
+    m = json.loads(err[err.rfind("{"):err.rfind("}") + 1])
+    clamp = lambda v, lo, hi: min(hi, max(lo, float(v)))   # a faixa que o loudnorm aceita
+    measured = (f"measured_I={clamp(m['input_i'], -99, 0)}:measured_TP={clamp(m['input_tp'], -99, 99)}:measured_LRA={clamp(m['input_lra'], 0, 99)}:"
+                f"measured_thresh={clamp(m['input_thresh'], -99, 0)}:offset={clamp(m['target_offset'], -99, 99)}:linear=true")
+    ceiling, aim = PEAK_TARGET_DBTP, PEAK_MAX_DBTP - 0.5
+    for _ in range(tries):
+        _encode(src, dst, f"{target}:{measured},aresample=48000,alimiter=limit={10 ** (ceiling / 20):.4f}:level=false:latency=1")
+        _, peak = loudness(dst)
+        if peak <= aim:
+            return
+        ceiling -= max(0.5, peak - aim)
+
+
+def _top_atoms(path) -> list[str]:
+    out = []
+    with open(path, "rb") as f:
+        while (h := f.read(8)) and len(h) == 8:
+            size, kind = int.from_bytes(h[:4], "big"), h[4:].decode("latin1")
+            if size == 1:
+                size = int.from_bytes(f.read(8), "big"); f.seek(size - 16, 1)
+            elif size == 0:
+                out.append(kind); break
+            else:
+                f.seek(size - 8, 1)
+            out.append(kind)
+    return out
+
+
+def mp4_ok(path) -> tuple[bool, str]:
+    """o MP4 do celular (1.11): o índice (moov) antes dos dados, para começar a tocar sem baixar tudo, e a cor
+    marcada como BT.709 em faixa de vídeo; sem a marca, cada celular pode interpretar as cores de um jeito"""
+    atoms = _top_atoms(path)
+    fast = "moov" in atoms and "mdat" in atoms and atoms.index("moov") < atoms.index("mdat")
+    s = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                   "stream=color_space,color_transfer,color_primaries,color_range", "-of", "json", str(path)],
+                                  capture_output=True, text=True).stdout)["streams"][0]
+    color = s.get("color_space") == "bt709" and s.get("color_range") == "tv"
+    return fast and color, f"índice {'no começo' if fast else 'no fim'}; cor {s.get('color_space')}/{s.get('color_range')}"
 
 
 def same_audio(got, right, wrong) -> tuple[bool, str]:

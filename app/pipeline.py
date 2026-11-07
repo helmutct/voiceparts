@@ -306,16 +306,21 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     shutil.copy(folder / "song.json", pub / "song.json")
     # os áudios do vídeo são refeitos sempre que o áudio escolhido muda; antes, um áudio trocado
     # deixava o vídeo com o áudio velho e os tempos do novo (1.34)
-    made = pub / "fonte.json"
-    if not made.exists() or json.loads(made.read_text(encoding="utf-8")).get("audio_id") != chosen["id"]:
-        ffmpeg("-i", str(inst), "-af", "loudnorm=I=-14:TP=-1", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(pub / "instrumental.m4a"))
-        ffmpeg("-i", str(folder / "audio.wav"), "-af", "loudnorm=I=-14:TP=-1", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(pub / "original.m4a"))
+    # a forma de normalizar entra na marca: mudou (1.8, duas passadas), os áudios são refeitos
+    made, recipe = pub / "fonte.json", {"audio_id": chosen["id"], "volume": media_check.NORMALIZE_VERSION}
+    if not made.exists() or json.loads(made.read_text(encoding="utf-8")) != recipe:
+        media_check.normalize(inst, pub / "instrumental.m4a")
+        media_check.normalize(folder / "audio.wav", pub / "original.m4a")
         ffmpeg("-i", str(folder / "capa.jpg"), "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=40,eq=brightness=-0.35:saturation=1.2",
                "-q:v", "3", str(pub / "fundo.jpg"))
-        made.write_text(json.dumps({"audio_id": chosen["id"]}), encoding="utf-8")
+        made.write_text(json.dumps(recipe), encoding="utf-8")
     ok_o, d_o = media_check.same_audio(pub / "original.m4a", folder / "audio.wav", inst)
     ok_i, d_i = media_check.same_audio(pub / "instrumental.m4a", inst, folder / "audio.wav")
-    gate("Áudio do vídeo", ok_o and ok_i, f"com voz: {d_o}; sem voz: {d_i}")
+    # o volume (1.8): −14 LUFS e pico até −1 dB, medidos no arquivo que vai para o vídeo
+    vol = {n: media_check.loudness(pub / f"{n}.m4a") for n in ("original", "instrumental")}
+    ok_v = all(media_check.loudness_ok(*v) for v in vol.values())
+    gate("Áudio do vídeo", ok_o and ok_i and ok_v, f"com voz: {d_o}; sem voz: {d_i}; volume "
+         + ", ".join(f"{n} {i:.1f} LUFS, pico {pk:+.1f} dB" for n, (i, pk) in vol.items()))
     # contrato visual (1.21): o componente real, frase por frase: área segura, 2 linhas, fontes.
     # Frase que não cabe em 2 linhas nem com a fonte menor vira duas, e confere de novo (1.45)
     for _ in range(10):
@@ -339,7 +344,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         for audio, name in (("instrumental", "video-karaoke.mp4"), ("original", "video-comvoz.mp4")):
             out = folder / name
             subprocess.run(["npx", "remotion", "render", "src/index.ts", "KaraokeCelular", str(out), "--codec=h264",
-                            "--hardware-acceleration=if-possible", f'--props={{"folder":"musicas/{slug}","audio":"{audio}"}}'],
+                            "--hardware-acceleration=if-possible", "--color-space=bt709", f'--props={{"folder":"musicas/{slug}","audio":"{audio}"}}'],
                            cwd=config.VIDEO, check=True, capture_output=True, shell=True)
         ok, details = True, []
         for name, right, wrong in (("video-karaoke.mp4", "instrumental", "original"), ("video-comvoz.mp4", "original", "instrumental")):
@@ -348,8 +353,12 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             starts = [float(x.split(",")[1]) for x in probe]; durs = [float(x.split(",")[2]) for x in probe]
             # o som de dentro do MP4 conferido contra o áudio certo, não só a duração (1.34)
             same, d = media_check.same_audio(folder / name, pub / f"{right}.m4a", pub / f"{wrong}.m4a")
-            ok &= all(s == 0 for s in starts) and max(durs) - min(durs) < 0.2 and same
-            details.append(f"{name}: {' '.join(probe)}; {d}")
+            # o render recodifica o som: o volume é conferido de novo dentro do MP4 (1.8)
+            i, pk = media_check.loudness(folder / name)
+            # começa a tocar sem baixar tudo, com a cor marcada (1.11)
+            fit, layout = media_check.mp4_ok(folder / name)
+            ok &= all(s == 0 for s in starts) and max(durs) - min(durs) < 0.2 and same and media_check.loudness_ok(i, pk) and fit
+            details.append(f"{name}: {' '.join(probe)}; {d}; volume {i:.1f} LUFS, pico {pk:+.1f} dB; {layout}")
         gate("Arquivo", ok, " | ".join(details))
         # o vídeo pronto, quadro a quadro, contra a página que o Visual conferiu (1.34)
         frames = [subprocess.run(["node", "check/visual.mjs", str(pub / "song.json"), "--video", str(folder / name), "--fundo", str(pub / "fundo.jpg")],
