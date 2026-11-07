@@ -12,6 +12,9 @@ def _folder(situacao="pronta", big=False):
     (f / "relatorio.json").write_text(json.dumps({"situacao": situacao, "musica": {"title": "Música", "artist": "Grupo", "itunes_id": 7}}), encoding="utf-8")
     for name in preparador.FILES:
         (f / name).write_bytes(b"x" * 10)
+    # um song.json de verdade: o preparador confere o formato antes de enviar (1.1)
+    (f / "song.json").write_text(json.dumps({"artist": "Grupo", "title": "Música", "duration": 9.0, "lines": [
+        {"start": 1.0, "end": 2.0, "text": "oi", "rom": "oi", "hasHangul": False, "words": [None]}]}), encoding="utf-8")
     if big:
         with open(f / "video-comvoz.mp4", "wb") as fh:
             fh.truncate(preparador.MAX_BYTES + 1)
@@ -21,7 +24,7 @@ def _folder(situacao="pronta", big=False):
 def test_envia_os_arquivos_e_poe_na_biblioteca(monkeypatch):
     sent, posted = [], []
     monkeypatch.setattr(preparador, "_put", lambda path, fh: sent.append(path))
-    monkeypatch.setattr(preparador, "_size_online", lambda path: 10)
+    monkeypatch.setattr(preparador, "_size_online", lambda path: (config.SONGS / "grupo-musica" / path.split("/")[-1]).stat().st_size)
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
     preparador.send(_folder())
     assert sent == [f"musicas/grupo-musica/{n}" for n in preparador.FILES]

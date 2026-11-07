@@ -22,6 +22,7 @@ import yaml
 
 from . import config, lyric_check, net, official
 from .identity import is_other_version, key
+from .song import load as load_song
 
 GABARITO = config.DATA / "gabarito_palavras.json"
 LOTE = config.DATA / "gabarito_lote.json"
@@ -157,7 +158,7 @@ def measure() -> dict:
         folder, rep = by_itunes.get(item["itunes_id"], (None, None))
         if not folder:
             continue
-        song = json.loads((folder / "song.json").read_text(encoding="utf-8"))
+        song = load_song(folder / "song.json")
         pairs = compare(gab[item["lrclib_id"]]["lines"], song["lines"])
         r = errors(pairs)
         print(f"{item['parte']:11} {folder.name[:34]:34} {rep['situacao']:13} {r}")

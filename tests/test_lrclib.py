@@ -65,3 +65,39 @@ def test_nome_procurado_como_o_dump_guarda():
     assert lrclib.searchable("다비치 거북이") == "다비치 거북이"
     assert lrclib.searchable('Say "Hi"') == "say hi"
 
+
+
+def _db(tmp_path, monkeypatch, songs):
+    """um banco minúsculo com a estrutura do dump: faixas, letras e a busca de texto (FTS5)"""
+    import sqlite3
+    from app import config
+    path = tmp_path / "lrclib.sqlite3"
+    db = sqlite3.connect(path)
+    db.executescript("""create table tracks (id integer primary key, name text, artist_name text);
+        create table lyrics (id integer primary key, track_id integer, synced_lyrics text, has_synced_lyrics integer);
+        create virtual table tracks_fts using fts5(name_lower, album_name_lower, artist_name_lower);""")
+    for i, (artist, name, lrc) in enumerate(songs, 1):
+        db.execute("insert into tracks values (?, ?, ?)", (i, name, artist))
+        db.execute("insert into tracks_fts (rowid, name_lower, album_name_lower, artist_name_lower) values (?, ?, '', ?)",
+                   (i, lrclib.searchable(name), lrclib.searchable(artist)))
+        db.execute("insert into lyrics values (?, ?, ?, 1)", (i, i, lrc))
+    db.commit(); db.close()
+    monkeypatch.setattr(config, "LRCLIB_DB", path)
+
+
+def _lrc(last):
+    return "\n".join(f"[{int(t // 60):02d}:{t % 60:05.2f}] linha {k}" for k, t in enumerate([10.0, 60.0, last]))
+
+
+def test_letra_escolhida_pela_duracao_do_audio(tmp_path, monkeypatch):
+    # 1.13: entra a letra que termina perto do fim do áudio (até 30 s antes); a que termina muito antes é de
+    # outra versão ou está cortada, e só vale quando nenhuma chega ao fim (Children of Bodom, 1.45)
+    _db(tmp_path, monkeypatch, [("Grupo", "Musica", _lrc(170.0)), ("Grupo", "Musica", _lrc(100.0)), ("Grupo", "Musica", _lrc(185.0))])
+    out, info = lrclib.entries("Grupo", "Musica", 179.0)
+    assert [lid for lid, _ in out] == [1] and info["terminam_antes_do_fim"] is False
+
+
+def test_sem_letra_que_chegue_ao_fim_valem_as_que_terminam_antes(tmp_path, monkeypatch):
+    _db(tmp_path, monkeypatch, [("Grupo", "Musica", _lrc(100.0))])
+    out, info = lrclib.entries("Grupo", "Musica", 179.0)
+    assert [lid for lid, _ in out] == [1] and info["terminam_antes_do_fim"] is True

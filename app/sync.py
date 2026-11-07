@@ -79,6 +79,7 @@ def join_short(lines: list[dict]) -> list[dict]:
             i += 1; continue
         a, b = out[i], out[i + 1]
         joined = {**b, "start": a["start"], "text": f"{a['text']} {b['text']}", "rom": f"{a['rom']} {b['rom']}",
+                  **({"romWords": a["romWords"] + b["romWords"]} if "romWords" in a and "romWords" in b else {}),
                   "hasHangul": a["hasHangul"] or b["hasHangul"], "words": (a.get("words") or []) + (b.get("words") or [])}
         if a.get("duvidosa") or b.get("duvidosa"):
             # uma parte sem prova: a frase inteira no plano seguro
@@ -94,7 +95,7 @@ def split_line(lines: list[dict], i: int) -> list[dict]:
     """a frase que não cabe na tela nem com a fonte menor vira duas, no intervalo entre palavras mais
     perto do meio (1.45): cada parte fica no tempo medido, e o texto continua o das pessoas"""
     l = lines[i]
-    text, rom = l["text"].split(), l["rom"].split()
+    text, rom = l["text"].split(), l.get("romWords") or l["rom"].split()
     if len(text) < 2:
         return lines
     half = len(l["text"]) / 2
@@ -106,10 +107,12 @@ def split_line(lines: list[dict], i: int) -> list[dict]:
     end = l.get("sungEnd", l["end"])
     at = words[k][0] if len(words) == len(text) and words[k] else round(l["start"] + (end - l["start"]) * pos[k - 1] / len(l["text"]), 3)
     a = {**l, "text": " ".join(text[:k]), "rom": " ".join(rom[:r]), "end": at, "words": words[:k],
+         **({"romWords": rom[:r]} if "romWords" in l else {}),
          "hasHangul": any("가" <= c <= "힣" for c in "".join(text[:k]))}
     if "sungEnd" in l:
         a["sungEnd"] = at
     b = {**l, "start": at, "text": " ".join(text[k:]), "rom": " ".join(rom[r:]), "words": words[k:],
+         **({"romWords": rom[r:]} if "romWords" in l else {}),
          "hasHangul": any("가" <= c <= "힣" for c in "".join(text[k:]))}
     return lines[:i] + [a, b] + lines[i + 1:]
 
@@ -129,6 +132,15 @@ def simplify(lines: list[dict], doubts: list[int], people: list[float], duration
         l["duvidosa"] = True
         if i:
             lines[i - 1]["end"] = round(min(l["start"], lines[i - 1]["start"] + 6), 3)
+
+
+def rom_list(text: str, rom: list[str]) -> list[str]:
+    """uma romanização por palavra do texto (1.7): sem espaço dentro (cada uma é uma palavra na tela), e a
+    palavra original onde a romanização vier vazia"""
+    words = text.split()
+    if len(rom) != len(words):
+        raise ValueError(f"romanização com {len(rom)} palavras para {len(words)}: {text!r}")
+    return [r.replace(" ", "") or w for r, w in zip(rom, words)]
 
 
 def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[str]], heard, al=None) -> tuple[list[dict], dict]:
@@ -152,8 +164,9 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
         g0, g1 = glob[i]
         # 2) fim do canto, medido quando o alinhamento é confiável nessa frase
         trusted = g0 is not None and g1 is not None and abs(g0 - starts[i]) <= 0.5 and starts[i] < g1 <= nxt + 0.5
+        rw = rom_list(txt, rom_words[i])
         line = {"start": round(starts[i], 3), "end": round(min(nxt, starts[i] + 6), 3), "text": txt,
-                "rom": " ".join(rom_words[i]), "hasHangul": any("가" <= ch <= "힣" for ch in txt)}
+                "rom": " ".join(rw), "romWords": rw, "hasHangul": any("가" <= ch <= "힣" for ch in txt)}
         if trusted:
             line["sungEnd"] = round(g1, 3)
         # 3) cada palavra, só dentro da janela da frase
@@ -171,7 +184,7 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
                 for t in range(int(wt[1] * 100), int(stop * 100)):
                     if not on[t:t + 10].any():
                         end = t; break
-                words[k] = [wt[0], wt[1], round(min(end / 100, stop), 3)]
+                words[k] = [wt[0], wt[1], round(max(wt[1], min(end / 100, stop)), 3)]  # nunca antes do fim da palavra
         line["words"] = words
         lines.append(line)
         # 5) frase duvidosa

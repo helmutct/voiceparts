@@ -15,6 +15,7 @@ import requests
 
 from . import config
 from .holdout import run_isolated
+from .song import load as load_song
 
 BASE = "https://app.voiceparts.workers.dev"
 # o que o celular precisa para cantar; a voz guia é o vídeo com voz
@@ -71,6 +72,7 @@ def send(folder) -> dict:
     rep = json.loads((folder / "relatorio.json").read_text(encoding="utf-8"))
     if rep.get("situacao") not in CAN_SING:
         raise ValueError(f"{folder.name}: {rep.get('situacao')}, não dá para cantar")
+    load_song(folder / "song.json")   # o formato conferido antes de ir para a nuvem (1.1)
     for f in files_to_send(folder):
         path = f"musicas/{folder.name}/{f.name}"
         with open(f, "rb") as fh:

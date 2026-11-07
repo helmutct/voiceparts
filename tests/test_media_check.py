@@ -105,11 +105,16 @@ def test_mixagem_muito_comprimida_tambem_fica_com_folga_no_pico(tmp_path):
     assert media_check.loudness_ok(i, peak), (i, peak)
 
 
-def test_pico_que_passa_depois_da_compressao_baixa_o_teto_e_refaz(tmp_path, monkeypatch):
-    # o pico só é conhecido depois do AAC: passou, o limitador desce o que passou e o arquivo é refeito
-    chains, peaks = [], iter([0.7, -1.6])
+def test_pico_que_passa_fica_com_o_teto_mais_alto_que_segura(tmp_path, monkeypatch):
+    # o pico depois do AAC não cai em ordem com o teto (EASY: −3,5 dB estourava, −3,75 segurava com −14,2 LUFS, e
+    # −4,0 segurava mas caía para −15,2): fica a versão mais alta entre as que seguram o pico
+    import math
+    chains = []
     monkeypatch.setattr(media_check, "_encode", lambda src, dst, chain: chains.append(chain))
-    monkeypatch.setattr(media_check, "loudness", lambda path: (-14.0, next(peaks)))
+    def measured(path):
+        c = round(20 * math.log10(float(chains[-1].split("limit=")[1].split(":")[0])), 2)
+        return {-2.0: (-14.0, 0.7), -3.5: (-14.0, -0.5), -3.75: (-14.2, -1.6), -4.0: (-15.2, -3.1)}.get(c, (-16.0, -3.0))
+    monkeypatch.setattr(media_check, "loudness", measured)
     media_check.normalize(_loud_wav(tmp_path / "a.wav", _music()), tmp_path / "b.m4a")
-    limits = [float(c.split("limit=")[1].split(":")[0]) for c in chains]
-    assert len(limits) == 2 and limits[1] < limits[0]
+    last = round(20 * math.log10(float(chains[-1].split("limit=")[1].split(":")[0])), 2)
+    assert last == -3.75

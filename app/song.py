@@ -1,0 +1,87 @@
+"""O `song.json` de cada música (1.1): o pipeline grava, o vídeo lê (`video/src/timing.ts`), e os ajustes do
+celular vão gravar na nuvem (2.20). Só este módulo lê e grava, e confere o formato nas duas pontas.
+
+Formato (tempos em segundos):
+  artist, title (texto), duration (> 0), lines (lista); opcionais: lyrics_offset (−30 a 30 s, 2.8), versao (texto)
+  cada linha: start, end, text, rom (a romanização da frase), hasHangul; opcionais: sungEnd (fim do canto medido),
+    duvidosa (acende a frase inteira, 1.44), romWords (uma romanização por palavra, 1.7), por_ela (ajustada no
+    celular, 2.26); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou
+    [início, fim, fim da sustentação]
+  as frases seguem o contrato de tempos da `sync.time_problems` (em ordem, dentro do áudio, sem tempo na letra)
+"""
+import json
+import os
+from datetime import datetime
+from pathlib import Path
+
+from . import sync
+
+MAX_OFFSET_S = 30  # mais que isso é letra de outra versão (2.8)
+ROUNDING_S = 0.01  # os tempos são arredondados em ms ou em quadros de 10 ms; abaixo disso não é erro
+
+
+def _num(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def problems(song: dict) -> list[str]:
+    out = []
+    for k in ("artist", "title"):
+        if not isinstance(song.get(k), str) or not song[k]:
+            out.append(f"falta {k}")
+    if not _num(song.get("duration")) or song["duration"] <= 0:
+        out.append("duration inválida")
+    if "lyrics_offset" in song and not (_num(song["lyrics_offset"]) and abs(song["lyrics_offset"]) <= MAX_OFFSET_S):
+        out.append(f"lyrics_offset fora de ±{MAX_OFFSET_S} s")
+    lines = song.get("lines")
+    if not isinstance(lines, list) or not lines:
+        return out + ["sem frases"]
+    shaped = True
+    for i, l in enumerate(lines):
+        if not (_num(l.get("start")) and _num(l.get("end")) and isinstance(l.get("text"), str) and l["text"].strip()
+                and isinstance(l.get("rom"), str) and isinstance(l.get("hasHangul"), bool)):
+            out.append(f"frase {i}: faltam start, end, text, rom ou hasHangul"); shaped = False; continue
+        if l["end"] <= l["start"]:
+            out.append(f"frase {i}: termina antes de começar")
+        n = len(l["text"].split())
+        words = l.get("words")
+        if not isinstance(words, list) or len(words) != n:
+            out.append(f"frase {i}: {len(words) if isinstance(words, list) else 'sem'} tempos de palavras para {n} palavras")
+        else:
+            for w in words:
+                if w is not None and not (isinstance(w, list) and len(w) in (2, 3) and all(map(_num, w))
+                                          and all(b >= a - ROUNDING_S for a, b in zip(w, w[1:]))):
+                    out.append(f"frase {i}: palavra com tempo inválido {w}"); break
+        if "romWords" in l and not (isinstance(l["romWords"], list) and len(l["romWords"]) == n and all(isinstance(r, str) and r for r in l["romWords"])):
+            out.append(f"frase {i}: romWords precisa de uma romanização por palavra ({n})")
+        if "sungEnd" in l and not _num(l["sungEnd"]):
+            out.append(f"frase {i}: sungEnd inválido")
+    if shaped and _num(song.get("duration")):
+        out += sync.time_problems(lines, song["duration"])
+    return out
+
+
+def load(path) -> dict:
+    song = json.loads(Path(path).read_text(encoding="utf-8"))
+    bad = problems(song)
+    if bad:
+        raise ValueError(f"{path}: " + "; ".join(bad[:5]))
+    return song
+
+
+def save(path, song: dict) -> None:
+    """grava conferindo o formato; a versão anterior, se mudou, vai para history/ na mesma pasta (o "Desfazer")"""
+    bad = problems(song)
+    if bad:
+        raise ValueError(f"{path}: " + "; ".join(bad[:5]))
+    path = Path(path)
+    text = json.dumps(song, ensure_ascii=False, indent=1)
+    if path.exists():
+        old = path.read_text(encoding="utf-8")
+        if json.loads(old) == song:
+            return
+        (path.parent / "history").mkdir(exist_ok=True)
+        (path.parent / "history" / f"{datetime.now():%Y%m%d-%H%M%S-%f}.json").write_text(old, encoding="utf-8")
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)   # nunca um song.json pela metade

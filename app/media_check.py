@@ -22,9 +22,15 @@ LOUDNESS_TOL = 1.0
 PEAK_MAX_DBTP = -1.0
 # a meta do pico tem folga: a compressão AAC sobe o pico (medido: até +2 dB numa passada só)
 PEAK_TARGET_DBTP = -2.0
-AUDIO_ARGS = ("-ar", "48000", "-c:a", "aac", "-b:a", "192k")
+# 256 kbps: a 192, a compressão subia mais o pico, e o limitador baixava o volume de mixagens densas até −15,8 LUFS
+# (EASY, EXO); a 256, as 10 versões difíceis medidas ficaram entre −14,9 e −13,8 (07/11/2026)
+AUDIO_ARGS = ("-ar", "48000", "-c:a", "aac", "-b:a", "256k")
 # muda sempre que a normalização mudar: os áudios já feitos com a receita antiga são refeitos
-NORMALIZE_VERSION = "loudnorm 2 passadas + limitador sem atraso, conferido depois do AAC"
+NORMALIZE_VERSION = "loudnorm 2 passadas + limitador sem atraso, o teto mais alto entre os que seguram o pico, AAC 256k"
+# os tetos do limitador: o pico depois do AAC não cai sempre junto com o teto (às vezes sobe), então nada de "descer
+# o que passou" nem bisseção. O primeiro teto resolve a maioria; se não segurar, todos os outros são testados, e fica a
+# versão mais alta entre as que seguram o pico (degraus de 0,5 dB pulavam o ponto bom: EASY −15,2 em vez de −14,2)
+CEILINGS_DB = (-2.0, *[-2.0 - 0.25 * k for k in range(1, 17)], -7.0, -8.0)
 
 
 def envelope(path, sr: int = 8000) -> np.ndarray:
@@ -79,12 +85,11 @@ def _encode(src, dst, chain: str) -> None:
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src), "-af", chain, *AUDIO_ARGS, str(dst)], check=True)
 
 
-def normalize(src, dst, tries: int = 6) -> None:
+def normalize(src, dst) -> None:
     """o loudnorm em duas passadas (a primeira mede, a segunda aplica o ganho medido) e um limitador no fim. Numa
     passada só, o pico passava do limite (AKMU: +1,1 dB); em duas, a compressão AAC ainda subia o pico de uma
-    mixagem muito comprimida (AKMU: +0,7 dB). O pico é medido depois da compressão: passou, o teto do limitador
-    desce o que passou (pelo menos 0,5 dB) e o arquivo é refeito. O render do vídeo recodifica o som, então sobra
-    meio dB de folga. O limitador compensa o próprio atraso: sem isso, o som andava 5 ms e a conferência de que o
+    mixagem muito comprimida (AKMU: +0,7 dB). O pico é medido depois da compressão, teto a teto (`CEILINGS_DB`), e
+    fica o primeiro que deixa meio dB de folga para o render do vídeo, que recodifica o som. O limitador compensa o próprio atraso: sem isso, o som andava 5 ms e a conferência de que o
     áudio do vídeo é o mesmo (`same_audio`) caía de 1,00 para 0,65."""
     target = f"loudnorm=I={LOUDNESS_LUFS}:TP={PEAK_TARGET_DBTP}:LRA=11"
     err = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(src), "-af", f"{target}:print_format=json", "-f", "null", "-"],
@@ -93,13 +98,21 @@ def normalize(src, dst, tries: int = 6) -> None:
     clamp = lambda v, lo, hi: min(hi, max(lo, float(v)))   # a faixa que o loudnorm aceita
     measured = (f"measured_I={clamp(m['input_i'], -99, 0)}:measured_TP={clamp(m['input_tp'], -99, 99)}:measured_LRA={clamp(m['input_lra'], 0, 99)}:"
                 f"measured_thresh={clamp(m['input_thresh'], -99, 0)}:offset={clamp(m['target_offset'], -99, 99)}:linear=true")
-    ceiling, aim = PEAK_TARGET_DBTP, PEAK_MAX_DBTP - 0.5
-    for _ in range(tries):
-        _encode(src, dst, f"{target}:{measured},aresample=48000,alimiter=limit={10 ** (ceiling / 20):.4f}:level=false:latency=1")
-        _, peak = loudness(dst)
-        if peak <= aim:
-            return
-        ceiling -= max(0.5, peak - aim)
+    aim = PEAK_MAX_DBTP - 0.5
+    chain = lambda c: f"{target}:{measured},aresample=48000,alimiter=limit={10 ** (c / 20):.4f}:level=false:latency=1"
+    _encode(src, dst, chain(CEILINGS_DB[0]))
+    if loudness(dst)[1] <= aim:
+        return
+    tried = []
+    for c in CEILINGS_DB[1:]:
+        _encode(src, dst, chain(c))
+        i, peak = loudness(dst)
+        tried.append((peak <= aim, i, c))
+    ok = [t for t in tried if t[0]]
+    # a mais alta entre as que seguram o pico; nenhuma segurou: a de pico mais baixo, e "Volume e formato" registra
+    best = max(ok, key=lambda t: t[1])[2] if ok else CEILINGS_DB[-1]
+    if best != CEILINGS_DB[-1]:
+        _encode(src, dst, chain(best))
 
 
 def _top_atoms(path) -> list[str]:

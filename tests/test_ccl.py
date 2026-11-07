@@ -132,3 +132,13 @@ def test_outra_versao_da_mesma_musica_nao_compete(monkeypatch):
         return Resp(200, [{"id": 4, "title": {"rendered": "IU &#8211; Palette"}, "content": {"rendered": OLD}}])
     _patch(monkeypatch, get)
     assert len(ccl.rivals(1, "Spring Day", n=5)) == 2  # DNA, do artista, e Palette, da categoria geral
+
+
+def test_romanizacao_dos_fas_uma_para_uma():
+    # 1.13: uma romanização para cada palavra da LRCLIB, na mesma ordem; inglês fica como está, e a palavra
+    # em Hangul que os fãs não têm recebe a romanização automática
+    from app import ccl
+    b = {"Hangul": ["재미 좀 볼"], "Romanization": ["jaemi jom bol"]}
+    rom, share = ccl.fan_romanization(["재미 좀 볼 Look", "새로운 노래"], b)
+    assert rom[0] == ["jaemi", "jom", "bol", "Look"]
+    assert len(rom[1]) == 2 and all(rom[1]) and share == 3 / 5

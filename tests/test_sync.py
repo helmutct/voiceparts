@@ -117,3 +117,24 @@ def test_tempo_escrito_na_romanizacao_tambem_e_pego():
     from app import sync
     lines = [{"start": 5.0, "end": 8.0, "text": "저 멀리", "rom": "[00:13.84] jeo meolri", "words": []}]
     assert any("tempo escrito" in p for p in sync.time_problems(lines, 179))
+
+
+def test_romanizacao_por_palavra_acompanha_juntar_e_dividir():
+    # 1.7: uma romanização por palavra, que continua uma para uma quando as frases se juntam ou se dividem
+    from app import sync
+    a = _l(14.0, 14.1, "마니악", [[14.0, 14.1]], rom="maniak", romWords=["maniak"])
+    b = _l(14.1, 18.0, "정상인 척", [[14.1, 16.0], [16.0, 18.0]], rom="jeongsangin cheok", romWords=["jeongsangin", "cheok"])
+    j = sync.join_short([a, b])[0]
+    assert j["romWords"] == ["maniak", "jeongsangin", "cheok"] and j["rom"] == "maniak jeongsangin cheok"
+    l = _l(10.0, 18.0, "하나 둘 셋 넷", [[10.0, 12.0], [12.0, 14.0], [14.0, 16.0], [16.0, 18.0]], rom="hana dul set net", romWords=["hana", "dul", "set", "net"])
+    x, y = sync.split_line([l], 0)
+    assert x["romWords"] + y["romWords"] == ["hana", "dul", "set", "net"]
+    for part in (x, y):
+        assert len(part["romWords"]) == len(part["text"].split()) and part["rom"] == " ".join(part["romWords"])
+
+
+def test_build_guarda_a_romanizacao_de_cada_palavra():
+    from app import sync
+    assert sync.rom_list("감히 건드리지 Supernova", ["gamhi", "geondeuriji", "Supernova"]) == ["gamhi", "geondeuriji", "Supernova"]
+    # romanização com espaço vira uma palavra só, e uma vazia fica com a palavra original
+    assert sync.rom_list("오 예", ["o h", ""]) == ["oh", "예"]

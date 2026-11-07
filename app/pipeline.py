@@ -15,6 +15,7 @@ import time
 from . import audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, net, official, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
+from .song import save as save_song
 
 
 # Regras nascidas de um caso (1.48): podem estar erradas para as outras músicas, então cada uma fica
@@ -301,7 +302,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     t = time.time()
     # o vídeo dura o arquivo de áudio medido, não a duração arredondada do YouTube (que cortava o fim, 1.34)
     song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines}
-    (folder / "song.json").write_text(json.dumps(song, ensure_ascii=False, indent=1), encoding="utf-8")
+    save_song(folder / "song.json", song)
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
     shutil.copy(folder / "song.json", pub / "song.json")
     # os áudios do vídeo são refeitos sempre que o áudio escolhido muda; antes, um áudio trocado
@@ -316,11 +317,11 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         made.write_text(json.dumps(recipe), encoding="utf-8")
     ok_o, d_o = media_check.same_audio(pub / "original.m4a", folder / "audio.wav", inst)
     ok_i, d_i = media_check.same_audio(pub / "instrumental.m4a", inst, folder / "audio.wav")
-    # o volume (1.8): −14 LUFS e pico até −1 dB, medidos no arquivo que vai para o vídeo
+    gate("Áudio do vídeo", ok_o and ok_i, f"com voz: {d_o}; sem voz: {d_i}")
+    # volume e formato não seguram a música (degradar em vez de bloquear): ficam no relatório, contados (1.8)
     vol = {n: media_check.loudness(pub / f"{n}.m4a") for n in ("original", "instrumental")}
-    ok_v = all(media_check.loudness_ok(*v) for v in vol.values())
-    gate("Áudio do vídeo", ok_o and ok_i and ok_v, f"com voz: {d_o}; sem voz: {d_i}; volume "
-         + ", ".join(f"{n} {i:.1f} LUFS, pico {pk:+.1f} dB" for n, (i, pk) in vol.items()))
+    gate("Volume e formato", all(media_check.loudness_ok(*v) for v in vol.values()),
+         "; ".join(f"{n} {i:.1f} LUFS, pico {pk:+.1f} dB" for n, (i, pk) in vol.items()), blocking=False)
     # contrato visual (1.21): o componente real, frase por frase: área segura, 2 linhas, fontes.
     # Frase que não cabe em 2 linhas nem com a fonte menor vira duas, e confere de novo (1.45)
     for _ in range(10):
@@ -331,7 +332,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         for i in long_lines:
             lines = sync.split_line(lines, i)
         song["lines"] = lines
-        (folder / "song.json").write_text(json.dumps(song, ensure_ascii=False, indent=1), encoding="utf-8")
+        save_song(folder / "song.json", song)
         shutil.copy(folder / "song.json", pub / "song.json")
     gate("Visual", vis.returncode == 0, " | ".join(vis.stdout.strip().splitlines()[:3]) if vis.stdout else vis.stderr[-200:])
     tela = subprocess.run(["node", str(config.VIDEO / "out" / "tela.cjs"), str(pub / "song.json")], capture_output=True, text=True, encoding="utf-8")
@@ -346,20 +347,22 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             subprocess.run(["npx", "remotion", "render", "src/index.ts", "KaraokeCelular", str(out), "--codec=h264",
                             "--hardware-acceleration=if-possible", "--color-space=bt709", f'--props={{"folder":"musicas/{slug}","audio":"{audio}"}}'],
                            cwd=config.VIDEO, check=True, capture_output=True, shell=True)
-        ok, details = True, []
+        ok, details, form_ok, form = True, [], True, []
         for name, right, wrong in (("video-karaoke.mp4", "instrumental", "original"), ("video-comvoz.mp4", "original", "instrumental")):
             probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time,duration", "-of", "csv=p=0",
                                     str(folder / name)], capture_output=True, text=True).stdout.split()
             starts = [float(x.split(",")[1]) for x in probe]; durs = [float(x.split(",")[2]) for x in probe]
             # o som de dentro do MP4 conferido contra o áudio certo, não só a duração (1.34)
             same, d = media_check.same_audio(folder / name, pub / f"{right}.m4a", pub / f"{wrong}.m4a")
-            # o render recodifica o som: o volume é conferido de novo dentro do MP4 (1.8)
+            ok &= all(s == 0 for s in starts) and max(durs) - min(durs) < 0.2 and same
+            details.append(f"{name}: {' '.join(probe)}; {d}")
+            # o render recodifica o som (1.8) e define o índice e a cor (1.11): conferidos de novo, sem bloquear
             i, pk = media_check.loudness(folder / name)
-            # começa a tocar sem baixar tudo, com a cor marcada (1.11)
             fit, layout = media_check.mp4_ok(folder / name)
-            ok &= all(s == 0 for s in starts) and max(durs) - min(durs) < 0.2 and same and media_check.loudness_ok(i, pk) and fit
-            details.append(f"{name}: {' '.join(probe)}; {d}; volume {i:.1f} LUFS, pico {pk:+.1f} dB; {layout}")
+            form_ok &= media_check.loudness_ok(i, pk) and fit
+            form.append(f"{name}: {i:.1f} LUFS, pico {pk:+.1f} dB; {layout}")
         gate("Arquivo", ok, " | ".join(details))
+        gate("Volume e formato do vídeo", form_ok, " | ".join(form), blocking=False)
         # o vídeo pronto, quadro a quadro, contra a página que o Visual conferiu (1.34)
         frames = [subprocess.run(["node", "check/visual.mjs", str(pub / "song.json"), "--video", str(folder / name), "--fundo", str(pub / "fundo.jpg")],
                                  cwd=config.VIDEO, capture_output=True, text=True, encoding="utf-8") for name in ("video-karaoke.mp4", "video-comvoz.mp4")]
