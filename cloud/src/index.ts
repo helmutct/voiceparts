@@ -75,7 +75,8 @@ const now = () => new Date().toISOString();
 const PC_OFF_MS = 2 * 60 * 1000;
 // pedido "preparando" sem notícia há mais que isto: o PC desligou no meio e ele volta para a fila
 const STUCK_MS = 20 * 60 * 1000;
-const STATES = ["preparando", "pronta", "quase pronta", "não dá", "tentar depois", "erro"];
+// "esperando" devolve o pedido à fila (bloqueio do YouTube, 2.4)
+const STATES = ["esperando", "preparando", "pronta", "quase pronta", "não dá", "tentar depois", "erro"];
 
 async function body(request: Request): Promise<Record<string, unknown> | null> {
   try {
@@ -99,6 +100,12 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     await signal(env);
     return Response.json({ ok: true });
   }
+  // o PC acabou de ligar: o que ele estava preparando quando desligou volta para a fila na hora (2.4)
+  if (path === "/api/pc/retomar" && request.method === "POST") {
+    await signal(env);
+    const r = await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null, progresso = null where estado = 'preparando'").run();
+    return Response.json({ retomados: r.meta.changes });
+  }
   // dá sinal de vida e pega o pedido mais antigo da fila
   if (path === "/api/pc/proximo" && request.method === "POST") {
     await signal(env);
@@ -113,8 +120,9 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     const b = await body(request);
     const estado = text(b?.estado, 40);
     if (!b || !estado || !STATES.includes(estado)) return bad("estado inválido");
-    const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, slug = ?, motivo = ?, atualizado = ? where id = ?")
-      .bind(estado, text(b.etapa), text(b.slug), text(b.motivo, 500), now(), Number(m[1])).run();
+    const progresso = typeof b.progresso === "number" && b.progresso >= 0 && b.progresso <= 1 ? b.progresso : null;
+    const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, progresso = ?, slug = ?, motivo = ?, atualizado = ? where id = ?")
+      .bind(estado, text(b.etapa), progresso, text(b.slug), text(b.motivo, 500), now(), Number(m[1])).run();
     await signal(env);
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
   }
@@ -140,7 +148,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (path === "/api/musicas" && request.method === "GET") {
     const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada from musicas order by atualizada desc").all();
     const { results: pedidos } = await env.DB.prepare(
-      "select id, titulo, artista, estado, etapa from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
+      "select id, titulo, artista, estado, etapa, progresso from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });

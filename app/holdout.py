@@ -4,8 +4,10 @@ uso: uv run python -m app.holdout [--lote B|C|D]
 Nenhuma destas músicas foi usada para desenvolver ou ajustar o pipeline.
 """
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter
 
@@ -53,19 +55,31 @@ HOLDOUT_D = [("sorteio coreano", q, t) for q, t in (
 LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json"), "C": (HOLDOUT_C, "holdout_c.json"), "D": (HOLDOUT_D, "holdout_d.json")}
 
 
-def run_isolated(q: str, itunes_id: int | None = None, video: bool = False) -> dict:
+def run_isolated(q: str, itunes_id: int | None = None, video: bool = False, on_line=None) -> dict:
     """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas.
-    Com `itunes_id`, a faixa escolhida no card, o mesmo caminho do app (1.49)"""
+    Com `itunes_id`, a faixa escolhida no card, o mesmo caminho do app (1.49). `on_line` recebe cada linha
+    enquanto a música roda (as etapas, 2.4)"""
     args = [sys.executable, "-m", "app.pipeline", q] + (["--itunes-id", str(itunes_id)] if itunes_id else []) + (["--video"] if video else [])
-    p = subprocess.run(args, cwd=config.ROOT, capture_output=True, text=True, encoding="utf-8")
-    last = [line for line in p.stdout.splitlines() if line.startswith("{")]
+    # os erros vão para um arquivo: as barras de progresso enchem o pipe e travariam a leitura da saída
+    with tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(args, cwd=config.ROOT, stdout=subprocess.PIPE, stderr=err, text=True, encoding="utf-8",
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        out = []
+        for line in p.stdout:
+            out.append(line)
+            if on_line:
+                on_line(line)
+        p.wait()
+        err.seek(0)
+        stderr = err.read().decode("utf-8", "replace")
+    last = [line for line in out if line.startswith("{")]
     row = json.loads(last[-1]) if last else {}
     slug = row.get("slug")
     if slug and (config.SONGS / slug / "relatorio.json").exists():
         return json.loads((config.SONGS / slug / "relatorio.json").read_text(encoding="utf-8"))
     if row.get("situacao"):  # parou antes de criar a pasta (não achou a música no iTunes): não é erro
         return {"verificacoes": {}, **row}
-    return {"situacao": "erro", "parou_em": (p.stderr.strip().splitlines() or ["sem saída"])[-1][:160], "verificacoes": {}}
+    return {"situacao": "erro", "parou_em": (stderr.strip().splitlines() or ["sem saída"])[-1][:160], "verificacoes": {}}
 
 
 def main():

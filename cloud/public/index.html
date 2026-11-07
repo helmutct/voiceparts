@@ -26,7 +26,7 @@
     const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
     const ESTADO = {
       esperando: (pc) => (pc ? "Na fila… já começa" : "Fica pronta quando o computador ligar 💻"),
-      preparando: () => "Ficando pronta… ~8 min",
+      preparando: (pc, p) => p.etapa || "Ficando pronta… ~8 min",
       "não dá": () => "Essa ainda não deu certo 😢",
       "tentar depois": () => "Vou tentar de novo mais tarde",
       erro: () => "Deu um probleminha, vou olhar 👀",
@@ -43,7 +43,8 @@
       document.getElementById("vazio").hidden = musicas.length > 0;
       document.getElementById("preparando").hidden = !pedidos.length;
       document.getElementById("lista-pedidos").innerHTML = pedidos.map((p) =>
-        `<div class="row"><span class="art" aria-hidden="true"></span><div><b>${esc(p.titulo)}</b><span>${esc((ESTADO[p.estado] || (() => ""))(pc.ligado))}</span></div></div>`).join("");
+        `<div class="row"><span class="art" aria-hidden="true"></span><div style="flex:1"><b>${esc(p.titulo)}</b><span>${esc((ESTADO[p.estado] || (() => ""))(pc.ligado, p))}</span>
+          ${p.estado === "preparando" && p.progresso != null ? `<div class="bar" style="margin-top:6px" aria-hidden="true"><div style="width:${Math.round(p.progresso * 100)}%"></div></div>` : ""}</div></div>`).join("");
       document.getElementById("pc").textContent = pc.ligado ? "💻 Computador ligado" : "";
     }
     carregar();

@@ -77,6 +77,13 @@ def same_song_in_folder(folder, meta: dict) -> bool:
     return abs(float(old.get("duration") or 0) - float(meta.get("duration") or 0)) <= fingerprint.SAME_RECORDING_S
 
 
+def render_key(pub, audio: str) -> dict:
+    """o que define o vídeo: a letra, o áudio do vídeo e o código do vídeo; igual, o vídeo pronto vale"""
+    h = lambda data: hashlib.sha1(data).hexdigest()
+    code = b"".join(f.read_bytes() for f in sorted((config.VIDEO / "src").rglob("*")) if f.is_file())
+    return {"song": h((pub / "song.json").read_bytes()), "audio": h((pub / f"{audio}.m4a").read_bytes()), "code": h(code)}
+
+
 def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
 
@@ -153,6 +160,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
 
     def done(step, t):
         rep["etapas_s"][step] = round(time.time() - t, 1)
+        # o preparador lê esta linha enquanto a música roda e mostra a etapa no app (2.4)
+        print(f"ETAPA {step}", flush=True)
 
     # 1) a gravação oficial: a faixa que ela escolheu (ou a busca), e o áudio que o som confirma (1.16b)
     t = time.time()
@@ -344,9 +353,14 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         t = time.time()
         for audio, name in (("instrumental", "video-karaoke.mp4"), ("original", "video-comvoz.mp4")):
             out = folder / name
+            # o mesmo vídeo não é renderizado de novo: a letra, o áudio e o código do vídeo iguais (2.4, retomar)
+            mark, wanted = folder / f"{name}.fonte.json", render_key(pub, audio)
+            if out.exists() and mark.exists() and json.loads(mark.read_text(encoding="utf-8")) == wanted:
+                continue
             subprocess.run(["npx", "remotion", "render", "src/index.ts", "KaraokeCelular", str(out), "--codec=h264",
                             "--hardware-acceleration=if-possible", "--color-space=bt709", f'--props={{"folder":"musicas/{slug}","audio":"{audio}"}}'],
                            cwd=config.VIDEO, check=True, capture_output=True, shell=True)
+            mark.write_text(json.dumps(wanted), encoding="utf-8")
         ok, details, form_ok, form = True, [], True, []
         for name, right, wrong in (("video-karaoke.mp4", "instrumental", "original"), ("video-comvoz.mp4", "original", "instrumental")):
             probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time,duration", "-of", "csv=p=0",

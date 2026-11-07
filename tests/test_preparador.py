@@ -6,6 +6,12 @@ import pytest
 from app import config, preparador
 
 
+@pytest.fixture(autouse=True)
+def sem_espera():
+    """a espera da fila é do módulo: cada teste começa sem ela"""
+    preparador.WAIT["ate"] = 0.0
+
+
 def _folder(situacao="pronta", big=False):
     f = config.SONGS / "grupo-musica"
     f.mkdir(parents=True)
@@ -62,8 +68,65 @@ def test_estado_e_motivo_do_pedido():
 
 def test_pedido_que_falha_no_envio_vira_erro_com_motivo(monkeypatch):
     posted = []
-    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video: {"situacao": "pronta", "slug": "grupo-musica"})
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None: {"situacao": "pronta", "slug": "grupo-musica"})
     monkeypatch.setattr(preparador, "send", lambda folder: (_ for _ in ()).throw(IOError("caiu")))
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
     assert preparador.prepare({"id": 3, "artista": "Grupo", "titulo": "Música", "itunes_id": 7}) == ("erro", "envio: caiu")
     assert posted[-1] == ("/api/pc/pedido/3", {"estado": "erro", "slug": "grupo-musica", "motivo": "envio: caiu"})
+
+
+PEDIDO = {"id": 3, "artista": "Grupo", "titulo": "Música", "itunes_id": 7}
+
+
+def test_cada_etapa_aparece_no_app_enquanto_prepara(monkeypatch):
+    # 2.4: o pipeline avisa a etapa que acabou; o app mostra a próxima, em linguagem dela, e quanto já foi
+    posted = []
+    def run(q, i, video, on_line=None):
+        for step in ("áudio", "separação"):
+            on_line(f"ETAPA {step}\n")
+        return {"situacao": "não dá", "parou_em": "Letra (existe)"}
+    monkeypatch.setattr(preparador, "run_isolated", run)
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
+    preparador.prepare(PEDIDO)
+    steps = [b for path, b in posted if b and b.get("estado") == "preparando"]
+    assert [b["etapa"] for b in steps] == ["Baixando a música…", "Procurando a letra…", "Acertando o tempo da letra…"]
+    assert steps[1]["progresso"] < steps[2]["progresso"]
+
+
+def test_bloqueio_do_youtube_devolve_o_pedido_e_a_fila_espera(monkeypatch):
+    # 1.54: o bloqueio nunca decide; o pedido volta para a fila e a fila inteira espera, sem gastar tentativas
+    posted = []
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None: {
+        "situacao": "tentar depois", "indisponivel": "YouTube pediu para confirmar que não é um robô", "pedidos": {"YouTube": 3}})
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
+    monkeypatch.setattr(preparador.time, "time", lambda: 1000.0)
+    assert preparador.prepare(PEDIDO)[0] == "esperando"
+    assert posted[-1][1]["estado"] == "esperando"
+    assert preparador.WAIT["ate"] == 1000.0 + preparador.BLOCK_WAIT_S
+
+
+def test_musica_nova_espaca_a_proxima_e_a_fila_nao_pega_antes(monkeypatch):
+    # 1.54: ~13 músicas novas por hora bloquearam; com 5 min entre as que pedem ao YouTube, são 12 por hora
+    posted = []
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None: {"situacao": "não dá", "parou_em": "Áudio", "pedidos": {"YouTube": 6}})
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {"pedido": None})
+    now = [1000.0]
+    monkeypatch.setattr(preparador.time, "time", lambda: now[0])
+    preparador.prepare(PEDIDO)
+    assert preparador.WAIT["ate"] == 1000.0 + preparador.YOUTUBE_GAP_S
+    posted.clear(); now[0] = 1100.0
+    preparador.once()
+    assert [path for path, _ in posted] == ["/api/pc/sinal"]      # esperando: só dá sinal, não pega pedido
+    posted.clear(); now[0] = 1000.0 + preparador.YOUTUBE_GAP_S + 1
+    preparador.once()
+    assert [path for path, _ in posted] == ["/api/pc/proximo"]
+
+
+def test_musica_ja_preparada_nao_espera(monkeypatch):
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None: {"situacao": "não dá", "parou_em": "Letra", "pedidos": {}})
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: {})
+    monkeypatch.setattr(preparador.time, "time", lambda: 5000.0)
+    preparador.WAIT["ate"] = 0.0
+    preparador.prepare(PEDIDO)
+    assert preparador.WAIT["ate"] == 0.0
+

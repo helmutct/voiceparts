@@ -25,6 +25,17 @@ MAX_BYTES = 95 * 1024 * 1024
 SIGNAL_S = 30
 IDLE_S = 30
 CAN_SING = ("pronta", "quase pronta")
+# o que o app mostra enquanto prepara: a etapa que vem depois da que acabou, e quanto do tempo já passou
+# (as frações saem das rodadas da AKMU e da Gyubin com vídeo, 07/11/2026: ~8 min, quase 2/3 no vídeo)
+STAGES = {"início": ("Baixando a música…", 0.0), "áudio": ("Procurando a letra…", 0.05), "letra": ("Tirando a voz da música…", 0.06),
+          "separação": ("Acertando o tempo da letra…", 0.13), "sincronia": ("Conferindo a letra na tela…", 0.23),
+          "tela": ("Fazendo o vídeo…", 0.4), "vídeo": ("Quase lá…", 0.97)}
+# 1.54: ~13 músicas novas seguidas em ~1 hora fizeram o YouTube pedir "não sou um robô"; com 5 min entre as que
+# pedem algo a ele, são 12 por hora. Música já preparada não pede nada e não espera
+YOUTUBE_GAP_S = 5 * 60
+# num bloqueio, a fila inteira espera, em vez de gastar tentativas em cada música
+BLOCK_WAIT_S = 30 * 60
+WAIT = {"ate": 0.0}
 
 
 def _headers(**extra) -> dict:
@@ -101,15 +112,46 @@ def _keep_signaling(stop: threading.Event) -> None:
             pass
 
 
+def _awake(on: bool) -> None:
+    """o PC não dorme enquanto prepara; sem pedidos, ele dorme normalmente (só no Windows)"""
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if on else 0x80000000)
+
+
+def _stage(p: dict, step: str) -> None:
+    text, done = STAGES.get(step, (None, None))
+    if text:
+        try:
+            _post(f"/api/pc/pedido/{p['id']}", {"estado": "preparando", "etapa": text, "progresso": done})
+        except requests.RequestException:
+            pass   # a etapa é só informação; a música continua
+
+
+def blocked(motivo: str | None) -> bool:
+    return bool(motivo) and "robô" in motivo
+
+
 def prepare(p: dict) -> tuple[str, str | None]:
     stop = threading.Event()
     threading.Thread(target=_keep_signaling, args=(stop,), daemon=True).start()
+    _awake(True)
+    _stage(p, "início")
     try:
-        rep = run_isolated(f"{p['artista']} {p['titulo']}", p["itunes_id"], video=True)
+        rep = run_isolated(f"{p['artista']} {p['titulo']}", p["itunes_id"], video=True,
+                           on_line=lambda line: line.startswith("ETAPA ") and _stage(p, line[6:].strip()))
     finally:
         stop.set()
+        _awake(False)
     estado, motivo = outcome(rep)
     slug = rep.get("slug")
+    if (rep.get("pedidos") or {}).get("YouTube"):
+        WAIT["ate"] = time.time() + YOUTUBE_GAP_S
+    if estado == "tentar depois" and blocked(motivo):
+        # bloqueio do YouTube: o pedido volta para a fila, e a fila inteira espera (1.54)
+        WAIT["ate"] = time.time() + BLOCK_WAIT_S
+        _post(f"/api/pc/pedido/{p['id']}", {"estado": "esperando", "motivo": motivo})
+        return "esperando", motivo
     if estado in CAN_SING:
         try:
             send(config.SONGS / slug)
@@ -120,6 +162,9 @@ def prepare(p: dict) -> tuple[str, str | None]:
 
 
 def once() -> dict | None:
+    if time.time() < WAIT["ate"]:
+        _post("/api/pc/sinal")   # esperando o intervalo do YouTube: continua ligado, sem pegar pedido
+        return None
     p = _post("/api/pc/proximo").get("pedido")
     if p:
         print(f"pedido {p['id']}: {p['artista']} — {p['titulo']}", flush=True)
@@ -134,9 +179,12 @@ def main():
         rep = send(config.SONGS / args[1])
         print(f"na biblioteca: {rep['musica']['title']} — {rep['musica']['artist']} ({rep['situacao']})")
     elif args == ["--uma-vez"]:
+        _post("/api/pc/retomar")
         if not once():
             print("nenhum pedido na fila")
     elif not args:
+        # o PC acabou de ligar: o que ficou pela metade volta para a fila na hora (2.4)
+        print(f"retomados: {_post('/api/pc/retomar').get('retomados', 0)}", flush=True)
         print("esperando pedidos (Ctrl+C para parar)", flush=True)
         while True:
             try:
