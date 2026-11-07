@@ -91,3 +91,7 @@ p { margin: 0; }
 .sheet::before { content: ""; align-self: center; width: 42px; height: 5px; border-radius: 3px; background: var(--line); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* aviso que não é erro (2.12): sem internet; fica fixo embaixo, a lista continua na tela */
+.notice { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 14px 16px; border-radius: 16px;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text); font-size: 16px; font-weight: 800; text-align: center; }

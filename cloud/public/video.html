@@ -7,14 +7,27 @@
   <style>
     html, body { margin: 0; height: 100%; background: #000; }
     video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+    /* 2.12: o vídeo não abriu; uma frase dela, nunca o erro do navegador */
+    #aviso { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: 40%;
+      margin: 0; padding: 16px; border-radius: 16px; background: #2a2148; color: #f7f2ff; font: 800 17px/1.4 "Nunito", "Segoe UI", system-ui, sans-serif; text-align: center; }
   </style>
 </head>
 <body>
   <!-- o karaokê é um vídeo: imagem e som no mesmo arquivo, tocados pelo player do celular -->
   <video id="v" controls playsinline preload="auto"></video>
+  <p id="aviso" role="status" hidden></p>
   <script>
-    const q = new URLSearchParams(location.search);
-    document.getElementById("v").src = `/files/musicas/${q.get("musica")}/${q.get("v") === "comvoz" ? "video-comvoz" : "video-karaoke"}.mp4`;
+    const q = new URLSearchParams(location.search), v = document.getElementById("v"), aviso = document.getElementById("aviso");
+    v.src = `/files/musicas/${q.get("musica")}/${q.get("v") === "comvoz" ? "video-comvoz" : "video-karaoke"}.mp4`;
+    v.addEventListener("error", () => {
+      const off = !navigator.onLine;
+      aviso.textContent = off ? "Sem internet 📶 — o vídeo volta quando conectar" : "Essa não abriu agora 😢 — tenta de novo daqui a pouco";
+      aviso.hidden = false;
+      // o detalhe vai para o registro do Worker (com internet; sem ela, não há o que contar)
+      if (!off) fetch("/api/registro", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pagina: "video", musica: q.get("musica"), erro: `código ${v.error?.code}: ${v.error?.message || ""}` }) }).catch(() => {});
+    });
+    addEventListener("online", () => { if (!aviso.hidden) { aviso.hidden = true; v.load(); } });
   </script>
 </body>
 </html>

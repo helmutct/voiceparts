@@ -5,6 +5,7 @@ Nenhuma destas músicas foi usada para desenvolver ou ajustar o pipeline.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -84,7 +85,11 @@ def run_isolated(q: str, itunes_id: int | None = None, video: bool = False, on_l
         return json.loads((config.SONGS / slug / "relatorio.json").read_text(encoding="utf-8"))
     if row.get("situacao"):  # parou antes de criar a pasta (não achou a música no iTunes): não é erro
         return {"verificacoes": {}, **row}
-    return {"situacao": "erro", "parou_em": (stderr.strip().splitlines() or ["sem saída"])[-1][:160], "verificacoes": {}}
+    # 2.12: o erro inteiro fica no registro do PC; o pedido leva só a última linha
+    log = config.DATA / "logs" / "pipeline" / f"{time.strftime('%Y%m%d-%H%M%S')}-{re.sub(r'\W+', '-', q)[:60].strip('-')}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(f"{' '.join(args)}\nsaída {p.returncode}\n\n{''.join(out)}\n--- erros ---\n{stderr}", encoding="utf-8")
+    return {"situacao": "erro", "parou_em": (stderr.strip().splitlines() or ["sem saída"])[-1][:160], "verificacoes": {}, "registro": str(log)}
 
 
 def main():

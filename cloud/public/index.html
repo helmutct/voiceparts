@@ -19,22 +19,36 @@
     <section id="preparando" hidden style="display:flex;flex-direction:column;gap:10px"><h2>Preparando</h2><div id="lista-pedidos" style="display:flex;flex-direction:column;gap:8px"></div></section>
     <section style="display:flex;flex-direction:column;gap:10px"><h2>Minhas músicas</h2><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
     <p id="pc" class="muted"></p>
+    <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
   </main>
   <script>
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     // cor da capa a partir do nome do grupo, até a capa de verdade chegar (2.5)
     const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+    // 2.12: nenhum termo técnico; PC desligado nunca é erro (o detalhe fica no PC e nos registros do Worker)
+    const OFF = "Fica pronta quando o computador ligar 💻";
     const ESTADO = {
-      esperando: (pc) => (pc ? "Na fila… já começa" : "Fica pronta quando o computador ligar 💻"),
-      preparando: (pc, p) => p.etapa || "Ficando pronta… ~8 min",
+      esperando: (pc) => (pc ? "Na fila… já começa" : OFF),
+      preparando: (pc, p) => (pc ? p.etapa || "Ficando pronta… ~8 min" : OFF),
       "não dá": () => "Essa ainda não deu certo 😢",
-      "tentar depois": () => "Vou tentar de novo mais tarde",
+      "tentar depois": (pc) => (pc ? "Ficando pronta… ~8 min" : OFF),
       erro: () => "Deu um probleminha, vou olhar 👀",
     };
+    // sem internet (ou a nuvem não respondeu): a última lista fica na tela, com o aviso
+    const semInternet = (sim) => { document.getElementById("offline").hidden = !sim; };
     async function carregar() {
-      const r = await fetch("/api/musicas", { cache: "no-store" });
-      if (!r.ok) return;
-      const { musicas, pedidos, pc } = await r.json();
+      let dados;
+      try {
+        const r = await fetch("/api/musicas", { cache: "no-store" });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        dados = await r.json();
+      } catch (e) {
+        console.warn("biblioteca não carregou:", e);
+        semInternet(true);
+        return false;
+      }
+      semInternet(false);
+      const { musicas, pedidos, pc } = dados;
       document.getElementById("musicas").innerHTML = musicas.map((m) => {
         const h = hue(m.artista);
         return `<a class="cover" href="/video?musica=${encodeURIComponent(m.slug)}" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)">
@@ -46,9 +60,13 @@
         `<div class="row"><span class="art" aria-hidden="true"></span><div style="flex:1"><b>${esc(p.titulo)}</b><span>${esc((ESTADO[p.estado] || (() => ""))(pc.ligado, p))}</span>
           ${p.estado === "preparando" && p.progresso != null ? `<div class="bar" style="margin-top:6px" aria-hidden="true"><div style="width:${Math.round(p.progresso * 100)}%"></div></div>` : ""}</div></div>`).join("");
       document.getElementById("pc").textContent = pc.ligado ? "💻 Computador ligado" : "";
+      return true;
     }
     carregar();
     setInterval(carregar, 20000);
+    addEventListener("offline", () => semInternet(true));
+    // o aviso de "online" chega antes de a rede estar pronta: tenta algumas vezes, sem esperar os 20 s
+    addEventListener("online", async () => { for (let i = 0; i < 5 && !(await carregar()); i++) await new Promise((r) => setTimeout(r, 2000)); });
   </script>
 </body>
 </html>

@@ -153,6 +153,12 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
   }
+  // 2.12: o que deu errado na tela dela vai para o registro do Worker; ela só vê a frase amigável
+  if (path === "/api/registro" && request.method === "POST") {
+    const b = await body(request);
+    console.error("app:", JSON.stringify(b).slice(0, 2000));
+    return Response.json({ ok: true });
+  }
   if (path === "/api/pedidos" && request.method === "POST") {
     const b = await body(request);
     const titulo = text(b?.titulo), artista = text(b?.artista);
@@ -169,6 +175,16 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   return notFound();
 }
 
+// 2.12: uma falha da API vira só "não deu" para a tela (que mostra a frase dela); o detalhe fica no registro do Worker
+async function guarded(path: string, run: () => Promise<Response>): Promise<Response> {
+  try {
+    return await run();
+  } catch (e) {
+    console.error(`${path}:`, e instanceof Error ? e.stack || e.message : String(e));
+    return Response.json({ erro: "falhou" }, { status: 500 });
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -179,7 +195,7 @@ export default {
     }
     if (url.pathname.startsWith("/api/pc/")) {
       const auth = request.headers.get("Authorization")?.replace(/^Bearer /, "");
-      return sameSecret(auth, env.APP_UPLOAD_SECRET) ? pcApi(request, env, url.pathname) : notFound();
+      return sameSecret(auth, env.APP_UPLOAD_SECRET) ? guarded(url.pathname, () => pcApi(request, env, url.pathname)) : notFound();
     }
 
     // link secreto: grava o cookie e volta para a página sem a chave na URL
@@ -198,7 +214,7 @@ export default {
 
     if (!sameSecret(cookieValue(request, COOKIE), env.APP_ACCESS_KEY)) return notFound();
 
-    if (url.pathname.startsWith("/api/")) return appApi(request, env, url.pathname);
+    if (url.pathname.startsWith("/api/")) return guarded(url.pathname, () => appApi(request, env, url.pathname));
 
     if (url.pathname.startsWith("/files/") && (request.method === "GET" || request.method === "HEAD")) {
       const key = fileKey(url.pathname, "/files/");

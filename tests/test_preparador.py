@@ -153,3 +153,22 @@ def test_o_laco_retoma_atualiza_e_pega_pedidos_ate_parar(monkeypatch):
     monkeypatch.setattr(preparador, "once", lambda: stop.set())
     preparador.loop(stop)
     assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia"]
+
+
+def test_falha_no_preparo_deixa_o_erro_inteiro_no_registro_do_pc(monkeypatch, tmp_path):
+    # 2.12: o pedido leva só a última linha (nunca aparece na tela); o erro inteiro fica em data/logs/pipeline
+    from app import holdout
+
+    class Crash:
+        def __init__(self, args, stderr, **kw):
+            stderr.write(b"Traceback (most recent call last):\n  File \"x.py\"\nRuntimeError: CUDA out of memory\n")
+            self.stdout, self.returncode = iter(["ETAPA \xe1udio\n"]), 1
+        def wait(self):
+            return 1
+    monkeypatch.setattr(config, "DATA", tmp_path)
+    monkeypatch.setattr(holdout.subprocess, "Popen", Crash)
+    rep = holdout.run_isolated("Grupo Música", 7, video=True)
+    assert rep["situacao"] == "erro" and rep["parou_em"] == "RuntimeError: CUDA out of memory"
+    log = (tmp_path / "logs" / "pipeline").glob("*Grupo-Música.log")
+    text = next(log).read_text(encoding="utf-8")
+    assert "Traceback" in text and "ETAPA" in text and "--itunes-id 7" in text
