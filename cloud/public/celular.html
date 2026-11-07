@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>VOICEPARTS ON STAGE</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1a1028; color: #fff;
+      font-family: system-ui, sans-serif; text-align: center; padding: 16px; box-sizing: border-box; }
+    h1 { font-size: 2rem; margin: 0 0 .5rem; }
+    p { font-size: 1.1rem; opacity: .85; }
+    video { width: 70%; max-width: 280px; border-radius: 12px; margin-top: 1rem; background: #000; }
+    button, a.botao { display: inline-block; margin-top: 1rem; padding: 1rem 2rem; border: 0; border-radius: 999px;
+      background: #ff4fa3; color: #fff; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
+    #status { min-height: 1.5em; }
+  </style>
+</head>
+<body>
+  <div>
+    <h1>VOICEPARTS ON STAGE 🎤</h1>
+    <p>Funcionou! Isto vem da nuvem, com o PC desligado ou ligado.</p>
+    <video src="/files/teste/teste.mp4" controls playsinline preload="metadata"></video><br>
+    <button id="salvar">Salvar na galeria</button><br>
+    <a class="botao" href="/files/teste/teste.mp4" download="voiceparts-teste.mp4">Baixar (reserva)</a>
+    <p id="status"></p>
+  </div>
+  <script>
+    const status = document.getElementById("status");
+    document.getElementById("salvar").addEventListener("click", async () => {
+      try {
+        status.textContent = "Preparando o vídeo…";
+        const blob = await (await fetch("/files/teste/teste.mp4")).blob();
+        const file = new File([blob], "voiceparts-teste.mp4", { type: "video/mp4" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file] });
+          status.textContent = "";
+        } else {
+          status.textContent = "Este celular não abriu o menu de compartilhar. Use o botão Baixar.";
+        }
+      } catch (e) {
+        status.textContent = e.name === "AbortError" ? "" : "Não deu certo (" + e.name + "). Use o botão Baixar.";
+      }
+    });
+  </script>
+</body>
+</html>

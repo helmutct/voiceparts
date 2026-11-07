@@ -1,6 +1,7 @@
 interface Env {
   ASSETS: Fetcher;
   FILES: R2Bucket;
+  DB: D1Database;
   APP_ACCESS_KEY: string;
   APP_UPLOAD_SECRET: string;
 }
@@ -69,6 +70,97 @@ async function serveFile(request: Request, env: Env, key: string): Promise<Respo
   return new Response(object.body, { headers });
 }
 
+const now = () => new Date().toISOString();
+// sem sinal há mais que isto, o PC está desligado: "Fica pronta quando o computador ligar"
+const PC_OFF_MS = 2 * 60 * 1000;
+// pedido "preparando" sem notícia há mais que isto: o PC desligou no meio e ele volta para a fila
+const STUCK_MS = 20 * 60 * 1000;
+const STATES = ["preparando", "pronta", "quase pronta", "não dá", "tentar depois", "erro"];
+
+async function body(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const b = await request.json();
+    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+const text = (v: unknown, max = 200) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null);
+const bad = (why: string) => Response.json({ erro: why }, { status: 400 });
+
+async function signal(env: Env): Promise<void> {
+  await env.DB.prepare("insert into pc (id, ultimo_sinal) values (1, ?) on conflict(id) do update set ultimo_sinal = excluded.ultimo_sinal")
+    .bind(now()).run();
+}
+
+// rotas do PC: só com o segredo de envio
+async function pcApi(request: Request, env: Env, path: string): Promise<Response> {
+  if (path === "/api/pc/sinal" && request.method === "POST") {
+    await signal(env);
+    return Response.json({ ok: true });
+  }
+  // dá sinal de vida e pega o pedido mais antigo da fila
+  if (path === "/api/pc/proximo" && request.method === "POST") {
+    await signal(env);
+    const stuck = new Date(Date.now() - STUCK_MS).toISOString();
+    await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null where estado = 'preparando' and atualizado < ?").bind(stuck).run();
+    const p = await env.DB.prepare(`update pedidos set estado = 'preparando', atualizado = ?
+      where id = (select id from pedidos where estado = 'esperando' order by id limit 1) returning *`).bind(now()).first();
+    return Response.json({ pedido: p ?? null });
+  }
+  const m = path.match(/^\/api\/pc\/pedido\/(\d+)$/);
+  if (m && request.method === "POST") {
+    const b = await body(request);
+    const estado = text(b?.estado, 40);
+    if (!b || !estado || !STATES.includes(estado)) return bad("estado inválido");
+    const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, slug = ?, motivo = ?, atualizado = ? where id = ?")
+      .bind(estado, text(b.etapa), text(b.slug), text(b.motivo, 500), now(), Number(m[1])).run();
+    await signal(env);
+    return r.meta.changes ? Response.json({ ok: true }) : notFound();
+  }
+  // uma música pronta entra na biblioteca (os arquivos já foram enviados para musicas/<slug>/)
+  if (path === "/api/pc/musica" && request.method === "POST") {
+    const b = await body(request);
+    const slug = text(b?.slug, 120), titulo = text(b?.titulo), artista = text(b?.artista), situacao = text(b?.situacao, 40);
+    if (!b || !slug || !titulo || !artista || !situacao || !/^[a-z0-9-]+$/.test(slug)) return bad("música incompleta");
+    for (const f of ["song.json", "video-karaoke.mp4"]) {
+      if (!(await env.FILES.head(`musicas/${slug}/${f}`))) return bad(`falta ${f}`);
+    }
+    await env.DB.prepare(`insert into musicas (slug, titulo, artista, itunes_id, situacao, atualizada) values (?, ?, ?, ?, ?, ?)
+      on conflict(slug) do update set titulo = excluded.titulo, artista = excluded.artista, itunes_id = excluded.itunes_id,
+      situacao = excluded.situacao, atualizada = excluded.atualizada`)
+      .bind(slug, titulo, artista, Number.isInteger(b.itunes_id) ? b.itunes_id : null, situacao, now()).run();
+    return Response.json({ ok: true });
+  }
+  return notFound();
+}
+
+// rotas do celular: só com o cookie do link secreto
+async function appApi(request: Request, env: Env, path: string): Promise<Response> {
+  if (path === "/api/musicas" && request.method === "GET") {
+    const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada from musicas order by atualizada desc").all();
+    const { results: pedidos } = await env.DB.prepare(
+      "select id, titulo, artista, estado, etapa from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
+    const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
+    const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
+    return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
+  }
+  if (path === "/api/pedidos" && request.method === "POST") {
+    const b = await body(request);
+    const titulo = text(b?.titulo), artista = text(b?.artista);
+    if (!b || !Number.isInteger(b.itunes_id) || !titulo || !artista) return bad("pedido incompleto");
+    // já tem ou já pediu: não pede de novo
+    const tem = await env.DB.prepare("select slug from musicas where itunes_id = ?").bind(b.itunes_id).first();
+    if (tem) return Response.json({ ja_tem: tem.slug });
+    const aberto = await env.DB.prepare("select id from pedidos where itunes_id = ? and estado in ('esperando', 'preparando')").bind(b.itunes_id).first();
+    if (aberto) return Response.json({ id: aberto.id });
+    const r = await env.DB.prepare("insert into pedidos (itunes_id, titulo, artista, criado, atualizado) values (?, ?, ?, ?, ?) returning id")
+      .bind(b.itunes_id, titulo, artista, now(), now()).first();
+    return Response.json({ id: r?.id });
+  }
+  return notFound();
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -76,6 +168,10 @@ export default {
     if (url.pathname.startsWith("/api/upload/") && request.method === "PUT") {
       const key = fileKey(url.pathname, "/api/upload/");
       return key ? upload(request, env, key) : notFound();
+    }
+    if (url.pathname.startsWith("/api/pc/")) {
+      const auth = request.headers.get("Authorization")?.replace(/^Bearer /, "");
+      return sameSecret(auth, env.APP_UPLOAD_SECRET) ? pcApi(request, env, url.pathname) : notFound();
     }
 
     // link secreto: grava o cookie e volta para a página sem a chave na URL
@@ -93,6 +189,8 @@ export default {
     }
 
     if (!sameSecret(cookieValue(request, COOKIE), env.APP_ACCESS_KEY)) return notFound();
+
+    if (url.pathname.startsWith("/api/")) return appApi(request, env, url.pathname);
 
     if (url.pathname.startsWith("/files/") && (request.method === "GET" || request.method === "HEAD")) {
       const key = fileKey(url.pathname, "/files/");

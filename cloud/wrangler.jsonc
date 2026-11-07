@@ -9,5 +9,14 @@
     // o Worker decide antes de servir qualquer arquivo: sem o link secreto, 404
     "run_worker_first": true
   },
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "voiceparts-on-stage" }]
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "voiceparts-on-stage" }],
+  // pedidos, biblioteca e o último sinal do PC (2.2)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "voiceparts-on-stage",
+      "database_id": "9280298f-ec31-4cba-ab70-572a9bd3c8f8",
+      "migrations_dir": "./migrations"
+    }
+  ]
 }

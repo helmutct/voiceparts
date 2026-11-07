@@ -2,45 +2,72 @@
 <html lang="pt-br">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>VOICEPARTS ON STAGE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;900&display=swap">
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #1a1028; color: #fff;
-      font-family: system-ui, sans-serif; text-align: center; padding: 16px; box-sizing: border-box; }
-    h1 { font-size: 2rem; margin: 0 0 .5rem; }
-    p { font-size: 1.1rem; opacity: .85; }
-    video { width: 70%; max-width: 280px; border-radius: 12px; margin-top: 1rem; background: #000; }
-    button, a.botao { display: inline-block; margin-top: 1rem; padding: 1rem 2rem; border: 0; border-radius: 999px;
-      background: #ff4fa3; color: #fff; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
-    #status { min-height: 1.5em; }
+    /* 2.2: a biblioteca dela, vinda da nuvem (funciona com o PC desligado). A tela de verdade é a da 2.5. */
+    :root {
+      --ink: #100b1f; --surface: #1c1533; --line: #3b305f; --text: #f7f2ff; --muted: #b3a8d4; --accent: #ff5c9a; --gold: #ffcf5c;
+      --display: "Unbounded", "Arial Black", system-ui, sans-serif; --body: "Nunito", "Segoe UI", system-ui, sans-serif;
+      color-scheme: dark;
+    }
+    html, body { margin: 0; min-height: 100%; background: var(--ink); color: var(--text); font-family: var(--body); }
+    main { max-width: 560px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left));
+      display: flex; flex-direction: column; gap: 18px; }
+    .brand { font-family: var(--display); font-size: 11px; letter-spacing: .22em; color: var(--accent); }
+    h1 { font-family: var(--display); font-size: 26px; line-height: 1.15; margin: 4px 0 0; }
+    h2 { margin: 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .cover { position: relative; aspect-ratio: 1; border-radius: 20px; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end;
+      color: var(--text); text-decoration: none; background: linear-gradient(140deg, var(--c1), var(--c2)); overflow: hidden; }
+    .cover b { font-family: var(--display); font-size: 16px; line-height: 1.15; word-break: break-word; text-shadow: 0 2px 10px rgba(0,0,0,.35); }
+    .cover span { font-weight: 900; font-size: 13px; opacity: .9; }
+    .cover .eye { position: absolute; top: 8px; left: 8px; padding: 4px 9px; border-radius: 14px; background: rgba(16,11,31,.55); font-size: 15px; }
+    .cover:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+    .row { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+    .row b { font-size: 15px; } .row span { font-size: 13px; color: var(--muted); }
+    .empty { color: var(--muted); }
+    .pc { font-size: 13px; color: var(--muted); }
   </style>
 </head>
 <body>
-  <div>
-    <h1>VOICEPARTS ON STAGE 🎤</h1>
-    <p>Funcionou! Isto vem da nuvem, com o PC desligado ou ligado.</p>
-    <video src="/files/teste/teste.mp4" controls playsinline preload="metadata"></video><br>
-    <button id="salvar">Salvar na galeria</button><br>
-    <a class="botao" href="/files/teste/teste.mp4" download="voiceparts-teste.mp4">Baixar (reserva)</a>
-    <p id="status"></p>
-  </div>
+  <main>
+    <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤</h1></div>
+    <section id="preparando" hidden><h2>Preparando</h2><div id="lista-pedidos" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div></section>
+    <section><h2>Minhas músicas</h2><div id="musicas" class="grid" style="margin-top:10px"></div><p id="vazio" class="empty" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
+    <p id="pc" class="pc"></p>
+  </main>
   <script>
-    const status = document.getElementById("status");
-    document.getElementById("salvar").addEventListener("click", async () => {
-      try {
-        status.textContent = "Preparando o vídeo…";
-        const blob = await (await fetch("/files/teste/teste.mp4")).blob();
-        const file = new File([blob], "voiceparts-teste.mp4", { type: "video/mp4" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file] });
-          status.textContent = "";
-        } else {
-          status.textContent = "Este celular não abriu o menu de compartilhar. Use o botão Baixar.";
-        }
-      } catch (e) {
-        status.textContent = e.name === "AbortError" ? "" : "Não deu certo (" + e.name + "). Use o botão Baixar.";
-      }
-    });
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    // cor da capa a partir do nome do grupo, até a capa de verdade chegar (2.5)
+    const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+    const ESTADO = {
+      esperando: (pc) => (pc ? "Na fila… já começa" : "Fica pronta quando o computador ligar 💻"),
+      preparando: () => "Ficando pronta… ~5 min",
+      "não dá": () => "Essa ainda não deu certo 😢",
+      "tentar depois": () => "Vou tentar de novo mais tarde",
+      erro: () => "Deu um probleminha, vou olhar 👀",
+    };
+    async function carregar() {
+      const r = await fetch("/api/musicas", { cache: "no-store" });
+      if (!r.ok) return;
+      const { musicas, pedidos, pc } = await r.json();
+      document.getElementById("musicas").innerHTML = musicas.map((m) => {
+        const h = hue(m.artista);
+        return `<a class="cover" href="/video?musica=${encodeURIComponent(m.slug)}" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)">
+          ${m.situacao === "quase pronta" ? `<span class="eye" title="Tem partes pra conferir">👀</span>` : ""}<b>${esc(m.titulo)}</b><span>${esc(m.artista)}</span></a>`;
+      }).join("");
+      document.getElementById("vazio").hidden = musicas.length > 0;
+      document.getElementById("preparando").hidden = !pedidos.length;
+      document.getElementById("lista-pedidos").innerHTML = pedidos.map((p) =>
+        `<div class="row"><b>${esc(p.titulo)}</b><span>${esc((ESTADO[p.estado] || (() => ""))(pc.ligado))}</span></div>`).join("");
+      document.getElementById("pc").textContent = pc.ligado ? "💻 Computador ligado" : "";
+    }
+    carregar();
+    setInterval(carregar, 20000);
   </script>
 </body>
 </html>

@@ -53,10 +53,10 @@ HOLDOUT_D = [("sorteio coreano", q, t) for q, t in (
 LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json"), "C": (HOLDOUT_C, "holdout_c.json"), "D": (HOLDOUT_D, "holdout_d.json")}
 
 
-def run_isolated(q: str, itunes_id: int | None = None) -> dict:
+def run_isolated(q: str, itunes_id: int | None = None, video: bool = False) -> dict:
     """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas.
     Com `itunes_id`, a faixa escolhida no card, o mesmo caminho do app (1.49)"""
-    args = [sys.executable, "-m", "app.pipeline", q] + (["--itunes-id", str(itunes_id)] if itunes_id else [])
+    args = [sys.executable, "-m", "app.pipeline", q] + (["--itunes-id", str(itunes_id)] if itunes_id else []) + (["--video"] if video else [])
     p = subprocess.run(args, cwd=config.ROOT, capture_output=True, text=True, encoding="utf-8")
     last = [line for line in p.stdout.splitlines() if line.startswith("{")]
     row = json.loads(last[-1]) if last else {}
