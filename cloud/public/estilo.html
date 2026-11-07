@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="apple-touch-icon" href="/icone-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+  <!-- 2.3: a página de exemplo do estilo, com cada peça que as telas usam -->
+  <main class="app">
+    <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
+
+    <label class="search"><span aria-hidden="true">🔍</span><input id="busca" type="search" placeholder="Buscar música ou colar link" aria-label="Buscar música"></label>
+
+    <section style="display:flex;flex-direction:column;gap:10px">
+      <h2>Minhas músicas</h2>
+      <div class="chips" role="group" aria-label="Filtrar por grupo">
+        <button class="chip" aria-pressed="true">Todas</button>
+        <button class="chip" aria-pressed="false"><i style="background:#0075db"></i>aespa</button>
+        <button class="chip" aria-pressed="false"><i style="background:#ff7eb6"></i>NewJeans</button>
+      </div>
+      <div class="grid">
+        <a class="cover" href="#" style="--c1:#0075db;--c2:#f75eb5"><b>Supernova</b><span>aespa</span></a>
+        <a class="cover" href="#" style="--c1:#6cb7ff;--c2:#ffc2dc"><span class="eye" aria-label="Tem partes para conferir">👀</span><b>Super Shy</b><span>NewJeans</span></a>
+      </div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:10px">
+      <h2>Preparando</h2>
+      <a class="row" href="#"><span class="art" aria-hidden="true"></span><div><b>UNFORGIVEN</b><span>Ficando pronta… ~8 min</span></div></a>
+      <div class="bar" aria-hidden="true"><div style="width:38%"></div></div>
+      <a class="row" href="#"><span class="art" aria-hidden="true"></span><div><b>ASAP</b><span>Fica pronta quando o computador ligar 💻</span></div></a>
+      <a class="row" href="#"><span class="art" aria-hidden="true"></span><div><b>Teddy Bear</b><span>Não achei a letra dessa 😢 — quer colar?</span></div></a>
+    </section>
+
+    <section class="card">
+      <h3>Me ajuda a conferir? 👀</h3>
+      <p class="muted">Leva 1 minutinho. Você me diz se ficou certo e eu deixo pronta pra cantar.</p>
+      <button class="btn">Bora!</button>
+      <button class="btn soft">Agora não</button>
+    </section>
+
+    <section class="card" style="text-align:center;align-items:center">
+      <div style="font-size:48px" aria-hidden="true">🎉</div>
+      <h3>Daebak! Fighting!</h3>
+      <p class="muted">Você cantou Supernova inteirinha!</p>
+    </section>
+
+    <section class="sheet">
+      <h3>Apagar Super Shy?</h3>
+      <p class="muted">Ela sai das suas músicas. Dá pra pedir de novo depois.</p>
+      <button class="btn danger">Apagar</button>
+      <button class="btn soft">Deixa</button>
+    </section>
+
+    <div class="toast" role="status">Pedido feito! Te aviso quando ficar pronta 🎤</div>
+  </main>
+</body>
+</html>

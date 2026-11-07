@@ -1,0 +1,93 @@
+/* VOICEPARTS ON STAGE: o estilo comum das telas (2.3), do protótipo da 2.1. Palco escuro de K-pop, uma coluna para o
+   celular; o rosa é o lightstick e o dourado, "todos" e comemoração. Medidas conferidas por video/check/telas.mjs:
+   texto de leitura e botões a partir de 16 px, rótulos a partir de 12 px, toque a partir de 44 px. */
+:root {
+  --ink: #100b1f;        /* fundo do palco */
+  --surface: #1c1533;    /* cartões */
+  --surface-2: #2a2148;  /* cartões elevados */
+  --line: #3b305f;
+  --text: #f7f2ff;
+  --muted: #b9afd8;
+  --accent: #ff5c9a;     /* lightstick */
+  --gold: #ffcf5c;       /* "todos" e comemoração */
+  --ok: #5fe0a8;
+  --danger: #ff8a8a;
+  --display: "Unbounded", "Arial Black", system-ui, sans-serif;
+  --body: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --hangul: "Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --radius: 20px;
+  --touch: 48px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* um display no próprio elemento não pode vencer o hidden */
+html, body { margin: 0; min-height: 100%; background: var(--ink); color: var(--text); font-family: var(--body); font-size: 17px; line-height: 1.45; }
+body { -webkit-tap-highlight-color: transparent; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* uma coluna, com a margem de 16 px e as áreas seguras do celular */
+.app { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
+  padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+
+/* tipos */
+.brand { font-family: var(--display); font-weight: 800; font-size: 12px; letter-spacing: .22em; color: var(--accent); }
+h1, .h1 { font-family: var(--display); font-weight: 800; font-size: 28px; line-height: 1.15; margin: 4px 0 0; text-wrap: balance; }
+h2, .label { margin: 0; font-size: 13px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+h3 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 20px; line-height: 1.25; text-wrap: balance; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.hangul { font-family: var(--hangul); }
+
+/* botões: grandes, um por toque */
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 56px; padding: 14px 18px;
+  border: 0; border-radius: 18px; background: var(--accent); color: #fff; font-weight: 900; font-size: 18px; text-decoration: none; text-align: center; }
+.btn.soft { background: var(--surface-2); color: var(--text); }
+.btn.danger { background: #d6455b; }
+.btn:active { transform: scale(.98); }
+.btn[disabled] { opacity: .45; }
+
+/* busca */
+.search { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--touch); padding: 2px 16px; border-radius: 18px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-weight: 700; text-align: left; }
+.search input { flex: 1; min-width: 0; min-height: 44px; background: none; border: 0; outline: none; color: var(--text); font-weight: 800; font-size: 17px; }
+
+/* filtros */
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.chip { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line); font-weight: 800; font-size: 16px; }
+.chip i { width: 10px; height: 10px; border-radius: 50%; }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--ink); border-color: var(--text); }
+
+/* capas das músicas */
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cover { position: relative; aspect-ratio: 1; max-width: 100%; border-radius: var(--radius); padding: 12px; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end; color: var(--text); text-decoration: none;
+  background: linear-gradient(140deg, var(--c1, #6b4bd8), var(--c2, #ff5c9a)); }
+/* escurece a parte de baixo: o título branco fica legível em qualquer cor de grupo, inclusive as claras */
+.cover::before { content: ""; position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, rgba(16, 11, 31, .72)); }
+.cover > * { position: relative; }
+.cover b { font-family: var(--display); font-weight: 800; font-size: 17px; line-height: 1.15; word-break: break-word; text-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.cover span { font-weight: 900; font-size: 16px; opacity: .92; }
+.cover .eye { position: absolute; top: 8px; left: 8px; padding: 4px 10px; border-radius: 16px; background: rgba(16,11,31,.55); font-size: 16px; }
+
+/* cartões e listas */
+.card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px; border-radius: 16px; background: var(--surface); text-decoration: none; color: inherit; }
+.row .art { width: 48px; height: 48px; flex: none; border-radius: 12px; background: linear-gradient(140deg, var(--c1, #6b4bd8), var(--c2, #ff5c9a)); }
+.row div { min-width: 0; display: flex; flex-direction: column; }
+.row b { font-size: 17px; }
+.row span { font-size: 16px; color: var(--muted); }
+.bar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.bar > div { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--gold)); }
+
+/* aviso que aparece e some */
+.toast { position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 40; width: calc(100% - 32px); max-width: 420px;
+  padding: 14px 16px; border-radius: 18px; background: var(--text); color: var(--ink); font-weight: 900; font-size: 17px; text-align: center; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+
+/* folha de baixo */
+.sheet { display: flex; flex-direction: column; gap: 12px; padding: 12px 18px max(26px, env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: var(--surface); border-top: 1px solid var(--line); }
+.sheet::before { content: ""; align-self: center; width: 42px; height: 5px; border-radius: 3px; background: var(--line); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
