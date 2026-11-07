@@ -28,11 +28,12 @@
     // 2.12: nenhum termo técnico; PC desligado nunca é erro (o detalhe fica no PC e nos registros do Worker)
     const OFF = "Fica pronta quando o computador ligar 💻";
     const ESTADO = {
-      esperando: (pc) => (pc ? "Na fila… já começa" : OFF),
+      // 2.21: uma tentativa que voltou para a fila (serviço fora do ar) continua "Ficando pronta" para ela
+      esperando: (pc, p) => (!pc ? OFF : p.tentativas ? "Ficando pronta… ~8 min" : "Na fila… já começa"),
       preparando: (pc, p) => (pc ? p.etapa || "Ficando pronta… ~8 min" : OFF),
       "não dá": () => "Essa ainda não deu certo 😢",
       "tentar depois": (pc) => (pc ? "Ficando pronta… ~8 min" : OFF),
-      erro: () => "Deu um probleminha, vou olhar 👀",
+      erro: () => "Essa está difícil 😢 — já avisei o papai",
     };
     // sem internet (ou a nuvem não respondeu): a última lista fica na tela, com o aviso
     const semInternet = (sim) => { document.getElementById("offline").hidden = !sim; };

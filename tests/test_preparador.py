@@ -172,3 +172,52 @@ def test_falha_no_preparo_deixa_o_erro_inteiro_no_registro_do_pc(monkeypatch, tm
     log = (tmp_path / "logs" / "pipeline").glob("*Grupo-Música.log")
     text = next(log).read_text(encoding="utf-8")
     assert "Traceback" in text and "ETAPA" in text and "--itunes-id 7" in text
+
+
+def _fora_do_ar(monkeypatch, posted):
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None: {
+        "situacao": "tentar depois", "indisponivel": "YouTube indisponível (HTTP 503)", "slug": "grupo-musica", "pedidos": {}})
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
+
+
+def test_servico_fora_do_ar_volta_para_a_fila_com_espera_crescente(monkeypatch):
+    # 2.21: a fila age sozinha; a espera cresce a cada tentativa
+    posted = []
+    _fora_do_ar(monkeypatch, posted)
+    waits = []
+    for n in range(3):
+        assert preparador.prepare({**PEDIDO, "tentativas": n})[0] == "esperando"
+        waits.append(posted[-1][1]["tentar_em_s"])
+    assert waits == [120, 300, 900] and posted[-1][1]["estado"] == "esperando"
+
+
+def test_depois_de_muito_tempo_vira_erro_e_aparece_no_ama_erro(monkeypatch):
+    from app import ama_erro
+    posted = []
+    _fora_do_ar(monkeypatch, posted)
+    estado, motivo = preparador.prepare({**PEDIDO, "tentativas": len(preparador.RETRY_MIN)})
+    assert estado == "erro" and posted[-1][1]["estado"] == "erro" and "tentar_em_s" not in posted[-1][1]
+    last = ama_erro.last_error()
+    assert last["situacao"] == "erro" and last["pedido"] == "Grupo Música" and "desisti" in last["relatorio"]
+
+
+def test_pipeline_que_caiu_aparece_no_ama_erro(monkeypatch):
+    from app import ama_erro
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None: {
+        "situacao": "erro", "parou_em": "RuntimeError: x", "registro": "data/logs/pipeline/x.log", "verificacoes": {}})
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: {})
+    preparador.prepare(PEDIDO)
+    assert "data/logs/pipeline/x.log" in ama_erro.last_error()["relatorio"]
+
+
+def test_sem_rede_o_resultado_espera_a_rede_voltar(monkeypatch):
+    tries, slept = [], []
+    def post(path, body=None):
+        tries.append(path)
+        if len(tries) < 3:
+            raise preparador.requests.ConnectionError("sem rede")
+        return {"ok": True}
+    monkeypatch.setattr(preparador, "_post", post)
+    monkeypatch.setattr(preparador.time, "sleep", slept.append)
+    assert preparador._post_until_sent("/api/pc/pedido/3", {"estado": "pronta"}) == {"ok": True}
+    assert len(tries) == 3 and slept == [preparador.IDLE_S] * 2

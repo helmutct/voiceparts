@@ -13,7 +13,7 @@ import time
 
 import requests
 
-from . import config, lrclib_diario, ytdlp
+from . import config, history, lrclib_diario, ytdlp
 from .holdout import run_isolated
 from .song import load as load_song
 
@@ -39,6 +39,9 @@ WAIT = {"ate": 0.0}
 # 2.13: a LRCLIB fora do ar não atrasa a fila; a atualização do dia tenta de novo uma hora depois
 LRCLIB_RETRY_S = 60 * 60
 DAILY = {"proxima": 0.0}
+# 2.21: serviço fora do ar ("tentar depois"); o pedido volta para a fila com espera crescente (em minutos), e
+# depois da última, ~5 h tentando, vira erro: "Essa está difícil 😢 — já avisei o papai" e aparece no /ama-erro
+RETRY_MIN = (2, 5, 15, 30, 60, 60, 60, 60)
 
 
 def _headers(**extra) -> dict:
@@ -153,15 +156,42 @@ def prepare(p: dict) -> tuple[str, str | None]:
     if estado == "tentar depois" and blocked(motivo):
         # bloqueio do YouTube: o pedido volta para a fila, e a fila inteira espera (1.54)
         WAIT["ate"] = time.time() + BLOCK_WAIT_S
-        _post(f"/api/pc/pedido/{p['id']}", {"estado": "esperando", "motivo": motivo})
+        _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "esperando", "motivo": motivo})
         return "esperando", motivo
+    if estado == "tentar depois":
+        n = p.get("tentativas") or 0
+        if n < len(RETRY_MIN):
+            _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "esperando", "motivo": motivo, "tentar_em_s": RETRY_MIN[n] * 60})
+            return "esperando", motivo
+        estado, motivo = "erro", f"desisti depois de {n + 1} tentativas: {motivo}"
+        _remember(p, rep, "desistiu", motivo)
+    elif estado == "erro" and rep.get("registro"):
+        # o pipeline caiu sem gravar o histórico: grava aqui, para aparecer no /ama-erro (o erro inteiro está no registro)
+        _remember(p, rep, "pipeline caiu", f"{motivo} ({rep['registro']})")
     if estado in CAN_SING:
         try:
             send(config.SONGS / slug)
         except (OSError, ValueError, requests.RequestException) as e:
             estado, motivo = "erro", f"envio: {e}"
-    _post(f"/api/pc/pedido/{p['id']}", {"estado": estado, "slug": slug, "motivo": motivo})
+            _remember(p, rep, "envio", motivo)
+    _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": estado, "slug": slug, "motivo": motivo})
     return estado, motivo
+
+
+def _remember(p: dict, rep: dict, kind: str, detail: str) -> None:
+    """uma falha que o pipeline não gravou vai para o histórico, e o /ama-erro mostra (2.21)"""
+    history.record({**rep, "pedido": rep.get("pedido") or f"{p['artista']} {p['titulo']}", "situacao": "erro",
+                    "erro": {"tipo": kind, "detalhe": detail}})
+
+
+def _post_until_sent(path: str, body: dict) -> dict:
+    """o resultado de uma música não se perde: sem internet, tenta de novo até a rede voltar (2.21)"""
+    while True:
+        try:
+            return _post(path, body)
+        except requests.RequestException as e:
+            print(f"sem rede para avisar a nuvem ({type(e).__name__}); tento de novo em {IDLE_S} s", flush=True)
+            time.sleep(IDLE_S)
 
 
 def once() -> dict | None:

@@ -112,7 +112,8 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     const stuck = new Date(Date.now() - STUCK_MS).toISOString();
     await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null where estado = 'preparando' and atualizado < ?").bind(stuck).run();
     const p = await env.DB.prepare(`update pedidos set estado = 'preparando', atualizado = ?
-      where id = (select id from pedidos where estado = 'esperando' order by id limit 1) returning *`).bind(now()).first();
+      where id = (select id from pedidos where estado = 'esperando' and (tentar_em is null or tentar_em <= ?) order by id limit 1)
+      returning *`).bind(now(), now()).first();
     return Response.json({ pedido: p ?? null });
   }
   const m = path.match(/^\/api\/pc\/pedido\/(\d+)$/);
@@ -123,6 +124,11 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     const progresso = typeof b.progresso === "number" && b.progresso >= 0 && b.progresso <= 1 ? b.progresso : null;
     const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, progresso = ?, slug = ?, motivo = ?, atualizado = ? where id = ?")
       .bind(estado, text(b.etapa), progresso, text(b.slug), text(b.motivo, 500), now(), Number(m[1])).run();
+    // 2.21: serviço fora do ar; o pedido volta para a fila e só é pego de novo depois da espera
+    if (r.meta.changes && typeof b.tentar_em_s === "number" && b.tentar_em_s >= 0 && b.tentar_em_s <= 24 * 3600) {
+      await env.DB.prepare("update pedidos set tentativas = tentativas + 1, tentar_em = ? where id = ?")
+        .bind(new Date(Date.now() + b.tentar_em_s * 1000).toISOString(), Number(m[1])).run();
+    }
     await signal(env);
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
   }
@@ -148,7 +154,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (path === "/api/musicas" && request.method === "GET") {
     const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada from musicas order by atualizada desc").all();
     const { results: pedidos } = await env.DB.prepare(
-      "select id, titulo, artista, estado, etapa, progresso from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
+      "select id, titulo, artista, estado, etapa, progresso, tentativas from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
