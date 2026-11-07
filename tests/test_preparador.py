@@ -130,3 +130,26 @@ def test_musica_ja_preparada_nao_espera(monkeypatch):
     preparador.prepare(PEDIDO)
     assert preparador.WAIT["ate"] == 0.0
 
+
+
+def test_lrclib_fora_do_ar_nao_segura_a_fila_e_tenta_de_novo_depois(monkeypatch):
+    # 2.13: a atualização do dia falha; a fila segue, e só uma hora depois ela tenta de novo
+    calls = []
+    preparador.DAILY["proxima"] = 0.0
+    monkeypatch.setattr(preparador.lrclib_diario, "due", lambda: True)
+    monkeypatch.setattr(preparador, "songs_that_matter", lambda: [("Grupo", "Música")])
+    monkeypatch.setattr(preparador.lrclib_diario, "run", lambda songs: calls.append(songs) or (_ for _ in ()).throw(preparador.requests.ConnectionError("fora")))
+    monkeypatch.setattr(preparador.time, "time", lambda: 1000.0)
+    preparador.daily()
+    preparador.daily()
+    assert calls == [[("Grupo", "Música")]] and preparador.DAILY["proxima"] == 1000.0 + preparador.LRCLIB_RETRY_S
+
+
+def test_o_laco_retoma_atualiza_e_pega_pedidos_ate_parar(monkeypatch):
+    posted, stop = [], preparador.threading.Event()
+    monkeypatch.setattr(preparador, "daily", lambda: posted.append("dia"))
+    monkeypatch.setattr(preparador.ytdlp, "daily", lambda force=False: posted.append(f"yt-dlp{' (início)' if force else ''}") and None)
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append(path) or {"retomados": 1})
+    monkeypatch.setattr(preparador, "once", lambda: stop.set())
+    preparador.loop(stop)
+    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia"]

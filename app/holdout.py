@@ -59,11 +59,16 @@ def run_isolated(q: str, itunes_id: int | None = None, video: bool = False, on_l
     """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas.
     Com `itunes_id`, a faixa escolhida no card, o mesmo caminho do app (1.49). `on_line` recebe cada linha
     enquanto a música roda (as etapas, 2.4)"""
-    args = [sys.executable, "-m", "app.pipeline", q] + (["--itunes-id", str(itunes_id)] if itunes_id else []) + (["--video"] if video else [])
+    # sem janela (2.13, o preparador roda com pythonw): o pipeline ganha um console escondido, e o ffmpeg e o
+    # Remotion usam o dele; com pythonw no pipeline, cada um abria uma janela preta
+    exe, flags = sys.executable, 0
+    if os.path.basename(exe).lower() == "pythonw.exe":
+        exe, flags = os.path.join(os.path.dirname(exe), "python.exe"), subprocess.CREATE_NO_WINDOW
+    args = [exe, "-m", "app.pipeline", q] + (["--itunes-id", str(itunes_id)] if itunes_id else []) + (["--video"] if video else [])
     # os erros vão para um arquivo: as barras de progresso enchem o pipe e travariam a leitura da saída
     with tempfile.TemporaryFile() as err:
         p = subprocess.Popen(args, cwd=config.ROOT, stdout=subprocess.PIPE, stderr=err, text=True, encoding="utf-8",
-                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"}, creationflags=flags)
         out = []
         for line in p.stdout:
             out.append(line)

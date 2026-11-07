@@ -13,7 +13,7 @@ import time
 
 import requests
 
-from . import config
+from . import config, lrclib_diario, ytdlp
 from .holdout import run_isolated
 from .song import load as load_song
 
@@ -36,6 +36,9 @@ YOUTUBE_GAP_S = 5 * 60
 # num bloqueio, a fila inteira espera, em vez de gastar tentativas em cada música
 BLOCK_WAIT_S = 30 * 60
 WAIT = {"ate": 0.0}
+# 2.13: a LRCLIB fora do ar não atrasa a fila; a atualização do dia tenta de novo uma hora depois
+LRCLIB_RETRY_S = 60 * 60
+DAILY = {"proxima": 0.0}
 
 
 def _headers(**extra) -> dict:
@@ -173,6 +176,42 @@ def once() -> dict | None:
     return p
 
 
+def songs_that_matter() -> list[tuple[str, str]]:
+    """(grupo, música) da biblioteca e da fila: as que a atualização diária da LRCLIB consulta"""
+    r = requests.get(f"{BASE}/api/musicas", cookies={"aos": os.environ["APP_ACCESS_KEY"]}, headers={"User-Agent": config.USER_AGENT}, timeout=60)
+    r.raise_for_status()
+    d = r.json()
+    return [(m["artista"], m["titulo"]) for m in d["musicas"] + d["pedidos"]]
+
+
+def daily() -> None:
+    """a atualização da LRCLIB, na primeira vez no dia; fora do ar, tenta de novo depois de LRCLIB_RETRY_S"""
+    if time.time() < DAILY["proxima"] or not lrclib_diario.due():
+        return
+    try:
+        print(f"LRCLIB do dia: {lrclib_diario.run(songs_that_matter())}", flush=True)
+    except (requests.RequestException, OSError) as e:
+        DAILY["proxima"] = time.time() + LRCLIB_RETRY_S
+        print(f"LRCLIB do dia: tento de novo mais tarde ({e})", flush=True)
+
+
+def loop(stop: threading.Event) -> None:
+    # o PC acabou de ligar: o que ficou pela metade volta para a fila na hora (2.4)
+    print(f"retomados: {_post('/api/pc/retomar').get('retomados', 0)}", flush=True)
+    print(ytdlp.daily(force=True), flush=True)   # 2.14: a cada início, e depois uma vez por dia, entre músicas
+    while not stop.is_set():
+        try:
+            if text := ytdlp.daily():
+                print(text, flush=True)
+            daily()
+            if not once():
+                stop.wait(IDLE_S)
+        except requests.RequestException as e:
+            # sem internet ou nuvem fora do ar: tenta de novo depois, sem perder nada
+            print(f"nuvem fora de alcance: {e}", flush=True)
+            stop.wait(IDLE_S)
+
+
 def main():
     args = sys.argv[1:]
     if args[:1] == ["--enviar"] and len(args) == 2:
@@ -183,17 +222,8 @@ def main():
         if not once():
             print("nenhum pedido na fila")
     elif not args:
-        # o PC acabou de ligar: o que ficou pela metade volta para a fila na hora (2.4)
-        print(f"retomados: {_post('/api/pc/retomar').get('retomados', 0)}", flush=True)
         print("esperando pedidos (Ctrl+C para parar)", flush=True)
-        while True:
-            try:
-                if not once():
-                    time.sleep(IDLE_S)
-            except requests.RequestException as e:
-                # sem internet ou nuvem fora do ar: tenta de novo depois, sem perder nada
-                print(f"nuvem fora de alcance: {e}", flush=True)
-                time.sleep(IDLE_S)
+        loop(threading.Event())
     else:
         sys.exit(__doc__)
 

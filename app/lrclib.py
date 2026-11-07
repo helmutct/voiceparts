@@ -55,19 +55,36 @@ def searchable(s: str) -> str:
     return " ".join(re.sub(r"\W+", " ", re.sub(r"['’`´]", "", t)).replace("_", " ").split())
 
 
+def rows(artist: str, title: str) -> list[tuple[int, str, str]]:
+    """(id, nome, letra) das letras sincronizadas com este grupo e nome: o banco base e as letras novas da
+    atualização diária (2.13). As cópias do banco base ficam como sempre (1.23 guarda os ids); das novas, só
+    as que o banco base não tem"""
+    fts = f'artist_name_lower:"{searchable(artist)}" AND name_lower:"{searchable(title)}"'
+    out = []
+    for path in (config.LRCLIB_DB, config.LRCLIB_DB.with_name("novas.sqlite3")):
+        if not path.exists():
+            continue
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            found = db.execute("""select l.id, t.name, l.synced_lyrics from tracks_fts f join tracks t on t.id = f.rowid
+                                  join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_synced_lyrics""", (fts,)).fetchall()
+        finally:
+            db.close()
+        known = {r[2] for r in out}
+        out += [r for r in found if r[2] not in known] if out else found
+    return out
+
+
 def entries(artist: str, title: str, duration: float, only_ids: list[int] | None = None) -> tuple[list, dict]:
     """todas as letras sincronizadas da gravação, já sem versões erradas; com `only_ids`,
     só as letras usadas antes (1.23)"""
-    db = sqlite3.connect(f"file:{config.LRCLIB_DB}?mode=ro", uri=True)
-    fts = f'artist_name_lower:"{searchable(artist)}" AND name_lower:"{searchable(title)}"'
-    rows = db.execute("""select l.id, t.name, l.synced_lyrics from tracks_fts f join tracks t on t.id = f.rowid
-                         join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_synced_lyrics""", (fts,)).fetchall()
+    got = rows(artist, title)
     korean = None
     out, ended_early, why = [], [], {"versão": 0, "kana": 0, "fim fora do áudio": 0}
     lost = {}
     if only_ids is not None:
-        keep = set(only_ids); rows = [r for r in rows if r[0] in keep]
-    for lid, name, lrc in rows:
+        keep = set(only_ids); got = [r for r in got if r[0] in keep]
+    for lid, name, lrc in got:
         if is_other_version(name, title) or not same_song_name(name, title):
             why["versão"] += 1; continue
         if KANA.search(lrc):
@@ -89,7 +106,7 @@ def entries(artist: str, title: str, duration: float, only_ids: list[int] | None
     with_h = [e for e in out if any(HANGUL.search(t) for _, t in e[1])]
     if len(with_h) >= len(out) / 2 and with_h:
         why["sem hangul"] = len(out) - len(with_h); out = with_h
-    return out, {"encontradas": len(rows), "aproveitadas": len(out), "descartadas": why, "terminam_antes_do_fim": used_early, "linhas_sem_tempo": lost}
+    return out, {"encontradas": len(got), "aproveitadas": len(out), "descartadas": why, "terminam_antes_do_fim": used_early, "linhas_sem_tempo": lost}
 
 
 def independent(ents: list) -> list[tuple[list, list]]:
