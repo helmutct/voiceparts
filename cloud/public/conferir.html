@@ -70,10 +70,20 @@
       $("rotulo").hidden = true;
     }
     function passos() { $("passos").innerHTML = C.perguntas.map((_, k) => `<i class="${k < C.k ? "done" : ""}"></i>`).join(""); }
+    // 2.22: nunca uma lista longa: de 3 em 3, com uma pausa; pode parar (o que respondeu fica) e continuar depois
+    const LOTE = 3, MUITAS = 5;
     function mostrar() {
       passos();
       const q = C.perguntas[C.k];
       if (!q) return terminar();
+      if (C.k > 0 && C.k % LOTE === 0 && C.pausa !== C.k) {
+        C.pausa = C.k; $("previa").hidden = true;
+        const resto = C.perguntas.length - C.k;
+        $("pergunta").innerHTML = `<h3>Valeu! 🎉</h3><p class="muted">Ainda ${resto === 1 ? "tem 1 partinha" : `tem ${resto} partinhas`}. Quer continuar?</p>
+          <button class="btn" data-pausa="continuar">Continuar</button><button class="btn soft" data-pausa="parar">Parar por aqui</button>
+          ${resto > MUITAS ? `<button class="btn soft" data-pausa="cantar">Cantar assim mesmo 🎤</button>` : ""}`;
+        return;
+      }
       $("previa").hidden = q.tipo === "letra";
       if (q.tipo === "ab") {
         const l = C.song.lines[q.i];
@@ -95,6 +105,10 @@
       }
     }
     $("pergunta").addEventListener("click", async (e) => {
+      const pausa = e.target.closest("[data-pausa]")?.dataset.pausa;
+      if (pausa === "continuar") return mostrar();
+      if (pausa === "parar") return terminar();
+      if (pausa === "cantar") { C.cantar = true; return terminar(); }
       const r = e.target.closest("[data-r]")?.dataset.r, q = C.perguntas[C.k];
       if (!r || !q) return;
       if (r === "ouvir") return q.tipo === "ab" ? ouvirAB(q) : mostrar();
@@ -118,7 +132,7 @@
     async function terminar() {
       $("previa").hidden = true;
       const mudou = C.respostas.some((x) => ["A", "B", "certo", "sim"].includes(x.resposta));
-      let perguntas = C.perguntas.length;
+      let perguntas = C.perguntas.length - C.respostas.filter((x) => ["A", "B", "certo", "sim"].includes(x.resposta)).length;
       if (mudou) {
         try {
           const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(C.song) });
@@ -130,13 +144,18 @@
         ? `<h3>Valeu! Ficou pronta 🎉</h3><p class="muted">O vídeo novo fica pronto em instantes; até lá, o de antes continua valendo.</p>`
         : `<h3>Valeu! 🎉</h3><p class="muted">Ainda ${perguntas === 1 ? "tem 1 partinha" : `tem ${perguntas} partinhas`} pra conferir, quando você quiser.</p>`;
       if (C.arrumar !== undefined) $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${C.arrumar}">Arrumar a parte que ficou fora</a>`);
-      $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn soft" href="/video?musica=${encodeURIComponent(slug)}">Cantar de novo</a>`);
+      $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn soft" id="cantar" href="/video?musica=${encodeURIComponent(slug)}">Cantar de novo</a>`);
       passos();
+      // "Cantar assim mesmo": a versão simples (as frases duvidosas acendem inteiras), sem responder o resto
+      if (C.cantar) location.href = `/video?musica=${encodeURIComponent(slug)}`;
     }
     window.conferirPronto = (async () => {
       C.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
       $("titulo").textContent = `${C.song.title} · ${C.song.artist}`;
       C.song.lines.forEach((l, i) => { if (l.duvidosa) C.perguntas.push(l.alternativas?.length ? { tipo: "ab", i, b: l.alternativas[0] } : { tipo: "tempo", i }); });
+      // primeiro as que mais ajudam: a escolha A/B (dá o tempo certo) e as frases que mais se repetem na música (o refrão)
+      const vezes = (i) => C.song.lines.filter((l) => l.text.trim() === C.song.lines[i].text.trim()).length;
+      C.perguntas.sort((a, b) => (b.tipo === "ab") - (a.tipo === "ab") || vezes(b.i) - vezes(a.i) || a.i - b.i);
       if (C.song.confirmar_letra) C.perguntas.push({ tipo: "letra" });
       previa = Previa.montar($("tela"), { song: C.song, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });
       // a prévia monta no próximo quadro: a primeira pergunta espera por ela (senão o trecho não toca)

@@ -46,7 +46,9 @@ check(perguntas.length > 0, `${perguntas.length} pergunta(s)`);
 let abs = 0;
 for (const tipo of perguntas) {
   const r = tipo === "ab" ? (abs++ % 2 ? "B" : "A") : tipo === "tempo" ? "certo" : "sim";
-  await page.waitForSelector(`#pergunta [data-r="${r}"]`, { timeout: 15000 });
+  // de 3 em 3 vem uma pausa (2.22): continua
+  await page.waitForSelector(`#pergunta [data-r="${r}"], #pergunta [data-pausa="continuar"]`, { timeout: 15000 });
+  if (await page.$('#pergunta [data-pausa="continuar"]')) { await page.tap('#pergunta [data-pausa="continuar"]'); await page.waitForSelector(`#pergunta [data-r="${r}"]`, { timeout: 15000 }); }
   await page.tap(`#pergunta [data-r="${r}"]`);
   await wait(300);
 }
