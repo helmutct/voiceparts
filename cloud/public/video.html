@@ -35,6 +35,11 @@
     .tog { min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
       color: var(--text); font-weight: 900; font-size: 16px; }
     .tog[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 25%, var(--surface)); }
+    /* 5.7: o treino: a velocidade (o tom não muda) e repetir um trecho */
+    .treino { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+    .vel { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+    .vel button { min-width: 52px; min-height: 40px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-weight: 900; font-size: 15px; }
+    .vel button[aria-pressed="true"] { background: var(--text); color: var(--ink); }
     .pp { width: 64px; height: 64px; border: 0; border-radius: 50%; background: var(--text); color: var(--ink); display: grid; place-items: center; }
     .bigplay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 104px; height: 104px; border: 0; border-radius: 50%;
       background: var(--accent); display: grid; place-items: center; box-shadow: 0 12px 40px rgba(255, 92, 154, .55); }
@@ -58,6 +63,8 @@
       <div class="prow"><button class="pp" id="pp" aria-label="Tocar"></button></div>
       <div class="togs"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button><button class="tog" data-salvar>📲 Salvar</button>
         <button class="tog" id="estranho" style="grid-column:1 / -1">🤔 Tá estranho</button></div>
+      <div class="treino"><div class="vel" role="group" aria-label="Velocidade"><button data-vel="1" aria-pressed="true">100%</button><button data-vel="0.9" aria-pressed="false">90%</button><button data-vel="0.75" aria-pressed="false">75%</button></div>
+        <button class="tog" id="trecho" aria-pressed="false">🔁 Repetir trecho</button></div>
     </div>
   </div>
   <button class="bigplay" id="bigplay" aria-label="Tocar"><svg width="44" height="44" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></button>
@@ -184,6 +191,44 @@
       v.addEventListener("loadedmetadata", () => { v.currentTime = t; if (tocando) tocar(); }, { once: true });
       mostrar();
     });
+    // 5.7: o treino. A velocidade muda sem mudar o tom (preservesPitch); continua valendo ao trocar a voz guia
+    let vel = 1;
+    const aplicarVel = () => { v.defaultPlaybackRate = vel; v.playbackRate = vel; v.preservesPitch = true; v.webkitPreservesPitch = true; };
+    document.querySelector(".vel").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const b = e.target.closest("button[data-vel]");
+      if (!b) return;
+      vel = Number(b.dataset.vel); aplicarVel();
+      document.querySelectorAll(".vel button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      mostrar();
+    });
+    v.addEventListener("loadedmetadata", aplicarVel);
+    aplicarVel();
+    // repetir trecho: o 1º toque marca o começo, o 2º o fim (e o trecho fica repetindo), o 3º para de repetir
+    const trecho = { de: null, ate: null };
+    const rotuloTrecho = () => {
+      const b = $("trecho");
+      b.setAttribute("aria-pressed", String(trecho.ate !== null));
+      b.textContent = trecho.ate !== null ? `🔁 ${mmss(trecho.de)}–${mmss(trecho.ate)} ✕` : trecho.de !== null ? "🔁 Marcar o fim" : "🔁 Repetir trecho";
+      b.setAttribute("aria-label", trecho.ate !== null ? "Parar de repetir o trecho" : trecho.de !== null ? "Marcar o fim do trecho" : "Repetir trecho");
+    };
+    const falarTrecho = (t) => { aviso.textContent = t; aviso.hidden = false; clearTimeout(falarTrecho.t); falarTrecho.t = setTimeout(() => (aviso.hidden = true), 3000); };
+    $("trecho").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const t = v.currentTime;
+      if (trecho.ate !== null) { trecho.de = trecho.ate = null; }
+      else if (trecho.de === null) { trecho.de = t; falarTrecho("Começo marcado! Toca até o fim do trecho e toca de novo aqui"); }
+      else if (t > trecho.de + 0.5) { trecho.ate = t; v.currentTime = trecho.de; tocar(); }
+      else { trecho.de = t; }
+      rotuloTrecho(); mostrar();
+    });
+    // conferido a cada quadro (o timeupdate vem só ~4 vezes por segundo e passaria do fim)
+    const vigiar = () => {
+      if (trecho.ate !== null && v.currentTime >= trecho.ate) v.currentTime = trecho.de;
+      if (!v.paused) requestAnimationFrame(vigiar);
+    };
+    v.addEventListener("play", () => requestAnimationFrame(vigiar));
+    window.treino = trecho;
     estado();
 
     v.addEventListener("error", () => {
