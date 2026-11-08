@@ -235,6 +235,9 @@ export default {
       return sameSecret(auth, env.APP_UPLOAD_SECRET) ? guarded(url.pathname, () => pcApi(request, env, url.pathname)) : notFound();
     }
 
+    // 2.15: os ícones são públicos: no Android, quem baixa o ícone do app é o servidor do Google, sem o cookie
+    if (/^\/icone-(180|192|512)\.png$/.test(url.pathname)) return env.ASSETS.fetch(request);
+
     // link secreto: grava o cookie e volta para a página sem a chave na URL
     const k = url.searchParams.get("k");
     if (k !== null) {
@@ -251,6 +254,16 @@ export default {
 
     if (!sameSecret(cookieValue(request, COOKIE), env.APP_ACCESS_KEY)) return notFound();
 
+    // 2.15: o app na tela inicial. No iPhone, o app da tela inicial não tem os cookies do Safari: ele abre o
+    // start_url, que leva a chave e grava o cookie dele. Por isso o manifest só sai para quem já tem o cookie
+    if (url.pathname === "/manifest.webmanifest") {
+      return new Response(JSON.stringify({
+        id: "/", name: "VOICEPARTS ON STAGE", short_name: "Voiceparts", lang: "pt-BR",
+        start_url: `/?k=${encodeURIComponent(env.APP_ACCESS_KEY)}`, scope: "/", display: "standalone",
+        background_color: "#100b1f", theme_color: "#100b1f",
+        icons: [{ src: "/icone-192.png", sizes: "192x192", type: "image/png" }, { src: "/icone-512.png", sizes: "512x512", type: "image/png" }],
+      }), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "private, no-store" } });
+    }
     if (url.pathname.startsWith("/api/")) return guarded(url.pathname, () => appApi(request, env, url.pathname));
 
     if (url.pathname.startsWith("/files/") && (request.method === "GET" || request.method === "HEAD")) {
