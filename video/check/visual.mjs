@@ -35,8 +35,10 @@ for (const file of args) {
   await page.setViewport({ width: 1080, height: 1920 });
   await page.setContent(`<html><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__BG=${JSON.stringify(bg)}</script><script>${bundle}</script></body></html>`, { waitUntil: "networkidle0" });
   const problems = [];
+  // com o atraso da letra (2.8), cada frase aparece no vídeo esse tanto depois
+  const off = song.lyrics_offset ?? 0;
   for (const [i, l] of song.lines.entries()) {
-    const m = await page.evaluate((f) => window.__measure(f), Math.round((l.start + 0.3) * 30));
+    const m = await page.evaluate((f) => window.__measure(f), Math.round((l.start + off + 0.3) * 30));
     for (const role of ["rom", "hangul"]) {
       const r = m[role];
       if (!r) continue;
@@ -59,7 +61,7 @@ for (const file of args) {
       return "data:image/png;base64," + (await page.screenshot({ encoding: "base64", clip: { x: 0, y: 0, width: 1080, height: 1920 } })); };
     const diffs = [], late = [];
     for (const i of pick) {
-      const l = song.lines[i], f = Math.round(((l.start + (l.sungEnd ?? l.end)) / 2) * FPS), g = Math.round((song.lines.slice(i + 1).concat(song.lines).find((o) => o.text !== l.text && o.rom !== l.rom) ?? l).start * FPS + 9);
+      const l = song.lines[i], f = Math.round(((l.start + (l.sungEnd ?? l.end)) / 2 + off) * FPS), g = Math.round(((song.lines.slice(i + 1).concat(song.lines).find((o) => o.text !== l.text && o.rom !== l.rom) ?? l).start + off) * FPS + 9);
       const v = videoFrame(f), same = await page.evaluate((a, b) => window.__diff(a, b), v, await shot(f));
       const other = await page.evaluate((a, b) => window.__diff(a, b), v, await shot(g));
       // o tempo: o quadro bate mais com a página no mesmo instante do que 0,5 s antes ou depois

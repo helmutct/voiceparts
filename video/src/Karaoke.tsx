@@ -16,7 +16,8 @@ const HANGUL_FONT = `${jua}, ${nunito}`;
 
 import { currentLine, wordProgress, type Line } from "./timing";
 
-export type Song = { artist: string; title: string; duration: number; lines: Line[] };
+// lyrics_offset (2.8): positivo atrasa a letra; a posição da letra é a do áudio menos ele
+export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number };
 // os endereços vêm de fora: no render, arquivos locais; no celular, o R2
 export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string };
 
@@ -97,7 +98,7 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl }: KaraokeProps) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   if (!song || !ready) return null;
-  const t = frame / fps;
+  const t = frame / fps - (song.lyrics_offset ?? 0);
   const i = currentLine(song.lines, t);
   const line = i >= 0 ? song.lines[i] : undefined;
   const next = song.lines[i + 1];

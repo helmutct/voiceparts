@@ -1,6 +1,7 @@
 // A prévia dos ajustes (2.20): o mesmo componente do vídeo (Karaoke), desenhado no celular, com a letra mudando
 // na hora. As telas de ajuste (2.8, 2.17, 2.26) montam a prévia num elemento e mandam o song.json novo a cada mudança.
 // Uso: const p = Previa.montar(el, { song, audioUrl, backgroundUrl }); p.atualizar(songNovo); p.player()?.seekTo(quadro)
+// Sem os botões do Remotion (pequenos demais para o dedo): um toque na prévia toca e pausa, e cada tela põe os seus
 import { Player, type PlayerRef } from "@remotion/player";
 import { createRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,7 +19,7 @@ function montar(el: HTMLElement, opts: Opts) {
     return (
       <Player ref={ref} component={Karaoke} inputProps={{ song, audioUrl: opts.audioUrl, backgroundUrl: opts.backgroundUrl }}
         durationInFrames={Math.ceil(song.duration * FPS)} fps={FPS} compositionWidth={1080} compositionHeight={1920}
-        controls clickToPlay acknowledgeRemotionLicense style={{ width: "100%", height: "100%" }} />
+        clickToPlay acknowledgeRemotionLicense style={{ width: "100%", height: "100%" }} />
     );
   };
   createRoot(el).render(<App />);

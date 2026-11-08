@@ -51,7 +51,7 @@
 <body>
   <video id="v" playsinline preload="auto"></video>
   <div class="layer" id="ctrls">
-    <div class="ptop"><a class="back" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div><span style="width:48px"></span></div>
+    <div class="ptop"><a class="back" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div><a class="back" id="mais" href="#" aria-label="Ajustes da música" style="display:grid;place-items:center;text-decoration:none;font-size:22px">⋯</a></div>
     <div class="pbottom">
       <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Pular para um ponto da música">
       <div class="times"><span id="agora">0:00</span><span id="total">0:00</span></div>
@@ -77,6 +77,8 @@
     try { if (!q.has("v")) guia = localStorage.getItem("vozGuia") === "1"; } catch {}
     v.src = arquivo(guia);
     $("guia").setAttribute("aria-pressed", String(guia));
+    // 2.8: o "⋯" abre os Ajustes da música
+    $("mais").href = `/ajustes?musica=${encodeURIComponent(slug)}`;
     // o nome da música, do song.json que já está na nuvem
     fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => {
       if (!s) return;

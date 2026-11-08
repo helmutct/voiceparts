@@ -88,12 +88,31 @@ def files_to_send(folder) -> list:
     return out
 
 
+class Superseded(Exception):
+    """a nuvem mudou o song.json enquanto o PC refazia a música: a versão nova tem o próprio pedido, e esta não vai"""
+
+
+def _cloud_adjusted(slug: str):
+    """o `ajustada_em` do song.json da nuvem; `False` se a música ainda não está lá"""
+    try:
+        return _get_song(slug).get("ajustada_em")
+    except requests.HTTPError as e:
+        if e.response is not None and e.response.status_code == 404:
+            return False
+        raise
+
+
 def send(folder) -> dict:
     """envia a música pronta e a põe na biblioteca; confere o tamanho de cada arquivo no ar"""
     rep = json.loads((folder / "relatorio.json").read_text(encoding="utf-8"))
     if rep.get("situacao") not in CAN_SING:
         raise ValueError(f"{folder.name}: {rep.get('situacao')}, não dá para cantar")
-    load_song(folder / "song.json")   # o formato conferido antes de ir para a nuvem (1.1)
+    song = load_song(folder / "song.json")   # o formato conferido antes de ir para a nuvem (1.1)
+    # a nuvem é a dona do song.json (2.20): se ela mudou depois que o PC começou (um ajuste ou um "Desfazer" no meio),
+    # o resultado do PC já está velho e não sobrescreve nada (08/11/2026: um refazer atrasado desfez um "Desfazer")
+    cloud = _cloud_adjusted(folder.name)
+    if cloud is not False and cloud != song.get("ajustada_em"):
+        raise Superseded(f"{folder.name}: a nuvem tem outra versão ({cloud or 'sem ajuste'}); o PC fez {song.get('ajustada_em') or 'sem ajuste'}")
     for f in files_to_send(folder):
         path = f"musicas/{folder.name}/{f.name}"
         with open(f, "rb") as fh:
@@ -157,9 +176,11 @@ def fetch_adjustments(slug: str) -> bool:
     """a nuvem é a dona do song.json (2.20): a versão dela, ajustada no celular, fica em ajustes.json na pasta da
     música, e o pipeline a põe por cima toda vez que refaz a música"""
     song = _get_song(slug)
-    if not song.get("ajustada_em"):
-        return False
     from .ajustes import FILE
+    if not song.get("ajustada_em"):
+        # a versão da nuvem não tem ajuste (um "Desfazer" voltou ao começo): os ajustes guardados no PC saem também
+        (config.SONGS / slug / FILE).unlink(missing_ok=True)
+        return False
     (config.SONGS / slug / FILE).write_text(json.dumps(song, ensure_ascii=False, indent=1), encoding="utf-8")
     return True
 
@@ -205,6 +226,9 @@ def prepare(p: dict) -> tuple[str, str | None]:
     if estado in CAN_SING:
         try:
             send(config.SONGS / slug)
+        except Superseded as e:
+            # o pedido da versão nova refaz a música; este termina sem enviar
+            estado, motivo = "pronta", f"superado: {e}"
         except (OSError, ValueError, requests.RequestException) as e:
             estado, motivo = "erro", f"envio: {e}"
             _remember(p, rep, "envio", motivo)

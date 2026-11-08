@@ -234,6 +234,24 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
       .bind(slug, t, frase >= 0 ? frase : null, frase >= 0 ? song.lines[frase].text : null, versao, now()).first<{ id: number }>();
     return Response.json({ ok: true, id: r?.id, frase: frase >= 0 ? frase : null });
   }
+  // 2.8: "Desfazer": a versão anterior do song.json volta (a última do histórico), e o PC refaz o vídeo
+  const desfazer = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/desfazer$/);
+  if (desfazer && request.method === "POST") {
+    const slug = desfazer[1];
+    const m = await env.DB.prepare("select titulo, artista, itunes_id, capa from musicas where slug = ?").bind(slug)
+      .first<{ titulo: string; artista: string; itunes_id: number | null; capa: string | null }>();
+    if (!m) return notFound();
+    const { objects } = await env.FILES.list({ prefix: `musicas/${slug}/history/` });
+    const ultima = objects.sort((x, y) => x.key.localeCompare(y.key, undefined, { numeric: true })).pop();
+    if (!ultima) return Response.json({ ok: false, motivo: "nada para desfazer" });
+    const antes = await env.FILES.get(ultima.key);
+    await env.FILES.put(`musicas/${slug}/song.json`, await antes!.text(), { httpMetadata: { contentType: "application/json" } });
+    await env.FILES.delete(ultima.key);
+    const aberto = await env.DB.prepare("select id from pedidos where tipo = 'ajuste' and slug = ? and estado = 'esperando'").bind(slug).first<{ id: number }>();
+    const pedido = aberto?.id ?? (await env.DB.prepare(`insert into pedidos (itunes_id, titulo, artista, slug, tipo, capa, criado, atualizado)
+      values (?, ?, ?, ?, 'ajuste', ?, ?, ?) returning id`).bind(m.itunes_id ?? 0, m.titulo, m.artista, slug, m.capa, now(), now()).first<{ id: number }>())?.id;
+    return Response.json({ ok: true, pedido, restantes: objects.length });
+  }
   // 2.11: ela tocou uma música (a lista mostra as cantadas por último primeiro)
   if (path === "/api/tocou" && request.method === "POST") {
     const slug = text((await body(request))?.slug, 120);

@@ -27,6 +27,12 @@ def _folder(situacao="pronta", big=False):
     return f
 
 
+@pytest.fixture(autouse=True)
+def nuvem_sem_a_musica(monkeypatch):
+    # a nuvem ainda não tem a música, a não ser que o teste diga outra coisa
+    monkeypatch.setattr(preparador, "_cloud_adjusted", lambda slug: False)
+
+
 def test_envia_os_arquivos_e_poe_na_biblioteca(monkeypatch):
     sent, posted = [], []
     monkeypatch.setattr(preparador, "_put", lambda path, fh: sent.append(path))
@@ -236,10 +242,12 @@ def test_pedido_de_ajuste_guarda_a_versao_da_nuvem_antes_de_refazer(monkeypatch)
     assert seen == [True] and json.loads((folder / "ajustes.json").read_text(encoding="utf-8"))["ajustada_em"] == nuvem["ajustada_em"]
 
 
-def test_song_json_sem_ajuste_nao_vira_ajustes(monkeypatch):
-    _folder()
+def test_song_json_sem_ajuste_nao_vira_ajustes_e_apaga_os_antigos(monkeypatch):
+    # 2.8: um "Desfazer" até o começo deixa a nuvem sem ajuste; os ajustes guardados no PC saem também
+    folder = _folder()
+    (folder / "ajustes.json").write_text("{}", encoding="utf-8")
     monkeypatch.setattr(preparador, "_get_song", lambda slug: {"lines": []})
-    assert preparador.fetch_adjustments("grupo-musica") is False and not (config.SONGS / "grupo-musica" / "ajustes.json").exists()
+    assert preparador.fetch_adjustments("grupo-musica") is False and not (folder / "ajustes.json").exists()
 
 
 def test_marcas_do_ta_estranho_entram_no_historico_e_a_nuvem_fica_sabendo(monkeypatch):
@@ -257,3 +265,32 @@ def test_marcas_do_ta_estranho_entram_no_historico_e_a_nuvem_fica_sabendo(monkey
     with history.connect() as db:
         rows = db.execute("select slug, instante, frase, texto from marcas").fetchall()
     assert [tuple(r) for r in rows] == [("grupo-musica", 61.2, 12, "oi")]
+
+
+def test_resultado_velho_nao_sobrescreve_a_nuvem(monkeypatch):
+    # 2.20: a nuvem mudou (um ajuste novo, ou um "Desfazer") enquanto o PC refazia: nada é enviado
+    monkeypatch.setattr(preparador, "_put", lambda path, fh: pytest.fail("enviou"))
+    monkeypatch.setattr(preparador, "_cloud_adjusted", lambda slug: "2026-11-08T14:00:00Z")
+    with pytest.raises(preparador.Superseded):
+        preparador.send(_folder())
+
+
+def test_mesma_versao_da_nuvem_envia(monkeypatch):
+    folder = _folder()
+    song = json.loads((folder / "song.json").read_text(encoding="utf-8")); song["ajustada_em"] = "2026-11-08T14:00:00Z"
+    (folder / "song.json").write_text(json.dumps(song), encoding="utf-8")
+    sent = []
+    monkeypatch.setattr(preparador, "_cloud_adjusted", lambda slug: "2026-11-08T14:00:00Z")
+    monkeypatch.setattr(preparador, "_put", lambda path, fh: sent.append(path))
+    monkeypatch.setattr(preparador, "_size_online", lambda path: (folder / path.split("/")[-1]).stat().st_size)
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: {})
+    preparador.send(folder)
+    assert "musicas/grupo-musica/song.json" in sent
+
+
+def test_pedido_superado_termina_sem_enviar(monkeypatch):
+    posted = []
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None: {"situacao": "pronta", "slug": "grupo-musica"})
+    monkeypatch.setattr(preparador, "send", lambda folder: (_ for _ in ()).throw(preparador.Superseded("outra versão")))
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
+    assert preparador.prepare(PEDIDO)[0] == "pronta" and posted[-1][1]["motivo"].startswith("superado")

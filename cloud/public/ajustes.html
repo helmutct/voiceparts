@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* 2.8: Ajustes da música (no "⋯" do player): botões grandes, a prévia (2.20) tocando, e "Desfazer" */
+    #previa { width: 100%; aspect-ratio: 9 / 16; max-height: 46dvh; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .pill { align-self: center; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--gold); font-weight: 900; font-size: 16px; font-variant-numeric: tabular-nums; }
+    #frases { display: flex; flex-direction: column; gap: 8px; }
+    #frases button { text-align: left; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+      <div style="min-width:0"><div class="brand">AJUSTES DA MÚSICA</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <div id="previa"></div>
+    <button class="btn" id="tocar">▶ Tocar a música</button>
+    <section class="card" style="gap:12px">
+      <h3>A letra está fora do tempo?</h3>
+      <p class="muted">Toca a música aqui em cima e ajusta até a letra acender junto com a voz.</p>
+      <div class="two">
+        <button class="btn soft" data-mover="0.25">A letra está adiantada</button>
+        <button class="btn soft" data-mover="-0.25">A letra está atrasada</button>
+      </div>
+      <span class="pill" id="atraso">sem ajuste</span>
+    </section>
+    <button class="btn soft" id="errada">✏️ A letra está errada</button>
+    <section class="card" id="lista" hidden style="gap:10px"><h3>Qual frase?</h3><div id="frases"></div></section>
+    <button class="btn soft" id="desfazer">↩️ Desfazer</button>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/player/previa.js"></script>
+  <script>
+    const slug = new URLSearchParams(location.search).get("musica"), $ = (id) => document.getElementById(id);
+    const base = `/files/musicas/${encodeURIComponent(slug)}`;
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 3200); };
+    $("voltar").href = `/video?musica=${encodeURIComponent(slug)}`;
+    // positivo atrasa a letra: a posição da letra é a do áudio menos o ajuste (2.8)
+    const fmt = (x) => (x ? `${x > 0 ? "+" : "−"}${Math.abs(x).toFixed(2).replace(".", ",")} s` : "sem ajuste");
+    const A = (window.ajustes = { song: null, salvos: 0 });
+    let previa = null, timer = 0;
+
+    async function carregar() {
+      A.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
+      $("titulo").textContent = `${A.song.title} · ${A.song.artist}`;
+      $("atraso").textContent = fmt(A.song.lyrics_offset ?? 0);
+      // a prévia com a voz do cantor, para ver a letra acendendo junto com ela
+      if (!previa) previa = Previa.montar($("previa"), { song: A.song, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });
+      else previa.atualizar(A.song);
+      A.player = previa.player;
+      const pl = previa.player();
+      if (pl && !A.ouvindo) { A.ouvindo = true; for (const ev of ["play", "pause"]) pl.addEventListener(ev, () => ($("tocar").textContent = pl.isPlaying() ? "⏸ Pausar" : "▶ Tocar a música")); }
+    }
+    $("tocar").addEventListener("click", () => { const pl = previa?.player(); if (pl) pl.isPlaying() ? pl.pause() : pl.play(); });
+    // salva quando o valor fica parado por ~1 s; o PC refaz o vídeo
+    async function salvar() {
+      try {
+        const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(A.song) });
+        if (!r.ok) throw new Error((await r.json()).erro || r.status);
+        A.salvos++; toast("Fica pronta em instantes ✨");
+      } catch (e) { console.warn("salvar:", e); toast(navigator.onLine ? "Não consegui salvar agora 😢" : "Sem internet 📶"); }
+    }
+    document.querySelector("[data-mover]").parentElement.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-mover]"); if (!b || !A.song) return;
+      const novo = Math.max(-30, Math.min(30, Math.round(((A.song.lyrics_offset ?? 0) + +b.dataset.mover) * 100) / 100));
+      A.song = { ...A.song, lyrics_offset: novo };
+      if (!novo) delete A.song.lyrics_offset;
+      $("atraso").textContent = fmt(novo); previa.atualizar(A.song);
+      clearTimeout(timer); timer = setTimeout(salvar, 1000);
+    });
+    $("errada").addEventListener("click", () => {
+      $("lista").hidden = !$("lista").hidden;
+      $("frases").innerHTML = A.song.lines.map((l, i) => `<a class="btn soft" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${i}">${esc(l.rom)}</a>`).join("");
+    });
+    $("desfazer").addEventListener("click", async () => {
+      clearTimeout(timer);
+      const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/desfazer`, { method: "POST" }).then((x) => x.json()).catch(() => ({}));
+      if (!r.ok) return toast(r.motivo === "nada para desfazer" ? "Não tem nada pra desfazer 🙂" : "Não consegui desfazer agora 😢");
+      await carregar(); toast("Desfeito! ↩️");
+    });
+    window.ajustesProntos = carregar();
+  </script>
+</body>
+</html>
