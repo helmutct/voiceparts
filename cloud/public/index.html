@@ -18,7 +18,7 @@
     <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
     <a class="search" href="#buscar" style="text-decoration:none"><span aria-hidden="true">🔍</span><span style="min-height:44px;display:flex;align-items:center">Buscar música ou colar link</span></a>
     <section id="preparando" hidden style="display:flex;flex-direction:column;gap:10px"><h2>Preparando</h2><div id="lista-pedidos" class="strip"></div></section>
-    <section style="display:flex;flex-direction:column;gap:10px"><h2>Minhas músicas</h2><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
+    <section style="display:flex;flex-direction:column;gap:10px"><h2>Minhas músicas</h2><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
     <p id="pc" class="muted"></p>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
   </main>
@@ -29,6 +29,7 @@
     <div id="resultados" style="display:flex;flex-direction:column;gap:12px"><p class="muted">Pode digitar o nome da música, do grupo, ou colar um link do YouTube.</p></div>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
+  <div id="folha" class="scrim" hidden><div class="sheet" id="folha-conteudo" role="dialog" aria-modal="true"></div></div>
   <script>
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     // cor da capa a partir do nome do grupo, até a capa de verdade chegar (2.5)
@@ -65,11 +66,8 @@
       vistas = new Set(musicas.map((m) => m.slug));
       try { localStorage.setItem("vistas", JSON.stringify([...vistas])); } catch {}
       PEDIDOS = new Map(pedidos.map((p) => [String(p.id), p])); PC = pc.ligado;
-      document.getElementById("musicas").innerHTML = musicas.map((m) => {
-        const h = hue(m.artista);
-        return `<a class="cover${novas.has(m.slug) ? " glow" : ""}" href="/video?musica=${encodeURIComponent(m.slug)}" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${m.capa ? `;background-image:url('${m.capa.replace(/'/g, "%27")}')` : ""}">
-          ${m.situacao === "quase pronta" ? `<span class="eye" title="Tem partes pra conferir">👀</span>` : ""}<b>${esc(m.titulo)}</b><span>${esc(m.artista)}</span></a>`;
-      }).join("");
+      MUSICAS = musicas; NOVAS = novas;
+      desenharMusicas();
       document.getElementById("vazio").hidden = musicas.length > 0;
       document.getElementById("preparando").hidden = !pedidos.length;
       document.getElementById("lista-pedidos").innerHTML = pedidos.map((p) => {
@@ -81,7 +79,79 @@
       document.getElementById("pc").textContent = pc.ligado ? "💻 Computador ligado" : "";
       return true;
     }
-    let vistas = null, PEDIDOS = new Map(), PC = false;
+    let vistas = null, PEDIDOS = new Map(), PC = false, MUSICAS = [], NOVAS = new Set(), FILTRO = "Todas";
+    // 2.11: as músicas dela, das cantadas por último primeiro (a ordem vem da nuvem), com filtro por grupo
+    function desenharMusicas() {
+      const grupos = [...new Set(MUSICAS.map((m) => m.artista))].sort((a, b) => a.localeCompare(b));
+      if (FILTRO !== "Todas" && !grupos.includes(FILTRO)) FILTRO = "Todas";
+      document.getElementById("grupos").hidden = grupos.length < 2;
+      document.getElementById("grupos").innerHTML = ["Todas", ...grupos].map((g) => `<button class="chip" data-grupo="${esc(g)}" aria-pressed="${g === FILTRO}">${
+        g === "Todas" ? "" : `<i style="background:hsl(${hue(g)} 70% 55%)"></i>`}${esc(g)}</button>`).join("");
+      document.getElementById("musicas").innerHTML = MUSICAS.filter((m) => FILTRO === "Todas" || m.artista === FILTRO).map((m) => {
+        const h = hue(m.artista);
+        return `<div class="cell"><a class="cover${NOVAS.has(m.slug) ? " glow" : ""}" data-slug="${esc(m.slug)}" href="/video?musica=${encodeURIComponent(m.slug)}" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${m.capa ? `;background-image:url('${m.capa.replace(/'/g, "%27")}')` : ""}">
+          ${m.situacao === "quase pronta" ? `<span class="eye" title="Tem partes pra conferir">👀</span>` : ""}<b>${esc(m.titulo)}</b><span>${esc(m.artista)}</span></a>
+          <button class="more" data-mais="${esc(m.slug)}" aria-label="Mais opções de ${esc(m.titulo)}">⋯</button></div>`;
+      }).join("");
+    }
+    document.getElementById("grupos").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-grupo]");
+      if (b) { FILTRO = b.dataset.grupo; desenharMusicas(); }
+    });
+    // segurar uma capa (ou o "⋯"): Salvar vídeo e Apagar, com a confirmação na própria folha
+    const folha = document.getElementById("folha"), conteudo = document.getElementById("folha-conteudo");
+    const fechar = () => { folha.hidden = true; };
+    // ao soltar o dedo de quem segurou a capa, o navegador ainda manda um clique no mesmo ponto: cairia no fundo e fecharia a folha
+    let abertaEm = 0;
+    folha.addEventListener("click", (e) => { if (e.target === folha && Date.now() - abertaEm > 700) fechar(); });
+    function abrirFolha(slug, confirmar = false) {
+      const m = MUSICAS.find((x) => x.slug === slug);
+      if (!m) return;
+      conteudo.dataset.slug = slug;
+      conteudo.innerHTML = confirmar
+        ? `<h3>Apagar ${esc(m.titulo)}?</h3><p class="muted">Ela sai das suas músicas. Dá pra pedir de novo depois.</p>
+           <button class="btn danger" data-acao="apagar-sim">Apagar</button><button class="btn soft" data-acao="fechar">Deixa</button>`
+        : `<h3>${esc(m.titulo)}</h3><button class="opt" data-acao="salvar" data-salvar>📲 Salvar vídeo</button>
+           <button class="opt danger" data-acao="apagar">🗑️ Apagar</button>`;
+      folha.hidden = false; abertaEm = Date.now();
+    }
+    let segurando = 0, segurou = false;
+    const lista = document.getElementById("musicas");
+    lista.addEventListener("pointerdown", (e) => {
+      const a = e.target.closest(".cover"); if (!a) return;
+      segurou = false; clearTimeout(segurando);
+      segurando = setTimeout(() => { segurou = true; abrirFolha(a.dataset.slug); }, 550);
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) lista.addEventListener(ev, () => clearTimeout(segurando));
+    lista.addEventListener("contextmenu", (e) => { if (e.target.closest(".cover")) e.preventDefault(); });
+    lista.addEventListener("click", (e) => {
+      if (segurou && e.target.closest(".cover")) { e.preventDefault(); segurou = false; return; }
+      const mais = e.target.closest("[data-mais]");
+      if (mais) { e.preventDefault(); abrirFolha(mais.dataset.mais); }
+    });
+    const salvarPronto = import("/salvar.js");
+    conteudo.addEventListener("click", async (e) => {
+      const acao = e.target.closest("[data-acao]")?.dataset.acao, slug = conteudo.dataset.slug, m = MUSICAS.find((x) => x.slug === slug);
+      if (!acao || !m) return;
+      if (acao === "fechar") return fechar();
+      if (acao === "apagar") return abrirFolha(slug, true);
+      if (acao === "salvar") {
+        const { salvador, nomeDoArquivo } = await salvarPronto;
+        let guia = false; try { guia = localStorage.getItem("vozGuia") === "1"; } catch {}
+        const b = e.target.closest("[data-salvar]");
+        salvador({ rotulo: (t) => { b.textContent = t ?? "📲 Salvar vídeo"; if (t === null) fechar(); }, ocupado: (sim) => (b.disabled = sim), aviso: toast })
+          (`/files/musicas/${slug}/${guia ? "video-comvoz" : "video-karaoke"}.mp4`, nomeDoArquivo(m.titulo, m.artista));
+        return;
+      }
+      if (acao === "apagar-sim") {
+        try {
+          const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}`, { method: "DELETE" });
+          if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
+          MUSICAS = MUSICAS.filter((x) => x.slug !== slug); desenharMusicas(); fechar();
+          toast(`${m.titulo} saiu das suas músicas`);
+        } catch (err) { console.warn("apagar não deu:", err); fechar(); toast(navigator.onLine ? "Não consegui apagar agora 😢" : "Sem internet 📶"); }
+      }
+    });
     try { const v = JSON.parse(localStorage.getItem("vistas")); if (Array.isArray(v)) vistas = new Set(v); } catch {}
     carregar();
     setInterval(carregar, 20000);

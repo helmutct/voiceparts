@@ -73,7 +73,7 @@
     fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => {
       if (!s) return;
       $("titulo").textContent = `${s.title} · ${s.artist}`;
-      nome = `${s.title} - ${s.artist}.mp4`.replace(/[\\/:*?"<>|]/g, "");
+      import("/salvar.js").then(({ nomeDoArquivo }) => (nome = nomeDoArquivo(s.title, s.artist)));
       $("fimtexto").textContent = `Você cantou ${s.title} inteirinha!`;
       document.title = `${s.title} · VOICEPARTS ON STAGE`;
     }).catch(() => {});
@@ -100,6 +100,9 @@
     v.addEventListener("click", () => ($("ctrls").classList.contains("hide") ? mostrar() : v.paused ? tocar() : mostrar()));
     $("ctrls").addEventListener("click", (e) => { if (e.target === $("ctrls")) mostrar(); });
     for (const ev of ["play", "pause"]) v.addEventListener(ev, estado);
+    // 2.11: a primeira vez que toca, a música vai para o começo da lista dela
+    v.addEventListener("play", () => fetch("/api/tocou", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug }) }).catch(() => {}), { once: true });
     v.addEventListener("loadedmetadata", () => ($("total").textContent = mmss(v.duration)));
     v.addEventListener("timeupdate", () => {
       if (!arrastando && v.duration) $("seek").value = Math.round((v.currentTime / v.duration) * 1000);
@@ -110,47 +113,15 @@
     $("seek").addEventListener("change", () => { arrastando = false; if (v.duration) v.currentTime = ($("seek").value / 1000) * v.duration; });
     v.addEventListener("ended", () => { $("fim").hidden = false; $("ctrls").classList.add("hide"); $("bigplay").hidden = true; });
     $("denovo").addEventListener("click", () => { $("fim").hidden = true; v.currentTime = 0; tocar(); });
-    // 2.10: salvar na galeria é o menu de compartilhar do celular com o próprio MP4 (achado na 0.9: no iPhone,
-    // "Salvar vídeo"; no Android, a galeria). O vídeo é baixado inteiro antes; se o celular recusar abrir o menu
-    // porque o download demorou depois do toque, o segundo toque abre na hora, com o arquivo já pronto
-    let pronto = null, nome = `${slug}.mp4`;
+    // 2.10: salvar na galeria (salvar.js, o mesmo do início): o MP4 que está tocando, karaokê ou voz guia
+    let nome = `${slug}.mp4`;
     const botoes = () => document.querySelectorAll("[data-salvar]");
     const rotulo = (t) => botoes().forEach((b) => { b.textContent = t ?? (b.classList.contains("btn") ? "📲 Salvar na galeria" : "📲 Salvar"); });
-    async function baixar(url) {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const total = +r.headers.get("Content-Length") || 0, partes = [], leitor = r.body.getReader();
-      for (let feito = 0; ;) {
-        const { done, value } = await leitor.read();
-        if (done) break;
-        partes.push(value); feito += value.length;
-        if (total) rotulo(`Preparando… ${Math.round((feito / total) * 100)}%`);
-      }
-      return new File(partes, nome, { type: "video/mp4" });
-    }
-    async function salvar() {
-      const url = arquivo(guia);
-      try {
-        if (!pronto || pronto.url !== url) { botoes().forEach((b) => (b.disabled = true)); pronto = { url, file: await baixar(url) }; }
-        botoes().forEach((b) => (b.disabled = false));
-        if (navigator.canShare && navigator.canShare({ files: [pronto.file] })) {
-          await navigator.share({ files: [pronto.file] });
-          rotulo();
-        } else {
-          // sem o menu (computador): o download comum
-          const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(pronto.file), download: nome });
-          a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); rotulo();
-        }
-      } catch (e) {
-        botoes().forEach((b) => (b.disabled = false));
-        if (e.name === "AbortError") return rotulo();               // ela fechou o menu
-        if (e.name === "NotAllowedError" && pronto) return rotulo("Toca de novo para salvar 📲");
-        console.warn("salvar não deu:", e); rotulo();
-        aviso.textContent = navigator.onLine ? "Não consegui salvar agora 😢 — tenta de novo" : "Sem internet 📶"; aviso.hidden = false;
-        setTimeout(() => (aviso.hidden = true), 3500);
-      }
-    }
-    botoes().forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); salvar(); }));
+    const salvarPronto = import("/salvar.js").then(({ salvador }) => salvador({
+      rotulo, ocupado: (sim) => botoes().forEach((b) => (b.disabled = sim)),
+      aviso: (t) => { aviso.textContent = t; aviso.hidden = false; setTimeout(() => (aviso.hidden = true), 3500); },
+    }));
+    botoes().forEach((b) => b.addEventListener("click", async (e) => { e.stopPropagation(); (await salvarPronto)(arquivo(guia), nome); }));
 
     // liga e desliga a voz guia: troca de vídeo e continua do mesmo ponto, tocando ou parado como estava
     $("guia").addEventListener("click", (e) => {

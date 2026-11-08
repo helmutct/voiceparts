@@ -155,12 +155,28 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
 // rotas do celular: só com o cookie do link secreto
 async function appApi(request: Request, env: Env, path: string): Promise<Response> {
   if (path === "/api/musicas" && request.method === "GET") {
-    const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa from musicas order by atualizada desc").all();
+    const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa, tocada from musicas order by coalesce(tocada, atualizada) desc").all();
     const { results: pedidos } = await env.DB.prepare(
       "select id, titulo, artista, estado, etapa, progresso, tentativas, capa from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
+  }
+  // 2.11: ela tocou uma música (a lista mostra as cantadas por último primeiro)
+  if (path === "/api/tocou" && request.method === "POST") {
+    const slug = text((await body(request))?.slug, 120);
+    if (!slug) return bad("sem música");
+    const r = await env.DB.prepare("update musicas set tocada = ? where slug = ?").bind(now(), slug).run();
+    return r.meta.changes ? Response.json({ ok: true }) : notFound();
+  }
+  // 2.11: apagar uma música: sai da biblioteca e os arquivos dela saem da nuvem; dá para pedir de novo depois
+  const apagar = path.match(/^\/api\/musicas\/([a-z0-9-]+)$/);
+  if (apagar && request.method === "DELETE") {
+    const r = await env.DB.prepare("delete from musicas where slug = ?").bind(apagar[1]).run();
+    if (!r.meta.changes) return notFound();
+    const { objects } = await env.FILES.list({ prefix: `musicas/${apagar[1]}/` });
+    if (objects.length) await env.FILES.delete(objects.map((o) => o.key));
+    return Response.json({ ok: true, arquivos: objects.length });
   }
   // 2.5: a busca roda no celular (busca.js); aqui, só o que ela já tem e o que já está a caminho, pelos ids do iTunes
   if (path === "/api/marcas" && request.method === "GET") {
