@@ -148,11 +148,12 @@ def test_lrclib_fora_do_ar_nao_segura_a_fila_e_tenta_de_novo_depois(monkeypatch)
 def test_o_laco_retoma_atualiza_e_pega_pedidos_ate_parar(monkeypatch):
     posted, stop = [], preparador.threading.Event()
     monkeypatch.setattr(preparador, "daily", lambda: posted.append("dia"))
+    monkeypatch.setattr(preparador, "bring_marks", lambda: posted.append("marcas"))
     monkeypatch.setattr(preparador.ytdlp, "daily", lambda force=False: posted.append(f"yt-dlp{' (início)' if force else ''}") and None)
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append(path) or {"retomados": 1})
     monkeypatch.setattr(preparador, "once", lambda: stop.set())
     preparador.loop(stop)
-    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia"]
+    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia", "marcas"]
 
 
 def test_falha_no_preparo_deixa_o_erro_inteiro_no_registro_do_pc(monkeypatch, tmp_path):
@@ -239,3 +240,20 @@ def test_song_json_sem_ajuste_nao_vira_ajustes(monkeypatch):
     _folder()
     monkeypatch.setattr(preparador, "_get_song", lambda slug: {"lines": []})
     assert preparador.fetch_adjustments("grupo-musica") is False and not (config.SONGS / "grupo-musica" / "ajustes.json").exists()
+
+
+def test_marcas_do_ta_estranho_entram_no_historico_e_a_nuvem_fica_sabendo(monkeypatch):
+    # 2.19: o PC traz as marcas; repetir não duplica
+    from app import history
+    marca = {"id": 4, "slug": "grupo-musica", "instante": 61.2, "frase": 12, "texto": "oi", "versao": "abc", "criada": "2026-11-08T14:00:00Z", "trazida": 0}
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"marcas": [marca]}
+    posted = []
+    monkeypatch.setattr(preparador.requests, "get", lambda *a, **k: R())
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
+    assert preparador.bring_marks() == 1 and preparador.bring_marks() == 1
+    assert posted[-1] == ("/api/pc/marcas/trazidas", {"ids": [4]})
+    with history.connect() as db:
+        rows = db.execute("select slug, instante, frase, texto from marcas").fetchall()
+    assert [tuple(r) for r in rows] == [("grupo-musica", 61.2, 12, "oi")]

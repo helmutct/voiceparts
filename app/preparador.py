@@ -257,6 +257,17 @@ def daily() -> None:
         print(f"LRCLIB do dia: tento de novo mais tarde ({e})", flush=True)
 
 
+def bring_marks() -> int:
+    """2.19: as marcas do "Tá estranho" feitas no celular entram no histórico do PC (1.47)"""
+    r = requests.get(f"{BASE}/api/pc/marcas", headers=_headers(), timeout=60)
+    r.raise_for_status()
+    marks = r.json().get("marcas") or []
+    if marks:
+        _post("/api/pc/marcas/trazidas", {"ids": history.record_marks(marks)})
+        print(f"marcas do Tá estranho trazidas: {len(marks)}", flush=True)
+    return len(marks)
+
+
 def loop(stop: threading.Event) -> None:
     # o PC acabou de ligar: o que ficou pela metade volta para a fila na hora (2.4)
     print(f"retomados: {_post('/api/pc/retomar').get('retomados', 0)}", flush=True)
@@ -266,6 +277,7 @@ def loop(stop: threading.Event) -> None:
             if text := ytdlp.daily():
                 print(text, flush=True)
             daily()
+            bring_marks()
             if not once():
                 stop.wait(IDLE_S)
         except requests.RequestException as e:

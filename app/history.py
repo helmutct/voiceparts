@@ -19,7 +19,12 @@ SCHEMA = """create table if not exists execucoes (
     relatorio text not null
 );
 create index if not exists execucoes_quando on execucoes(quando);
-create index if not exists execucoes_slug on execucoes(slug);"""
+create index if not exists execucoes_slug on execucoes(slug);
+-- 2.19: "Tá estranho": o ponto que ela marcou no player (id da nuvem), com a frase daquele momento
+create table if not exists marcas (
+    id integer primary key,
+    slug text not null, instante real not null, frase integer, texto text, versao text, criada text not null
+);"""
 
 
 def connect() -> sqlite3.Connection:
@@ -42,6 +47,14 @@ def record(rep: dict, when: str | None = None) -> None:
                        " values (?,?,?,?,?,?,?,?,?,?,?,?)", row)
     except sqlite3.Error as e:
         print(f"histórico não gravado: {e}", file=sys.stderr)
+
+
+def record_marks(marks: list[dict]) -> list[int]:
+    """guarda as marcas trazidas da nuvem; devolve os ids guardados (marca repetida não duplica)"""
+    with connect() as db:
+        db.executemany("insert or ignore into marcas (id, slug, instante, frase, texto, versao, criada) values (?,?,?,?,?,?,?)",
+                       [(m["id"], m["slug"], m["instante"], m.get("frase"), m.get("texto"), m.get("versao"), m["criada"]) for m in marks])
+    return [m["id"] for m in marks]
 
 
 def import_reports() -> int:

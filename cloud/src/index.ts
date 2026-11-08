@@ -112,6 +112,16 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     const r = await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null, progresso = null where estado = 'preparando'").run();
     return Response.json({ retomados: r.meta.changes });
   }
+  // 2.19: as marcas do "Tá estranho" que o PC ainda não trouxe; depois de gravar no histórico, ele avisa
+  if (path === "/api/pc/marcas" && request.method === "GET") {
+    const { results } = await env.DB.prepare("select * from marcas where trazida = 0 order by id limit 100").all();
+    return Response.json({ marcas: results });
+  }
+  if (path === "/api/pc/marcas/trazidas" && request.method === "POST") {
+    const ids = ((await body(request))?.ids as unknown[] | undefined ?? []).filter((x): x is number => Number.isInteger(x)).slice(0, 100);
+    if (ids.length) await env.DB.prepare(`update marcas set trazida = 1 where id in (${ids.map(() => "?").join(",")})`).bind(...ids).run();
+    return Response.json({ ok: true, trazidas: ids.length });
+  }
   // dá sinal de vida e pega o pedido mais antigo da fila
   if (path === "/api/pc/proximo" && request.method === "POST") {
     await signal(env);
@@ -205,6 +215,24 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const pedido = aberto?.id ?? (await env.DB.prepare(`insert into pedidos (itunes_id, titulo, artista, slug, tipo, capa, criado, atualizado)
       values (?, ?, ?, ?, 'ajuste', ?, ?, ?) returning id`).bind(m.itunes_id ?? 0, m.titulo, m.artista, slug, m.capa, now(), now()).first<{ id: number }>())?.id;
     return Response.json({ ok: true, pedido });
+  }
+  // 2.19: "Tá estranho": o ponto que ela marcou, com a frase daquele momento (do song.json da nuvem) e a versão
+  // do pipeline que fez a música; funciona com o PC desligado, e o PC traz para o histórico quando ligar
+  if (path === "/api/marcas" && request.method === "POST") {
+    const b = await body(request);
+    const slug = text(b?.slug, 120), t = typeof b?.instante === "number" && Number.isFinite(b.instante) && b.instante >= 0 ? b.instante : null;
+    if (!slug || t === null) return bad("marca incompleta");
+    const obj = await env.FILES.get(`musicas/${slug}/song.json`);
+    if (!obj) return notFound();
+    const song = (await obj.json()) as { versao?: string; ajustada_em?: string; lyrics_offset?: number; lines: { start: number; end: number; text: string }[] };
+    // a frase na tela naquele instante (a letra anda com o atraso, 2.8); entre frases, a última que passou
+    const lt = t - (song.lyrics_offset ?? 0);
+    let frase = song.lines.findIndex((l) => lt >= l.start - 0.3 && lt <= l.end + 0.5);
+    if (frase < 0) frase = song.lines.reduce((k, l, i) => (l.start <= lt ? i : k), -1);
+    const versao = [song.versao, song.ajustada_em && `ajustada ${song.ajustada_em}`].filter(Boolean).join("; ") || null;
+    const r = await env.DB.prepare("insert into marcas (slug, instante, frase, texto, versao, criada) values (?, ?, ?, ?, ?, ?) returning id")
+      .bind(slug, t, frase >= 0 ? frase : null, frase >= 0 ? song.lines[frase].text : null, versao, now()).first<{ id: number }>();
+    return Response.json({ ok: true, id: r?.id, frase: frase >= 0 ? frase : null });
   }
   // 2.11: ela tocou uma música (a lista mostra as cantadas por último primeiro)
   if (path === "/api/tocou" && request.method === "POST") {

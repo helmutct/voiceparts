@@ -56,7 +56,8 @@
       <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Pular para um ponto da música">
       <div class="times"><span id="agora">0:00</span><span id="total">0:00</span></div>
       <div class="prow"><button class="pp" id="pp" aria-label="Tocar"></button></div>
-      <div class="togs"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button><button class="tog" data-salvar>📲 Salvar</button></div>
+      <div class="togs"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button><button class="tog" data-salvar>📲 Salvar</button>
+        <button class="tog" id="estranho" style="grid-column:1 / -1">🤔 Tá estranho</button></div>
     </div>
   </div>
   <button class="bigplay" id="bigplay" aria-label="Tocar"><svg width="44" height="44" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></button>
@@ -129,6 +130,22 @@
       aviso: (t) => { aviso.textContent = t; aviso.hidden = false; setTimeout(() => (aviso.hidden = true), 3500); },
     }));
     botoes().forEach((b) => b.addEventListener("click", async (e) => { e.stopPropagation(); (await salvarPronto)(arquivo(guia), nome); }));
+
+    // 2.19: "Tá estranho": um toque marca aquele ponto, sem pedir diagnóstico; a nuvem guarda a frase daquele momento
+    $("estranho").addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const instante = v.currentTime;
+      const falar = (t) => { aviso.textContent = t; aviso.hidden = false; clearTimeout(falar.t); falar.t = setTimeout(() => (aviso.hidden = true), 3000); };
+      try {
+        const r = await fetch("/api/marcas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, instante }) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        falar("Valeu! Vou olhar essa parte 👀");
+      } catch (err) {
+        console.warn("marca não foi:", err);
+        falar(navigator.onLine ? "Não consegui marcar agora 😢 — tenta de novo" : "Sem internet 📶");
+      }
+      mostrar();
+    });
 
     // liga e desliga a voz guia: troca de vídeo e continua do mesmo ponto, tocando ou parado como estava
     $("guia").addEventListener("click", (e) => {

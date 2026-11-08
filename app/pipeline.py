@@ -310,7 +310,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # 5) arquivos do vídeo e o teste da tela
     t = time.time()
     # o vídeo dura o arquivo de áudio medido, não a duração arredondada do YouTube (que cortava o fim, 1.34)
-    song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines}
+    song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines, "versao": rep["versao"]["commit"]}
     # os ajustes dela (2.20) vão por cima do que foi calculado de novo: refazer a música nunca os apaga
     song, adj = ajustes.apply(folder, song)
     if adj:
