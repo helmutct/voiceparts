@@ -156,11 +156,13 @@ def test_o_laco_retoma_atualiza_e_pega_pedidos_ate_parar(monkeypatch):
     monkeypatch.setattr(preparador, "daily", lambda: posted.append("dia"))
     monkeypatch.setattr(preparador, "bring_marks", lambda: posted.append("marcas"))
     monkeypatch.setattr(preparador, "bring_events", lambda: posted.append("eventos"))
+    monkeypatch.setattr(preparador, "bring_theme", lambda: posted.append("tema"))
+    monkeypatch.setattr(preparador, "make_covers", lambda: posted.append("covers"))
     monkeypatch.setattr(preparador.ytdlp, "daily", lambda force=False: posted.append(f"yt-dlp{' (início)' if force else ''}") and None)
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append(path) or {"retomados": 1})
     monkeypatch.setattr(preparador, "once", lambda: stop.set())
     preparador.loop(stop)
-    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia", "marcas", "eventos"]
+    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia", "marcas", "eventos", "tema", "covers"]
 
 
 def test_falha_no_preparo_deixa_o_erro_inteiro_no_registro_do_pc(monkeypatch, tmp_path):
@@ -330,3 +332,33 @@ def test_letra_colada_vai_para_o_pipeline(monkeypatch):
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: {})
     preparador.prepare({**PEDIDO, "tipo": "colar"})
     assert seen == [["--letra-colada", str(config.DATA / "tmp" / "x.txt")]]
+
+
+def test_gravacao_vira_cover_na_nuvem_ou_volta_com_o_motivo(monkeypatch, tmp_path):
+    # 7.2: a gravação que chegou é baixada, montada num processo à parte e o cover sobe; sem a música no PC, o motivo
+    monkeypatch.setattr(preparador.config, "SONGS", tmp_path)
+    (tmp_path / "grupo-musica").mkdir(); (tmp_path / "grupo-musica" / "video-karaoke.mp4").write_bytes(b"v")
+    lista = [{"id": 7, "slug": "grupo-musica", "chave": "gravacoes/grupo-musica/1-video.mp4", "tipo": "video", "inicio_s": None},
+             {"id": 8, "slug": "outra", "chave": "gravacoes/outra/2-microfone.webm", "tipo": "microfone", "inicio_s": 3.5}]
+
+    class R:
+        def __init__(self, url): self.url, self.content = url, b"gravado"
+        def raise_for_status(self): pass
+        def json(self): return {"gravacoes": lista}
+
+    posted, put, ran = [], [], []
+    monkeypatch.setattr(preparador.requests, "get", lambda url, **k: R(url))
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
+    monkeypatch.setattr(preparador, "_put", lambda key, f: put.append((key, f.read())))
+
+    def run(args, **k):
+        ran.append(args[3:])
+        (tmp_path / "grupo-musica" / "covers" / "1-video-cover.mp4").write_bytes(b"cover")
+        return preparador.subprocess.CompletedProcess(args, 0, '{"inicio_na_musica_s": 54.77}', "")
+    monkeypatch.setattr(preparador.subprocess, "run", run)
+    assert preparador.make_covers() == 1
+    assert (tmp_path / "grupo-musica" / "covers" / "1-video.mp4").read_bytes() == b"gravado"
+    assert ran == [[str(tmp_path / "grupo-musica"), str(tmp_path / "grupo-musica" / "covers" / "1-video.mp4"), "video"]]
+    assert put == [("gravacoes/grupo-musica/1-video-cover.mp4", b"cover")]
+    assert posted == [("/api/pc/gravacoes/7/montada", {"cover": "gravacoes/grupo-musica/1-video-cover.mp4"}),
+                      ("/api/pc/gravacoes/8/montada", {"erro": "a música não está pronta neste computador"})]

@@ -159,6 +159,20 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     return Response.json({ ok: true, trazidos: ids.length });
   }
   // 2.19: as marcas do "Tá estranho" que o PC ainda não trouxe; depois de gravar no histórico, ele avisa
+  // 7.2: as gravações que o PC ainda não montou, e o cover (ou o erro) que ele devolve
+  if (path === "/api/pc/gravacoes" && request.method === "GET") {
+    const { results } = await env.DB.prepare("select id, slug, chave, tipo, formato, inicio_s from gravacoes where montada is null order by id").all();
+    return Response.json({ gravacoes: results });
+  }
+  const montada = path.match(/^\/api\/pc\/gravacoes\/(\d+)\/montada$/);
+  if (montada && request.method === "POST") {
+    const b = await body(request);
+    const cover = text(b?.cover, 300), erro = text(b?.erro, 300);
+    if (!cover && !erro) return bad("sem cover e sem erro");
+    if (cover && !cover.startsWith("gravacoes/")) return bad("cover fora das gravações");
+    const r = await env.DB.prepare("update gravacoes set montada = ?, cover = ?, erro = ? where id = ?").bind(now(), cover, erro, Number(montada[1])).run();
+    return r.meta.changes ? Response.json({ ok: true }) : notFound();
+  }
   // 5.2: o tema escolhido, para o próximo vídeo
   if (path === "/api/pc/tema" && request.method === "GET") return Response.json({ tema: await temaAtual(env) });
   if (path === "/api/pc/marcas" && request.method === "GET") {
@@ -407,15 +421,15 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   }
   if (path === "/api/gravacoes" && request.method === "GET") {
     const slug = text(new URL(request.url).searchParams.get("musica"), 120);
-    const { results } = await env.DB.prepare("select id, slug, chave, tipo, formato, tamanho, inicio_s, criado, montada from gravacoes where ? is null or slug = ? order by id desc")
+    const { results } = await env.DB.prepare("select id, slug, chave, tipo, formato, tamanho, inicio_s, criado, montada, cover, erro from gravacoes where ? is null or slug = ? order by id desc")
       .bind(slug, slug).all();
     return Response.json({ gravacoes: results });
   }
   const gravacao = path.match(/^\/api\/gravacoes\/(\d+)$/);
   if (gravacao && request.method === "DELETE") {
-    const g = await env.DB.prepare("select chave from gravacoes where id = ?").bind(Number(gravacao[1])).first<{ chave: string }>();
+    const g = await env.DB.prepare("select chave, cover from gravacoes where id = ?").bind(Number(gravacao[1])).first<{ chave: string; cover: string | null }>();
     if (!g) return notFound();
-    await env.FILES.delete(g.chave);
+    await env.FILES.delete(g.cover ? [g.chave, g.cover] : g.chave);
     await env.DB.prepare("delete from gravacoes where id = ?").bind(Number(gravacao[1])).run();
     return Response.json({ ok: true });
   }

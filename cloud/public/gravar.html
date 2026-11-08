@@ -49,6 +49,7 @@
       <label class="btn soft" for="arquivo" style="cursor:pointer">📤 Enviar um vídeo</label>
       <input id="arquivo" type="file" accept="video/*" hidden>
     </section>
+    <section class="card" id="covers" hidden style="gap:12px"><h3>🎬 Seus covers</h3><div id="lista" style="display:flex;flex-direction:column;gap:12px"></div></section>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <script>
@@ -109,10 +110,25 @@
         if (!r.ok) throw new Error(d.erro || r.status);
         G.enviada = d;
         toast("Chegou! ✨ O computador monta o seu cover");
+        covers();
       } catch (e) {
         toast(String(e.message) === "grande demais" ? "Esse vídeo é grande demais 😢 — tenta um mais curto" : navigator.onLine ? "Não consegui enviar agora 😢 — tenta de novo" : "Sem internet 📶");
       }
     }
+    // 7.2: os covers desta música: o PC monta e devolve; enquanto algum está montando, confere de novo a cada 10 s
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    async function covers() {
+      clearTimeout(covers.t);
+      let lista = [];
+      try { lista = (await (await fetch(`/api/gravacoes?musica=${encodeURIComponent(slug)}`, { cache: "no-store" })).json()).gravacoes || []; } catch { return; }
+      $("covers").hidden = !lista.length;
+      $("lista").innerHTML = lista.map((g) => g.cover
+        ? `<video controls playsinline preload="metadata" data-cover="${g.id}" src="/files/${esc(g.cover)}" style="width:100%;border-radius:14px;background:#000"></video>`
+        : g.erro ? `<p class="muted" data-cover="${g.id}">Esse não deu para montar 😢 — grava de novo?</p>`
+        : `<p class="muted" data-cover="${g.id}">Montando o seu cover… ⏳ (fica pronto quando o computador estiver ligado)</p>`).join("");
+      if (lista.some((g) => !g.cover && !g.erro)) covers.t = setTimeout(covers, 10000);
+    }
+    covers();
     $("enviar").addEventListener("click", () => G.blob && enviar(G.blob, G.tipo, G.inicio));
     $("arquivo").addEventListener("change", () => { const f = $("arquivo").files[0]; if (f) enviar(f, "video", null); $("arquivo").value = ""; });
   </script>

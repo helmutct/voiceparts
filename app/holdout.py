@@ -56,15 +56,20 @@ HOLDOUT_D = [("sorteio coreano", q, t) for q, t in (
 LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json"), "C": (HOLDOUT_C, "holdout_c.json"), "D": (HOLDOUT_D, "holdout_d.json")}
 
 
+def python_exe() -> tuple[str, int]:
+    """o Python para um processo filho, e as opções dele: sem janela (2.13, o preparador roda com pythonw): o filho
+    ganha um console escondido, e o ffmpeg e o Remotion usam o dele; com pythonw no filho, cada um abria uma janela preta"""
+    exe = sys.executable
+    if os.path.basename(exe).lower() == "pythonw.exe":
+        return os.path.join(os.path.dirname(exe), "python.exe"), subprocess.CREATE_NO_WINDOW
+    return exe, 0
+
+
 def run_isolated(q: str, itunes_id: int | None = None, video: bool = False, on_line=None, extra: list | None = None) -> dict:
     """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas.
     Com `itunes_id`, a faixa escolhida no card, o mesmo caminho do app (1.49). `on_line` recebe cada linha
     enquanto a música roda (as etapas, 2.4)"""
-    # sem janela (2.13, o preparador roda com pythonw): o pipeline ganha um console escondido, e o ffmpeg e o
-    # Remotion usam o dele; com pythonw no pipeline, cada um abria uma janela preta
-    exe, flags = sys.executable, 0
-    if os.path.basename(exe).lower() == "pythonw.exe":
-        exe, flags = os.path.join(os.path.dirname(exe), "python.exe"), subprocess.CREATE_NO_WINDOW
+    exe, flags = python_exe()
     args = [exe, "-m", "app.pipeline", q] + (["--itunes-id", str(itunes_id)] if itunes_id else []) + (["--video"] if video else []) + list(extra or [])
     # os erros vão para um arquivo: as barras de progresso enchem o pipe e travariam a leitura da saída
     with tempfile.TemporaryFile() as err:

@@ -7,14 +7,16 @@ uso: uv run python -m app.preparador                  (fica esperando pedidos)
 """
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import requests
 
 from . import config, history, lrclib_diario, motivo, tema, ytdlp
-from .holdout import run_isolated
+from .holdout import python_exe, run_isolated
 from .song import load as load_song
 
 BASE = "https://app.voiceparts.workers.dev"
@@ -332,6 +334,41 @@ def bring_theme() -> str:
     return theme
 
 
+def make_covers() -> int:
+    """7.2: as gravações do "Gravar meu cover" que chegaram: baixa, monta o cover num processo à parte (a separação
+    usa a GPU, e a memória volta ao sistema no fim) e devolve o MP4 à nuvem; o que não deu volta com o motivo"""
+    r = requests.get(f"{BASE}/api/pc/gravacoes", headers=_headers(), timeout=60)
+    r.raise_for_status()
+    done = 0
+    for g in r.json().get("gravacoes") or []:
+        folder = config.SONGS / g["slug"]
+        if not (folder / "video-karaoke.mp4").exists():
+            _post(f"/api/pc/gravacoes/{g['id']}/montada", {"erro": "a música não está pronta neste computador"})
+            continue
+        covers = folder / "covers"; covers.mkdir(exist_ok=True)
+        rec = covers / Path(g["chave"]).name
+        got = requests.get(f"{BASE}/files/{g['chave']}", timeout=600, cookies={"aos": os.environ["APP_ACCESS_KEY"]}, headers={"User-Agent": config.USER_AGENT})
+        got.raise_for_status()
+        rec.write_bytes(got.content)
+        exe, flags = python_exe()
+        args = [exe, "-m", "app.cover", str(folder), str(rec), g["tipo"]] + ([str(g["inicio_s"])] if g["inicio_s"] is not None else [])
+        p = subprocess.run(args, cwd=config.ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8"}, creationflags=flags)
+        out = covers / f"{rec.stem}-cover.mp4"
+        if p.returncode or not out.exists():
+            print(f"cover {g['id']} não montou: {p.stderr[-500:]}", flush=True)
+            _post(f"/api/pc/gravacoes/{g['id']}/montada", {"erro": "não consegui montar"})
+            continue
+        key = f"gravacoes/{g['slug']}/{out.name}"
+        with out.open("rb") as f:
+            _put(key, f)
+        _post(f"/api/pc/gravacoes/{g['id']}/montada", {"cover": key})
+        result = next((line for line in reversed(p.stdout.splitlines()) if line.startswith("{")), "{}")
+        print(f"cover montado: {g['slug']} {result}", flush=True)
+        done += 1
+    return done
+
+
 def bring_events() -> int:
     """2.24: o que ela fez no celular entra no histórico do PC (1.47), ligado à música e à versão"""
     r = requests.get(f"{BASE}/api/pc/eventos", headers=_headers(), timeout=60)
@@ -355,6 +392,7 @@ def loop(stop: threading.Event) -> None:
             bring_marks()
             bring_events()
             bring_theme()
+            make_covers()
             if not once():
                 stop.wait(IDLE_S)
         except requests.RequestException as e:
