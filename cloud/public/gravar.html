@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* 7.1: gravar o cover. Com fone, o karaokê toca aqui e o app grava o microfone (e a câmera, se ela quiser); ou ela
+       grava com a câmera do celular, com o karaokê em voz alta, e envia o vídeo. A gravação vai para a nuvem (R2) */
+    #karaoke { width: 100%; aspect-ratio: 9 / 16; max-height: 52dvh; border-radius: 18px; background: #000; object-fit: contain; }
+    #eu { position: absolute; right: 10px; bottom: 10px; width: 28%; aspect-ratio: 9 / 16; border-radius: 12px; object-fit: cover; background: #000; transform: scaleX(-1); }
+    .palco { position: relative; }
+    .rec { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; color: #ff5c7a; }
+    .rec i { width: 12px; height: 12px; border-radius: 50%; background: #ff5c7a; animation: pisca 1s infinite; }
+    @keyframes pisca { 50% { opacity: .25; } }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+      <div style="min-width:0"><div class="brand">GRAVAR MEU COVER</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <div class="palco"><video id="karaoke" playsinline preload="auto"></video><video id="eu" playsinline muted hidden></video></div>
+
+    <section class="card" id="inicio" style="gap:10px">
+      <h3>🎧 Põe o fone e canta junto</h3>
+      <p class="muted">O karaokê toca no fone e eu gravo só a sua voz.</p>
+      <div class="two"><button class="btn" id="voz">🎤 Só a voz</button><button class="btn soft" id="camera">🎥 Com a câmera</button></div>
+    </section>
+    <section class="card" id="gravando" hidden style="gap:10px">
+      <span class="rec"><i></i> Gravando… <span id="tempo">0:00</span></span>
+      <button class="btn danger" id="parar">⏹ Parar</button>
+    </section>
+    <section class="card" id="pronta" hidden style="gap:10px">
+      <h3>Ficou assim 👇</h3>
+      <audio id="ouvir" controls style="width:100%"></audio>
+      <button class="btn" id="enviar">✨ Usar esta</button>
+      <button class="btn soft" id="denovo">↩️ Gravar de novo</button>
+    </section>
+    <section class="card" style="gap:10px">
+      <h3>📱 Gravou com a câmera do celular?</h3>
+      <p class="muted">Com o karaokê tocando em voz alta. Manda o vídeo aqui.</p>
+      <label class="btn soft" for="arquivo" style="cursor:pointer">📤 Enviar um vídeo</label>
+      <input id="arquivo" type="file" accept="video/*" hidden>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const slug = new URLSearchParams(location.search).get("musica");
+    const toast = (t, ms = 3500) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), ms); };
+    const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+    const k = $("karaoke");
+    $("voltar").href = `/video?musica=${encodeURIComponent(slug)}`;
+    k.src = `/files/musicas/${encodeURIComponent(slug)}/video-karaoke.mp4`;
+    fetch(`/files/musicas/${encodeURIComponent(slug)}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => s && ($("titulo").textContent = `${s.title} · ${s.artist}`)).catch(() => {});
+
+    // o formato que este celular grava: webm/opus no Android e no PC, mp4 no iPhone
+    const formato = (camera) => (camera ? ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"] : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"])
+      .find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+    const G = (window.cover = { blob: null, inicio: null, tipo: null, enviada: null });
+    let rec = null, stream = null, relogio = 0;
+
+    async function gravar(camera) {
+      try {
+        // sem o tratamento de chamada (eco, ruído, volume automático): estragam a voz cantada
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          video: camera ? { facingMode: "user", width: 720, height: 1280 } : false });
+      } catch (e) {
+        return toast(e.name === "NotAllowedError" ? "Preciso do microfone 🎤 — libera nas permissões e tenta de novo" : "Não achei o microfone 😢");
+      }
+      if (camera) { $("eu").srcObject = stream; $("eu").hidden = false; $("eu").play().catch(() => {}); }
+      const tipo = formato(camera), partes = [];
+      rec = new MediaRecorder(stream, { mimeType: tipo || undefined, audioBitsPerSecond: 128000, videoBitsPerSecond: camera ? 2500000 : undefined });
+      rec.ondataavailable = (e) => e.data.size && partes.push(e.data);
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop()); $("eu").hidden = true; k.pause(); clearInterval(relogio);
+        G.blob = new Blob(partes, { type: (rec.mimeType || tipo || "audio/webm").split(";")[0] });
+        $("ouvir").src = URL.createObjectURL(G.blob);
+        $("gravando").hidden = true; $("pronta").hidden = false;
+      };
+      G.tipo = camera ? "camera" : "microfone";
+      k.currentTime = 0;
+      rec.onstart = () => { G.inicio = k.currentTime; k.play().catch(() => {}); };
+      rec.start(1000);
+      $("inicio").hidden = true; $("gravando").hidden = false;
+      const t0 = Date.now();
+      relogio = setInterval(() => ($("tempo").textContent = mmss((Date.now() - t0) / 1000)), 500);
+    }
+    $("voz").addEventListener("click", () => gravar(false));
+    $("camera").addEventListener("click", () => gravar(true));
+    $("parar").addEventListener("click", () => rec?.state === "recording" && rec.stop());
+    k.addEventListener("ended", () => rec?.state === "recording" && rec.stop());
+    $("denovo").addEventListener("click", () => { $("pronta").hidden = true; $("inicio").hidden = false; G.blob = null; });
+
+    async function enviar(blob, tipo, inicio) {
+      toast("Enviando… 📤", 60000);
+      try {
+        const q = new URLSearchParams({ musica: slug, tipo });
+        if (inicio !== null && inicio !== undefined) q.set("inicio", String(inicio));
+        const r = await fetch(`/api/gravacoes?${q}`, { method: "POST", headers: { "Content-Type": blob.type || "application/octet-stream" }, body: blob });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.erro || r.status);
+        G.enviada = d;
+        toast("Chegou! ✨ O computador monta o seu cover");
+      } catch (e) {
+        toast(String(e.message) === "grande demais" ? "Esse vídeo é grande demais 😢 — tenta um mais curto" : navigator.onLine ? "Não consegui enviar agora 😢 — tenta de novo" : "Sem internet 📶");
+      }
+    }
+    $("enviar").addEventListener("click", () => G.blob && enviar(G.blob, G.tipo, G.inicio));
+    $("arquivo").addEventListener("change", () => { const f = $("arquivo").files[0]; if (f) enviar(f, "video", null); $("arquivo").value = ""; });
+  </script>
+</body>
+</html>

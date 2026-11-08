@@ -125,6 +125,11 @@ async function signal(env: Env): Promise<void> {
 }
 
 // rotas do PC: só com o segredo de envio
+// 7.1: as gravações para o cover: a voz gravada no app, ou um vídeo da câmera do celular. O limite fica abaixo dos
+// 100 MB que o Worker aceita num pedido (3 min de câmera a 2,5 Mbit/s dão ~56 MB)
+const GRAVACAO_TIPOS = ["microfone", "camera", "video"];
+const GRAVACAO_MAX = 95 * 1024 * 1024;
+
 // 5.2: os temas do vídeo (os mesmos de video/src/temas.ts; o teste confere)
 export const TEMAS = ["classico", "neon", "pastel"];
 async function temaAtual(env: Env): Promise<string> {
@@ -381,6 +386,38 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     await env.DB.prepare("insert into config (chave, valor, atualizado) values ('tema', ?, ?) on conflict(chave) do update set valor = excluded.valor, atualizado = excluded.atualizado")
       .bind(t, now()).run();
     return Response.json({ ok: true, tema: t });
+  }
+  // 7.1: as gravações para o cover. O corpo é o próprio arquivo (a voz gravada no app, ou um vídeo do celular)
+  if (path === "/api/gravacoes" && request.method === "POST") {
+    const q = new URL(request.url).searchParams;
+    const slug = text(q.get("musica"), 120), tipo = q.get("tipo"), inicio = q.get("inicio");
+    const formato = (request.headers.get("Content-Type") ?? "").split(";")[0].trim();
+    if (!slug || !tipo || !GRAVACAO_TIPOS.includes(tipo)) return bad("gravação sem música ou sem tipo");
+    if (!/^(audio|video)\/[\w.+-]+$/.test(formato)) return bad("não é áudio nem vídeo");
+    const tamanho = Number(request.headers.get("Content-Length") ?? 0);
+    if (tamanho > GRAVACAO_MAX) return Response.json({ erro: "grande demais" }, { status: 413 });
+    if (!(await env.FILES.head(`musicas/${slug}/song.json`))) return notFound();
+    const ext = { "audio/webm": "webm", "video/webm": "webm", "audio/mp4": "m4a", "video/mp4": "mp4", "video/quicktime": "mov", "audio/ogg": "ogg", "audio/wav": "wav" }[formato] ?? "bin";
+    const chave = `gravacoes/${slug}/${Date.now()}-${tipo}.${ext}`;
+    const obj = await env.FILES.put(chave, request.body, { httpMetadata: { contentType: formato } });
+    if (!obj || obj.size === 0) { await env.FILES.delete(chave); return bad("gravação vazia"); }
+    const r = await env.DB.prepare("insert into gravacoes (slug, chave, tipo, formato, tamanho, inicio_s, criado) values (?, ?, ?, ?, ?, ?, ?)")
+      .bind(slug, chave, tipo, formato, obj.size, inicio !== null && Number.isFinite(Number(inicio)) ? Number(inicio) : null, now()).run();
+    return Response.json({ ok: true, id: r.meta.last_row_id, chave, tamanho: obj.size });
+  }
+  if (path === "/api/gravacoes" && request.method === "GET") {
+    const slug = text(new URL(request.url).searchParams.get("musica"), 120);
+    const { results } = await env.DB.prepare("select id, slug, chave, tipo, formato, tamanho, inicio_s, criado, montada from gravacoes where ? is null or slug = ? order by id desc")
+      .bind(slug, slug).all();
+    return Response.json({ gravacoes: results });
+  }
+  const gravacao = path.match(/^\/api\/gravacoes\/(\d+)$/);
+  if (gravacao && request.method === "DELETE") {
+    const g = await env.DB.prepare("select chave from gravacoes where id = ?").bind(Number(gravacao[1])).first<{ chave: string }>();
+    if (!g) return notFound();
+    await env.FILES.delete(g.chave);
+    await env.DB.prepare("delete from gravacoes where id = ?").bind(Number(gravacao[1])).run();
+    return Response.json({ ok: true });
   }
   // 2.27: o Teste do papai: o resultado de cada passo do roteiro, por aparelho; e o que já foi marcado
   if (path === "/api/teste-papai" && request.method === "POST") {

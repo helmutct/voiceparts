@@ -74,6 +74,7 @@
     <div class="card" id="conferir" hidden><span class="eyebrow" style="color:var(--accent);font-weight:900">👀 só se quiser</span><h3>Me ajuda a conferir?</h3>
       <p class="muted">Tem umas partinhas que eu não tenho certeza se ficaram no tempo. Leva 1 minutinho.</p><a class="btn" id="conferir-ir" href="#">Bora!</a></div>
     <button class="btn soft salvar" data-salvar>📲 Salvar na galeria</button>
+    <a class="btn soft" id="cover" href="#">🎤 Gravar meu cover</a>
     <div class="btns"><button class="btn soft" id="denovo">Cantar de novo</button><a class="btn" href="/#buscar">Outra música</a></div>
   </section>
   <p id="aviso" role="status" hidden></p>
@@ -93,6 +94,8 @@
     }).catch(() => {});
     // 2.8: o "⋯" abre os Ajustes da música
     $("mais").href = `/ajustes?musica=${encodeURIComponent(slug)}`;
+    // 7.1: gravar o cover desta música
+    $("cover").href = `/gravar?musica=${encodeURIComponent(slug)}`;
     // o nome da música, do song.json que já está na nuvem
     fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => {
       if (!s) return;
