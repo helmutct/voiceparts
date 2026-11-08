@@ -23,8 +23,9 @@
     .pbottom { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: rgba(16, 11, 31, .82); }
     .times { display: flex; justify-content: space-between; font-weight: 800; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .seek { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); background: none; }
-    .prow { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center; gap: 10px; }
-    .tog { justify-self: start; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+    .prow { display: flex; justify-content: center; }
+    .togs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tog { min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
       color: var(--text); font-weight: 900; font-size: 16px; }
     .tog[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 25%, var(--surface)); }
     .pp { width: 64px; height: 64px; border: 0; border-radius: 50%; background: var(--text); color: var(--ink); display: grid; place-items: center; }
@@ -47,13 +48,15 @@
     <div class="pbottom">
       <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Pular para um ponto da música">
       <div class="times"><span id="agora">0:00</span><span id="total">0:00</span></div>
-      <div class="prow"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button><button class="pp" id="pp" aria-label="Tocar"></button><span></span></div>
+      <div class="prow"><button class="pp" id="pp" aria-label="Tocar"></button></div>
+      <div class="togs"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button><button class="tog" data-salvar>📲 Salvar</button></div>
     </div>
   </div>
   <button class="bigplay" id="bigplay" aria-label="Tocar"><svg width="44" height="44" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></button>
   <section class="end" id="fim" hidden>
     <h2>Daebak! 🎉</h2>
     <p id="fimtexto">Você cantou a música inteirinha!</p>
+    <button class="btn soft salvar" data-salvar>📲 Salvar na galeria</button>
     <div class="btns"><button class="btn soft" id="denovo">Cantar de novo</button><a class="btn" href="/#buscar">Outra música</a></div>
   </section>
   <p id="aviso" role="status" hidden></p>
@@ -70,6 +73,7 @@
     fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => {
       if (!s) return;
       $("titulo").textContent = `${s.title} · ${s.artist}`;
+      nome = `${s.title} - ${s.artist}.mp4`.replace(/[\\/:*?"<>|]/g, "");
       $("fimtexto").textContent = `Você cantou ${s.title} inteirinha!`;
       document.title = `${s.title} · VOICEPARTS ON STAGE`;
     }).catch(() => {});
@@ -106,6 +110,48 @@
     $("seek").addEventListener("change", () => { arrastando = false; if (v.duration) v.currentTime = ($("seek").value / 1000) * v.duration; });
     v.addEventListener("ended", () => { $("fim").hidden = false; $("ctrls").classList.add("hide"); $("bigplay").hidden = true; });
     $("denovo").addEventListener("click", () => { $("fim").hidden = true; v.currentTime = 0; tocar(); });
+    // 2.10: salvar na galeria é o menu de compartilhar do celular com o próprio MP4 (achado na 0.9: no iPhone,
+    // "Salvar vídeo"; no Android, a galeria). O vídeo é baixado inteiro antes; se o celular recusar abrir o menu
+    // porque o download demorou depois do toque, o segundo toque abre na hora, com o arquivo já pronto
+    let pronto = null, nome = `${slug}.mp4`;
+    const botoes = () => document.querySelectorAll("[data-salvar]");
+    const rotulo = (t) => botoes().forEach((b) => { b.textContent = t ?? (b.classList.contains("btn") ? "📲 Salvar na galeria" : "📲 Salvar"); });
+    async function baixar(url) {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const total = +r.headers.get("Content-Length") || 0, partes = [], leitor = r.body.getReader();
+      for (let feito = 0; ;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        partes.push(value); feito += value.length;
+        if (total) rotulo(`Preparando… ${Math.round((feito / total) * 100)}%`);
+      }
+      return new File(partes, nome, { type: "video/mp4" });
+    }
+    async function salvar() {
+      const url = arquivo(guia);
+      try {
+        if (!pronto || pronto.url !== url) { botoes().forEach((b) => (b.disabled = true)); pronto = { url, file: await baixar(url) }; }
+        botoes().forEach((b) => (b.disabled = false));
+        if (navigator.canShare && navigator.canShare({ files: [pronto.file] })) {
+          await navigator.share({ files: [pronto.file] });
+          rotulo();
+        } else {
+          // sem o menu (computador): o download comum
+          const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(pronto.file), download: nome });
+          a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); rotulo();
+        }
+      } catch (e) {
+        botoes().forEach((b) => (b.disabled = false));
+        if (e.name === "AbortError") return rotulo();               // ela fechou o menu
+        if (e.name === "NotAllowedError" && pronto) return rotulo("Toca de novo para salvar 📲");
+        console.warn("salvar não deu:", e); rotulo();
+        aviso.textContent = navigator.onLine ? "Não consegui salvar agora 😢 — tenta de novo" : "Sem internet 📶"; aviso.hidden = false;
+        setTimeout(() => (aviso.hidden = true), 3500);
+      }
+    }
+    botoes().forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); salvar(); }));
+
     // liga e desliga a voz guia: troca de vídeo e continua do mesmo ponto, tocando ou parado como estava
     $("guia").addEventListener("click", (e) => {
       e.stopPropagation();
