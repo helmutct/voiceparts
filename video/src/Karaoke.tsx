@@ -18,7 +18,7 @@ const fontsReady = (song: Song, T: Tema) => typeof document === "undefined" ? Pr
 ]);
 const familias = (...f: string[]) => f.map((x) => `"${x}"`).join(", ");
 
-import { currentLine, showTime, wordProgress, type Line } from "./timing";
+import { currentLine, danceBreak, showTime, wordProgress, type Line } from "./timing";
 
 // 5.11: a troca de frase, em 0,27 s: a atual sai subindo na primeira metade, e a próxima sobe para o lugar na segunda
 // (as duas juntas se sobrepunham e embaralhavam o texto)
@@ -148,6 +148,10 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl, tem
   const entrou = i >= 0 ? showTime(song.lines, i) : -Infinity;
   const k = Math.min(1, Math.max(0, (t - entrou) / TROCA_S));
   const saindo = i > 0 && k < 1 && currentLine(song.lines, entrou - 0.01) === i - 1 ? song.lines[i - 1] : undefined;
+  // 5.5: na pausa longa no meio da música, "DANCE BREAK" no lugar da letra, pulsando duas vezes por segundo
+  const db = i < 0 ? danceBreak(song.lines, t) : undefined;
+  const dbOpacity = db ? Math.min(1, (t - db[0]) / 0.3, (db[1] - t) / 0.3) : 0;
+  const pulso = 1 + 0.06 * Math.max(0, Math.sin(2 * Math.PI * 2 * t));
 
   return (
     <AbsoluteFill style={{ backgroundColor: T.base, color: T.texto }}>
@@ -176,6 +180,14 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl, tem
           <div data-check="next" style={{ marginTop: 56, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 46, opacity: 0.5, textShadow: outline }}>{next.rom}</div>
         )}
       </div>
+
+      {db && (
+        <div data-check="dance" style={{ position: "absolute", top: 760, left: 70, right: 180, opacity: dbOpacity, transform: `scale(${pulso})`,
+          transformOrigin: "left center", fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 110, lineHeight: 1,
+          letterSpacing: 4, color: T.cheio, textShadow: T.brilho ?? outline }}>
+          DANCE<br />BREAK
+        </div>
+      )}
 
       <div style={{ position: "absolute", left: 70, right: 180, bottom: 470, height: 6, borderRadius: 3, background: "rgba(255,255,255,.25)" }}>
         <div style={{ width: `${(frame / durationInFrames) * 100}%`, height: "100%", borderRadius: 3, background: T.cheio }} />

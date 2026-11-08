@@ -132,3 +132,16 @@ def test_voz_guia_tem_um_quinto_da_voz_e_o_karaoke_nenhuma(tmp_path):
     assert media_check.GUIDE_RANGE[0] <= guia <= media_check.GUIDE_RANGE[1] and abs(guia - media_check.GUIDE_VOICE) < 0.05, guia
     assert abs(media_check.voice_ratio(tmp_path / "karaoke.m4a", fi, fv, seconds=8)) < media_check.NO_VOICE_MAX
     assert media_check.voice_ratio(tmp_path / "original.m4a", fi, fv, seconds=8) > 0.8
+
+
+def test_dance_break_only_where_nobody_sings(tmp_path):
+    """5.5: pausa de 8 s sem voz é dance break; com voz (letra faltando) não é; pausa curta não é"""
+    import soundfile as sf
+    sr = 8000
+    voice = lambda s: 0.3 * np.sin(2 * np.pi * 220 * np.arange(int(s * sr)) / sr)
+    quiet = lambda s: np.zeros(int(s * sr))
+    # 0–5 canta | 5–15 pausa sem voz | 15–20 canta | 20–30 pausa com voz | 30–35 canta | 35–40 pausa curta | 40–45 canta
+    sf.write(tmp_path / "v.flac", np.concatenate([voice(5), quiet(10), voice(5), voice(10), voice(5), quiet(5), voice(5)]), sr)
+    lines = [{"start": a, "end": a + 5} for a in (0, 15, 30, 40)]
+    assert media_check.dance_breaks(lines, tmp_path / "v.flac") == [0]
+    assert media_check.dance_breaks(lines[:1], tmp_path / "v.flac") == []

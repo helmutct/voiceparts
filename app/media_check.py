@@ -139,6 +139,29 @@ def pcm(path, sr: int = 16000) -> np.ndarray:
     return np.frombuffer(raw, np.float32)
 
 
+# 5.5: o dance break: uma pausa de 8 s ou mais entre duas frases em que ninguém canta. A voz separada na pausa, em
+# relação à da frase anterior, mede isso: nas pausas de verdade fica entre 0 e ~0,3; onde a letra está faltando (alguém
+# canta e a letra não tem), de 0,8 a 2,5 (medido nas 100 músicas da biblioteca e do teste). Abaixo de 0,5, é dance break
+DANCE_BREAK_S = 8.0
+DANCE_VOICE_MAX = 0.5
+
+
+def dance_breaks(lines: list[dict], vocals, sr: int = 8000) -> list[int]:
+    """as frases depois das quais vem um dance break (o índice da frase anterior à pausa)"""
+    gaps = [i for i in range(len(lines) - 1) if lines[i + 1]["start"] - lines[i].get("sungEnd", lines[i]["end"]) >= DANCE_BREAK_S]
+    if not gaps:
+        return []
+    v = pcm(vocals, sr)
+    rms = lambda a, b: float(np.sqrt(np.mean(np.square(v[int(a * sr): int(b * sr)])))) if b > a and int(a * sr) < len(v) else 0.0
+    out = []
+    for i in gaps:
+        end = lines[i].get("sungEnd", lines[i]["end"])
+        sung, pause = rms(lines[i]["start"], end), rms(end + 1, lines[i + 1]["start"] - 1)
+        if sung > 0 and pause / sung < DANCE_VOICE_MAX:
+            out.append(i)
+    return out
+
+
 def voice_ratio(got, inst, vocals, sr: int = 16000, seconds: float = 60.0, max_lag_s: float = 0.1) -> float:
     """quanto de voz o som `got` tem para cada parte de instrumental: o melhor ajuste got ≈ a·inst + b·voz, num
     trecho do meio, depois de alinhar (a compressão e o render atrasam alguns ms). Devolve b/a: 0 sem voz,

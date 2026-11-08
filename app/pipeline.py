@@ -399,6 +399,11 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         fundo = mv.prepare(folder, pub, song["artist"], song["title"], song["duration"])
     except (net.Unavailable, subprocess.CalledProcessError) as e:
         fundo = {"usa": False, "motivo": str(e)[:120]}
+    # 5.5: as pausas longas em que ninguém canta viram "DANCE BREAK" no vídeo
+    for l in song["lines"]:
+        l.pop("dance_break", None)
+    for i in media_check.dance_breaks(song["lines"], folder / "vocals.flac"):
+        song["lines"][i]["dance_break"] = True
     song.pop("fundo", None); song.pop("mv_offset", None)
     if fundo["usa"]:
         song["fundo"], song["mv_offset"] = "mv", fundo["offset_s"]

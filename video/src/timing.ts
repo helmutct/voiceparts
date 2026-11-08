@@ -16,6 +16,8 @@ export type Line = {
   hasHangul: boolean;
   // sincronia sem duas provas: sem medida por palavra, a frase acende inteira
   duvidosa?: boolean;
+  // 5.5: depois desta frase vem um dance break (o pipeline mediu que ninguém canta na pausa)
+  dance_break?: boolean;
 };
 
 // o destaque vem um pouco antes da voz: o olho lê antes de cantar
@@ -52,6 +54,22 @@ export function currentLine(lines: Line[], t: number): number {
     if (nextStart - end >= LONG_GAP && t > end + HIDE_AFTER) return -1;
   }
   return idx;
+}
+
+// 5.5: numa pausa de DANCE_BREAK_S ou mais entre duas frases (no meio da música, não na introdução nem no fim) em que
+// ninguém canta (marcada pelo pipeline, que mede a voz), o "DANCE BREAK" ocupa o lugar da letra: do momento em que a
+// frase anterior sai até a próxima entrar
+export const DANCE_BREAK_S = 8;
+
+// [início, fim] do dance break em que `t` está, ou undefined
+export function danceBreak(lines: Line[], t: number): [number, number] | undefined {
+  for (let i = 0; i + 1 < lines.length; i++) {
+    const end = lineEnd(lines[i]);
+    if (!lines[i].dance_break || lines[i + 1].start - end < DANCE_BREAK_S) continue;
+    const from = end + HIDE_AFTER, to = showTime(lines, i + 1);
+    if (t >= from && t < to) return [from, to];
+  }
+  return undefined;
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
