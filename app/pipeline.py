@@ -363,8 +363,9 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             "letra": {"lrclib": cons["ref_id"], "pessoas": cons["versions_kept"], **({"sem_tempo": True} if cons.get("so_maquina") else {}), "colorcodedlyrics": "confirma" if ccl_ok else "não confirma",
                       "audio_posicao": lk["posicao"], "ouvida_posicao": lk["ouvida_posicao"], "de": lk["de"],
                       **({"trocada_por": rep["letra_trocada"]["por"]} if "letra_trocada" in rep else {})}}
-    # a letra só passou por regras ainda em teste: o "Me ajuda a conferir?" pergunta "É essa a letra?" (2.17)
-    if not rep["verificacoes"].get("Prova forte", {}).get("passou", True):
+    # a letra só passou por regras ainda em teste, ou só a segunda fonte a confirmou (o áudio não a provou, 4.5):
+    # o "Me ajuda a conferir?" pergunta "É essa a letra?" (2.17)
+    if not rep["verificacoes"].get("Prova forte", {}).get("passou", True) or not rep["verificacoes"].get("Letra (provada)", {}).get("passou", True):
         song["confirmar_letra"] = True
     # os ajustes dela (2.20) vão por cima do que foi calculado de novo: refazer a música nunca os apaga
     song, adj = ajustes.apply(folder, song)
