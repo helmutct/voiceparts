@@ -34,7 +34,9 @@ def test_download_incompleto_para_na_hora(base):
 
 
 def test_sem_letra_para_na_hora(base):
+    # sem letra nenhuma: nem sincronizada, nem sem tempo (4.4)
     base.setattr(lrclib, "entries", lambda a, t, d, only_ids=None: ([], {}))
+    base.setattr(lrclib, "plain_entries", lambda a, t, d: [])
     rep = pipeline.run("aespa Supernova", video=False)
     assert rep["parou_em"] == "Letra (existe)"
 

@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import time
 
+from rapidfuzz import fuzz
+
 from . import ajustes, audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, net, official, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
@@ -219,8 +221,23 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         # sem nada pelos outros nomes, o relatório continua com o motivo do nome principal
         info = other if ents else info
     rep["lrclib"] = info
-    gate("Letra (existe)", len(ents) > 0, f"{len(ents)} letras sincronizadas aproveitáveis")
-    cons = lrclib.consensus(ents)
+    # 4.4: nenhuma sincronizada: a letra sem tempo, se houver; os tempos virão do alinhamento na voz isolada
+    plain = []
+    if not ents:
+        for a, n in [(artist, title)] + [(x, title) for x in aliases] + [(x, n) for n in other_titles for x in [artist, *aliases]]:
+            plain = lrclib.plain_entries(a, n, duration)
+            if plain:
+                break
+        rep["lrclib"]["sem_tempo"] = len(plain)
+    gate("Letra (existe)", len(ents) > 0 or len(plain) > 0,
+         f"{len(ents)} letras sincronizadas aproveitáveis" + (f"; {len(plain)} sem tempo (os tempos vêm do alinhamento)" if plain else ""))
+    if plain:
+        # a letra sem tempo mais comum (a que mais se parece com as outras)
+        keys = [key(" ".join(x)) for _, x in plain]
+        best = max(range(len(plain)), key=lambda i: sum(fuzz.ratio(keys[i], k) for k in keys))
+        cons = {"ref_id": plain[best][0], "ref": [(None, x) for x in plain[best][1]], "versions_kept": 0, "copies": 0, "same_text": 100.0, "sem_tempo": True}
+    else:
+        cons = lrclib.consensus(ents)
     texts = [x for _, x in cons["ref"]]
     # só a letra usada de referência decide o que aparece na tela
     rep["linhas_sem_tempo"] = info.get("linhas_sem_tempo", {}).get(cons["ref_id"], [])
@@ -289,6 +306,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         heard = audit.heard_words(voice, lang)
         cache.write_text(json.dumps(heard, ensure_ascii=False), encoding="utf-8")
     al = Aligner(voice)
+    if cons.get("sem_tempo"):
+        cons = sync.plain_consensus(texts, al, cons["ref_id"], duration)
     lines, m = sync.build(cons, voice, duration, rom_words, heard, al)
     lk = lyric_check.check(al, lines, heard)
     # 4.2: a letra mais comum não é a deste áudio: as outras letras candidatas, sozinho (a primeira que o áudio prova)
@@ -341,7 +360,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # o vídeo dura o arquivo de áudio medido, não a duração arredondada do YouTube (que cortava o fim, 1.34)
     song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines, "versao": rep["versao"]["commit"],
             # 4.2: a nota da letra: as provas que ela teve (só humanas e do áudio)
-            "letra": {"lrclib": cons["ref_id"], "pessoas": cons["versions_kept"], "colorcodedlyrics": "confirma" if ccl_ok else "não confirma",
+            "letra": {"lrclib": cons["ref_id"], "pessoas": cons["versions_kept"], **({"sem_tempo": True} if cons.get("so_maquina") else {}), "colorcodedlyrics": "confirma" if ccl_ok else "não confirma",
                       "audio_posicao": lk["posicao"], "ouvida_posicao": lk["ouvida_posicao"], "de": lk["de"],
                       **({"trocada_por": rep["letra_trocada"]["por"]} if "letra_trocada" in rep else {})}}
     # a letra só passou por regras ainda em teste: o "Me ajuda a conferir?" pergunta "É essa a letra?" (2.17)

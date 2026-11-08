@@ -124,6 +124,32 @@ def independent(ents: list) -> list[tuple[list, list]]:
 
 
 SAME_TEXT = 85  # duas letras com o texto a pelo menos 85% iguais são a mesma letra
+# 4.4: uma letra sem tempo não tem a duração do áudio dentro dela; a da faixa na LRCLIB tem que bater com o áudio
+PLAIN_DURATION_S = 10
+SECTION = re.compile(r"^\s*[\[(][^\])]*[\])]\s*$")   # "[Chorus]", "(Verse 2)": marca de parte, não é frase
+
+
+def plain_entries(artist: str, title: str, duration: float) -> list[tuple[int, list[str]]]:
+    """4.4: as letras sem tempo da gravação (só quando não há nenhuma sincronizada): (id, frases), da faixa com a
+    duração do áudio, sem versões erradas"""
+    fts = f'artist_name_lower:"{searchable(artist)}" AND name_lower:"{searchable(title)}"'
+    db = sqlite3.connect(f"file:{config.LRCLIB_DB}?mode=ro", uri=True)
+    try:
+        rows = db.execute("""select l.id, t.name, t.duration, l.plain_lyrics from tracks_fts f join tracks t on t.id = f.rowid
+                             join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_plain_lyrics""", (fts,)).fetchall()
+    finally:
+        db.close()
+    out = []
+    for lid, name, dur, plain in rows:
+        if is_other_version(name, title) or not same_song_name(name, title) or dur is None or abs(dur - duration) > PLAIN_DURATION_S:
+            continue
+        if KANA.search(plain or ""):
+            continue
+        lines = [nfc(x).strip() for x in (plain or "").splitlines() if x.strip() and not SECTION.match(x)]
+        if lines:
+            out.append((lid, lines))
+    return out
+
 
 
 def other_texts(ents: list, ref_id, n: int = 2) -> list[dict]:

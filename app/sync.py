@@ -151,6 +151,23 @@ def rom_list(text: str, rom: list[str]) -> list[str]:
     return [r.replace(" ", "") or w for r, w in zip(rom, words)]
 
 
+def plain_consensus(texts: list[str], al, ref_id, duration: float) -> dict:
+    """4.4: uma letra sem tempo vira o mesmo "consenso" de uma sincronizada, com os tempos do alinhamento da música
+    inteira na voz isolada. Só máquina: nenhuma frase fica confirmada sem o Whisper (`so_maquina`)"""
+    glob = al.lines(texts)
+    starts = [g for g, _ in glob]
+    # frase que o alinhador não achou: entre as vizinhas, por igual
+    known = [i for i, x in enumerate(starts) if x is not None]
+    for i, x in enumerate(starts):
+        if x is None:
+            prev = max((k for k in known if k < i), default=None); nxt = min((k for k in known if k > i), default=None)
+            a_t = starts[prev] if prev is not None else 0.0; b_t = starts[nxt] if nxt is not None else duration
+            a_i = prev if prev is not None else -1; b_i = nxt if nxt is not None else len(starts)
+            starts[i] = a_t + (b_t - a_t) * (i - a_i) / (b_i - a_i)
+    return {"ref_id": ref_id, "ref": [(t, x) for t, x in zip(starts, texts)], "cons": starts, "spread": [None] * len(texts),
+            "count": [0] * len(texts), "same_text": 100.0, "versions_kept": 0, "versions_total": 0, "copies": 0, "so_maquina": True}
+
+
 def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[str]], heard, al=None) -> tuple[list[dict], dict]:
     ref, cs = cons["ref"], cons["cons"]
     texts = [t for _, t in ref]
@@ -243,7 +260,9 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
     doubts = []
     for i, (g, _) in enumerate(glob):
         people = humans_agree(cons["count"][i], cons["spread"][i])
-        if not people and not agrees(g, human[i], version) and i not in first_ok:
+        # 4.4: letra sem tempo: o alinhamento não confere a si mesmo; só o Whisper confirma a frase
+        machine = not cons.get("so_maquina") and agrees(g, human[i], version)
+        if not people and not machine and i not in first_ok:
             doubts.append((i, [f"{cons['count'][i]} sincronização(ões); alinhamento e Whisper não confirmam"]))
     simplify(lines, [i for i, _ in doubts], cs, duration, [g for g, _ in glob])
     lines = join_short(lines)
