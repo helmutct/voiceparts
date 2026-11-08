@@ -13,7 +13,7 @@ import time
 
 import requests
 
-from . import config, history, lrclib_diario, ytdlp
+from . import config, history, lrclib_diario, motivo, ytdlp
 from .holdout import run_isolated
 from .song import load as load_song
 
@@ -232,8 +232,15 @@ def prepare(p: dict) -> tuple[str, str | None]:
         except (OSError, ValueError, requests.RequestException) as e:
             estado, motivo = "erro", f"envio: {e}"
             _remember(p, rep, "envio", motivo)
-    _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": estado, "slug": slug, "motivo": motivo})
+    body = {"estado": estado, "slug": slug, "motivo": motivo}
+    if estado == "não dá":
+        # 2.23: o motivo em linguagem dela (o app mostra a frase e a saída)
+        body["codigo"] = motivo_code(rep)
+    _post_until_sent(f"/api/pc/pedido/{p['id']}", body)
     return estado, motivo
+
+
+motivo_code = motivo.code
 
 
 def _remember(p: dict, rep: dict, kind: str, detail: str) -> None:

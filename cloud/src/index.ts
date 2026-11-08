@@ -145,8 +145,10 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     const estado = text(b?.estado, 40);
     if (!b || !estado || !STATES.includes(estado)) return bad("estado inválido");
     const progresso = typeof b.progresso === "number" && b.progresso >= 0 && b.progresso <= 1 ? b.progresso : null;
-    const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, progresso = ?, slug = ?, motivo = ?, atualizado = ? where id = ?")
-      .bind(estado, text(b.etapa), progresso, text(b.slug), text(b.motivo, 500), now(), Number(m[1])).run();
+    // 2.23: o motivo de um "não dá", em código (a frase dela e a saída ficam no app)
+    const codigo = ["sem_oficial", "sem_letra", "japones", "letra_errada", "defeito"].includes(String(b.codigo)) ? String(b.codigo) : null;
+    const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, progresso = ?, slug = ?, motivo = ?, codigo = ?, atualizado = ? where id = ?")
+      .bind(estado, text(b.etapa), progresso, text(b.slug), text(b.motivo, 500), codigo, now(), Number(m[1])).run();
     // 2.21: serviço fora do ar; o pedido volta para a fila e só é pego de novo depois da espera
     if (r.meta.changes && typeof b.tentar_em_s === "number" && b.tentar_em_s >= 0 && b.tentar_em_s <= 24 * 3600) {
       await env.DB.prepare("update pedidos set tentativas = tentativas + 1, tentar_em = ? where id = ?")
@@ -186,7 +188,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (path === "/api/musicas" && request.method === "GET") {
     const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa, tocada from musicas order by coalesce(tocada, atualizada) desc").all();
     const { results: pedidos } = await env.DB.prepare(
-      "select id, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
+      "select id, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
@@ -300,6 +302,12 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const { results: vem } = await env.DB.prepare(`select itunes_id, id from pedidos where estado in ('esperando', 'preparando', 'tentar depois') and itunes_id in ${marks}`)
       .bind(...ids).all<{ itunes_id: number; id: number }>();
     return Response.json({ ja_tem: Object.fromEntries(tem.map((x) => [x.itunes_id, x.slug])), a_caminho: Object.fromEntries(vem.map((x) => [x.itunes_id, x.id])) });
+  }
+  // 2.23: "Tirar da lista": um pedido que não deu sai da faixa (o PC já terminou com ele)
+  const tirar = path.match(/^\/api\/pedidos\/(\d+)\/tirar$/);
+  if (tirar && request.method === "POST") {
+    const r = await env.DB.prepare("update pedidos set estado = 'tirado', atualizado = ? where id = ? and estado in ('não dá', 'erro')").bind(now(), Number(tirar[1])).run();
+    return r.meta.changes ? Response.json({ ok: true }) : notFound();
   }
   // 2.12: o que deu errado na tela dela vai para o registro do Worker; ela só vê a frase amigável
   if (path === "/api/registro" && request.method === "POST") {

@@ -294,3 +294,12 @@ def test_pedido_superado_termina_sem_enviar(monkeypatch):
     monkeypatch.setattr(preparador, "send", lambda folder: (_ for _ in ()).throw(preparador.Superseded("outra versão")))
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
     assert preparador.prepare(PEDIDO)[0] == "pronta" and posted[-1][1]["motivo"].startswith("superado")
+
+
+def test_nao_da_leva_o_motivo_em_codigo(monkeypatch):
+    # 2.23: o app mostra a frase dela; o PC manda só o código
+    posted = []
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None: {"situacao": "não dá", "parou_em": "Áudio", "slug": "x"})
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
+    preparador.prepare(PEDIDO)
+    assert posted[-1][1]["estado"] == "não dá" and posted[-1][1]["codigo"] == "sem_oficial"

@@ -30,7 +30,7 @@
   </main>
   <!-- 2.5: Buscar. A busca roda aqui no celular (busca.js), com o PC desligado também -->
   <main class="app" id="buscar" hidden>
-    <div class="top"><a class="back" href="#" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+    <div class="top"><a class="back" href="#inicio" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <label class="search" style="flex:1"><span aria-hidden="true">🔍</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Nome da música ou link" aria-label="Buscar música"></label></div>
     <div id="resultados" style="display:flex;flex-direction:column;gap:12px"><p class="muted">Pode digitar o nome da música, do grupo, ou colar um link do YouTube.</p></div>
   </main>
@@ -42,13 +42,23 @@
     const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
     // 2.12: nenhum termo técnico; PC desligado nunca é erro (o detalhe fica no PC e nos registros do Worker)
     const OFF = "Fica pronta quando o computador ligar 💻";
+    // 2.23: o motivo de cada "não dá", em linguagem dela, e o que dá para fazer
+    const NAO_DA = {
+      sem_oficial: ["Essa ainda não tem versão oficial 😢", "Eu só uso a música oficial, a que saiu no álbum, pra letra ficar certinha. Quando ela sair, é só pedir de novo!"],
+      sem_letra: ["Não achei a letra dessa 😢", "Ninguém publicou a letra com o tempo de cada frase ainda. Dá pra tentar outra versão da música."],
+      japones: ["Ainda não sei cantar em japonês 😢", "Essa versão é cantada em japonês. Tenta procurar a versão em coreano!"],
+      letra_errada: ["A letra que achei não bate com a música 😢", "A única letra que achei é de outra versão. Dá pra tentar outra versão da música."],
+      defeito: ["Essa está difícil 😢 — já avisei o papai", "Deu um problema do meu lado. O papai vai olhar."],
+      outro: ["Essa ainda não deu certo 😢", "Dá pra procurar outra versão da música."],
+    };
     // 2.6: o tempo que falta, pela fração da etapa (~8 min por música, medido na 2.2)
     const falta = (p) => `Ficando pronta… ~${Math.max(1, Math.round(8 * (1 - (p.progresso || 0))))} min`;
     const ESTADO = {
       // 2.21: uma tentativa que voltou para a fila (serviço fora do ar) continua "Ficando pronta" para ela
       esperando: (pc, p) => (!pc ? OFF : p.tentativas ? "Ficando pronta… ~8 min" : "Na fila… já começa"),
       preparando: (pc, p) => (pc ? falta(p) : OFF),
-      "não dá": () => "Essa ainda não deu certo 😢",
+      // 2.23: cada "não dá" com a frase do motivo (o código vem do PC; nunca o texto técnico)
+      "não dá": (pc, p) => (NAO_DA[p.codigo] || NAO_DA.outro)[0],
       "tentar depois": (pc) => (pc ? "Ficando pronta… ~8 min" : OFF),
       erro: () => "Essa está difícil 😢 — já avisei o papai",
     };
@@ -162,6 +172,13 @@
       return r.ok;
     }
     conteudo.addEventListener("click", async (e) => {
+      const nd = e.target.closest("[data-acao='procurar'], [data-acao='tirar']")?.dataset.acao;
+      if (nd === "procurar") { fechar(); location.hash = "#buscar"; $("q").value = conteudo.dataset.busca; procurar(conteudo.dataset.busca); return; }
+      if (nd === "tirar") {
+        fechar();
+        await fetch(`/api/pedidos/${conteudo.dataset.pedido}/tirar`, { method: "POST" }).catch(() => {});
+        carregar(); return;
+      }
       const aviso = e.target.closest("[data-acao^='aviso-']")?.dataset.acao;
       if (aviso) {
         try { localStorage.setItem("avisoPerguntado", "1"); } catch {}
@@ -202,6 +219,15 @@
     document.getElementById("lista-pedidos").addEventListener("click", (e) => {
       const p = PEDIDOS.get(e.target.closest("[data-pedido]")?.dataset.pedido);
       if (!p) return;
+      // 2.23: um "não dá" (ou erro): o motivo e as saídas que funcionam hoje
+      if (p.estado === "não dá" || p.estado === "erro") {
+        const [frase, porque] = p.estado === "erro" ? NAO_DA.defeito : NAO_DA[p.codigo] || NAO_DA.outro;
+        conteudo.dataset.slug = ""; conteudo.dataset.pedido = p.id; conteudo.dataset.busca = `${p.artista} ${p.titulo}`;
+        conteudo.innerHTML = `<h3>${esc(frase)}</h3><p class="muted">${esc(porque)}</p>
+          <button class="btn" data-acao="procurar">🔍 Procurar outra</button><button class="btn soft" data-acao="tirar">Tirar da lista</button>`;
+        folha.hidden = false; abertaEm = Date.now();
+        return;
+      }
       const txt = p.estado === "preparando" && PC ? `${p.etapa || "Ficando pronta…"} ${Math.round((p.progresso || 0) * 100)}%`
         : (ESTADO[p.estado] || (() => ""))(PC, p);
       toast(`${p.titulo}: ${txt}`);
@@ -222,7 +248,7 @@
     const capa = (r) => r.capa ? `background-image:url('${r.capa.replace(/'/g, "%27")}')` : `--c1:hsl(${hue(r.artista)} 70% 45%);--c2:hsl(${(hue(r.artista) + 60) % 360} 75% 60%)`;
     function botao(r) {
       if (r.ja_tem) return `<a class="btn" href="/video?musica=${encodeURIComponent(r.ja_tem)}">Você já tem essa! Cantar 🎶</a>`;
-      if (r.a_caminho) return `<a class="btn soft" href="#">Já está a caminho ✨</a>`;
+      if (r.a_caminho) return `<a class="btn soft" href="#inicio">Já está a caminho ✨</a>`;
       return `<button class="btn" data-pedir="${r.itunes_id}">Quero cantar!</button>`;
     }
     const etiqueta = (r) => (r.ja_tem ? "já é sua" : r.a_caminho ? "a caminho" : "");
