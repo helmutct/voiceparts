@@ -64,6 +64,8 @@
   <section class="end" id="fim" hidden>
     <h2>Daebak! 🎉</h2>
     <p id="fimtexto">Você cantou a música inteirinha!</p>
+    <div class="card" id="conferir" hidden><span class="eyebrow" style="color:var(--accent);font-weight:900">👀 só se quiser</span><h3>Me ajuda a conferir?</h3>
+      <p class="muted">Tem umas partinhas que eu não tenho certeza se ficaram no tempo. Leva 1 minutinho.</p><a class="btn" id="conferir-ir" href="#">Bora!</a></div>
     <button class="btn soft salvar" data-salvar>📲 Salvar na galeria</button>
     <div class="btns"><button class="btn soft" id="denovo">Cantar de novo</button><a class="btn" href="/#buscar">Outra música</a></div>
   </section>
@@ -77,6 +79,11 @@
     try { if (!q.has("v")) guia = localStorage.getItem("vozGuia") === "1"; } catch {}
     v.src = arquivo(guia);
     $("guia").setAttribute("aria-pressed", String(guia));
+    // 2.17: música quase pronta: o convite aparece só no fim, depois de cantar (nunca antes)
+    $("conferir-ir").href = `/conferir?musica=${encodeURIComponent(slug)}`;
+    fetch("/api/musicas", { cache: "no-store" }).then((r) => r.json()).then((d) => {
+      $("conferir").hidden = (d.musicas.find((m) => m.slug === slug) || {}).situacao !== "quase pronta";
+    }).catch(() => {});
     // 2.8: o "⋯" abre os Ajustes da música
     $("mais").href = `/ajustes?musica=${encodeURIComponent(slug)}`;
     // o nome da música, do song.json que já está na nuvem

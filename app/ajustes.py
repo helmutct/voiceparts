@@ -30,6 +30,9 @@ def merge(new: dict, hers: dict) -> tuple[dict, dict]:
             out["lines"][best[0]] = dict(line); used.add(best[0]); kept += 1
         else:
             lost += 1
+    # "É essa a letra?" respondido (2.17): a confirmação dela vale também na versão nova
+    if "ajustada_em" in hers and not hers.get("confirmar_letra"):
+        out.pop("confirmar_letra", None)
     if lost or song_contract.problems(out):
         # a frase dela não tem par na versão nova, ou a mistura não fecha: vale a versão dela inteira
         return {**hers}, {"frases_dela": kept + lost, "inteira": True}

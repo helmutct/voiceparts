@@ -37,6 +37,7 @@
     <button class="btn soft" id="errada">✏️ A letra está errada</button>
     <section class="card" id="lista" hidden style="gap:10px"><h3>Qual frase?</h3><div id="frases"></div></section>
     <button class="btn soft" id="desfazer">↩️ Desfazer</button>
+    <button class="btn soft" id="comeco">⏮️ Voltar ao começo</button>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="/player/previa.js"></script>
@@ -88,6 +89,13 @@
       const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/desfazer`, { method: "POST" }).then((x) => x.json()).catch(() => ({}));
       if (!r.ok) return toast(r.motivo === "nada para desfazer" ? "Não tem nada pra desfazer 🙂" : "Não consegui desfazer agora 😢");
       await carregar(); toast("Desfeito! ↩️");
+    });
+    // 2.17: desfaz tudo: volta a versão do PC, antes de qualquer ajuste
+    $("comeco").addEventListener("click", async () => {
+      clearTimeout(timer);
+      const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/comeco`, { method: "POST" }).then((x) => x.json()).catch(() => ({}));
+      if (!r.ok) return toast(r.motivo === "nada para desfazer" ? "Ela já está como veio 🙂" : "Não consegui agora 😢");
+      await carregar(); toast("Voltou ao começo ⏮️");
     });
     window.ajustesProntos = carregar();
   </script>

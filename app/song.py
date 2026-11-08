@@ -2,10 +2,11 @@
 celular vão gravar na nuvem (2.20). Só este módulo lê e grava, e confere o formato nas duas pontas.
 
 Formato (tempos em segundos):
-  artist, title (texto), duration (> 0), lines (lista); opcionais: lyrics_offset (−30 a 30 s, 2.8), versao (texto)
+  artist, title (texto), duration (> 0), lines (lista); opcionais: lyrics_offset (−30 a 30 s, 2.8), versao (texto),
+    confirmar_letra (a letra só passou por regras em teste: "É essa a letra?", 2.17), ajustada_em (2.20)
   cada linha: start, end, text, rom (a romanização da frase), hasHangul; opcionais: sungEnd (fim do canto medido),
-    duvidosa (acende a frase inteira, 1.44), romWords (uma romanização por palavra, 1.7), por_ela (ajustada no
-    celular, 2.26); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou
+    duvidosa (acende a frase inteira, 1.44), alternativas (outros inícios da frase duvidosa, o "B" do "Me ajuda a
+    conferir?", 2.17), romWords (uma romanização por palavra, 1.7), por_ela (ajustada no celular, 2.26); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou
     [início, fim, fim da sustentação]
   as frases seguem o contrato de tempos da `sync.time_problems` (em ordem, dentro do áudio, sem tempo na letra)
 """
@@ -56,6 +57,8 @@ def problems(song: dict) -> list[str]:
             out.append(f"frase {i}: romWords precisa de uma romanização por palavra ({n})")
         if "sungEnd" in l and not _num(l["sungEnd"]):
             out.append(f"frase {i}: sungEnd inválido")
+        if "alternativas" in l and not (isinstance(l["alternativas"], list) and all(map(_num, l["alternativas"]))):
+            out.append(f"frase {i}: alternativas inválidas")
     if shaped and _num(song.get("duration")):
         out += sync.time_problems(lines, song["duration"])
     return out

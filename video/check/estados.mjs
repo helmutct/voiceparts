@@ -40,8 +40,8 @@ check(await page.$('[data-pedido="2"] .bar') !== null, "preparando: com a barrin
 await page.tap('[data-pedido="2"]');
 await page.waitForFunction(() => !document.getElementById("toast").hidden, { timeout: 5000 }).catch(() => {});
 check((await page.$eval("#toast", (t) => t.innerText)) === "No Meio: Fazendo o vídeo… 40%", `tocando na capinha, a etapa: "${await page.$eval("#toast", (t) => t.innerText)}"`);
-check(await page.$eval('a[href*="t-quase"]', (a) => !!a.querySelector(".eye")), "quase pronta: a capa com o 👀");
-check(await page.$eval('a[href*="t-pronta"]', (a) => !a.querySelector(".eye")), "pronta: a capa normal");
+check(await page.$eval('a[href*="t-quase"]', (a) => !!a.parentElement.querySelector(".eye")), "quase pronta: a capa com o 👀");
+check(await page.$eval('a[href*="t-pronta"]', (a) => !a.parentElement.querySelector(".eye")), "pronta: a capa normal");
 if (FOTO) await page.screenshot({ path: FOTO, fullPage: true });
 
 // PC desligado: o que ainda não começou, o que estava no meio e o que vai tentar de novo esperam o computador

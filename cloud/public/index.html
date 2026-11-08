@@ -98,7 +98,8 @@
       document.getElementById("musicas").innerHTML = MUSICAS.filter((m) => FILTRO === "Todas" || m.artista === FILTRO).map((m) => {
         const h = hue(m.artista);
         return `<div class="cell"><a class="cover${NOVAS.has(m.slug) ? " glow" : ""}" data-slug="${esc(m.slug)}" href="/video?musica=${encodeURIComponent(m.slug)}" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${m.capa ? `;background-image:url('${m.capa.replace(/'/g, "%27")}')` : ""}">
-          ${m.situacao === "quase pronta" ? `<span class="eye" title="Tem partes pra conferir">👀</span>` : ""}<b>${esc(m.titulo)}</b><span>${esc(m.artista)}</span></a>
+          <b>${esc(m.titulo)}</b><span>${esc(m.artista)}</span></a>
+          ${m.situacao === "quase pronta" ? `<a class="eye" href="/conferir?musica=${encodeURIComponent(m.slug)}" aria-label="Me ajuda a conferir ${esc(m.titulo)}">👀</a>` : ""}
           <button class="more" data-mais="${esc(m.slug)}" aria-label="Mais opções de ${esc(m.titulo)}">⋯</button></div>`;
       }).join("");
     }

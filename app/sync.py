@@ -117,15 +117,23 @@ def split_line(lines: list[dict], i: int) -> list[dict]:
     return lines[:i] + [a, b] + lines[i + 1:]
 
 
-def simplify(lines: list[dict], doubts: list[int], people: list[float], duration: float = float("inf")) -> None:
+# 2.17: o outro tempo de uma frase duvidosa só vira pergunta se for diferente o bastante para se ouvir
+ALTERNATIVE_MIN_S = 0.3
+
+
+def simplify(lines: list[dict], doubts: list[int], people: list[float], duration: float = float("inf"), machine: list | None = None) -> None:
     """a frase duvidosa sai no plano seguro (1.44): no tempo das pessoas, se couber entre as vizinhas,
-    e sem medida por palavra nem fim medido, que não têm prova; o vídeo a acende inteira"""
+    e sem medida por palavra nem fim medido, que não têm prova; o vídeo a acende inteira. O tempo que o
+    alinhamento achou, se for outro e couber, fica em `alternativas`: é o "B" do "Me ajuda a conferir?" (2.17)"""
     for i in doubts:
         l = lines[i]
         before = lines[i - 1]["start"] if i else 0.0
         after = lines[i + 1]["start"] if i + 1 < len(lines) else duration
         if before <= people[i] <= after:
             l["start"] = round(people[i], 3)
+        m = machine[i] if machine else None
+        if m is not None and before <= m < after and abs(m - l["start"]) >= ALTERNATIVE_MIN_S:
+            l["alternativas"] = [round(m, 3)]
         l["end"] = round(min(after, l["start"] + 6), 3)
         l.pop("sungEnd", None)
         l["words"] = [None] * len(l["words"])
@@ -237,7 +245,7 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
         people = humans_agree(cons["count"][i], cons["spread"][i])
         if not people and not agrees(g, human[i], version) and i not in first_ok:
             doubts.append((i, [f"{cons['count'][i]} sincronização(ões); alinhamento e Whisper não confirmam"]))
-    simplify(lines, [i for i, _ in doubts], cs, duration)
+    simplify(lines, [i for i, _ in doubts], cs, duration, [g for g, _ in glob])
     lines = join_short(lines)
     em, eu = np.array(err_m or [9.0]), np.array(err_u or [9.0])
     # precisão do próprio juiz nesta música (1.31): o Whisper contra os inícios de frase em que

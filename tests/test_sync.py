@@ -138,3 +138,16 @@ def test_build_guarda_a_romanizacao_de_cada_palavra():
     assert sync.rom_list("감히 건드리지 Supernova", ["gamhi", "geondeuriji", "Supernova"]) == ["gamhi", "geondeuriji", "Supernova"]
     # romanização com espaço vira uma palavra só, e uma vazia fica com a palavra original
     assert sync.rom_list("오 예", ["o h", ""]) == ["oh", "예"]
+
+
+def test_frase_duvidosa_guarda_o_tempo_do_alinhamento_como_o_b():
+    # 2.17: o "A" é o tempo das pessoas (o plano seguro); o "B", o do alinhamento, se for outro e couber
+    lines = [{"start": 10.0, "end": 14.0, "words": [None]}, {"start": 18.0, "end": 22.0, "words": [None]}, {"start": 30.0, "end": 34.0, "words": [None]}]
+    sync.simplify(lines, [1], [10.0, 18.5, 30.0], machine=[10.0, 20.1, 30.0])
+    assert lines[1]["start"] == 18.5 and lines[1]["alternativas"] == [20.1]
+    perto = [dict(l) for l in lines]; perto[1].pop("alternativas")
+    sync.simplify(perto, [1], [10.0, 18.5, 30.0], machine=[10.0, 18.6, 30.0])
+    assert "alternativas" not in perto[1]   # 0,1 s não se ouve: não vira pergunta
+    fora = [dict(l) for l in lines]; fora[1].pop("alternativas")
+    sync.simplify(fora, [1], [10.0, 18.5, 30.0], machine=[10.0, 31.0, 30.0])
+    assert "alternativas" not in fora[1]    # depois da frase seguinte: não cabe

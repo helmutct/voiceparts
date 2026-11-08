@@ -41,3 +41,13 @@ def test_sem_ajustes_na_pasta_a_musica_nova_vale(tmp_path):
     assert ajustes.apply(tmp_path, nova) == (nova, None)
     (tmp_path / ajustes.FILE).write_text(json.dumps(_song([_line(1.0, 3.0, "b", por_ela=True)])), encoding="utf-8")
     assert ajustes.apply(tmp_path, nova)[0]["lines"][0]["text"] == "b"
+
+
+def test_letra_confirmada_por_ela_continua_confirmada():
+    # 2.17: "É essa a letra?" → "É sim!": a versão nova não pergunta de novo
+    nova = _song([_line(1.0, 3.0, "a")], confirmar_letra=True)
+    dela = _song([_line(1.0, 3.0, "a")], ajustada_em="2026-11-08T15:00:00Z")
+    out, _ = ajustes.merge(nova, dela)
+    assert "confirmar_letra" not in out
+    out, _ = ajustes.merge(nova, {**dela, "confirmar_letra": True})
+    assert out["confirmar_letra"] is True

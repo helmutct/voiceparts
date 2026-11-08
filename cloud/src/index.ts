@@ -95,6 +95,13 @@ async function body(request: Request): Promise<Record<string, unknown> | null> {
 const text = (v: unknown, max = 200) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null);
 const bad = (why: string) => Response.json({ erro: why }, { status: 400 });
 
+// um pedido para o PC refazer o vídeo de uma música ajustada (2.20); um só esperando por música
+async function refazer(env: Env, slug: string, m: { titulo: string; artista: string; itunes_id: number | null; capa: string | null }): Promise<number | undefined> {
+  const aberto = await env.DB.prepare("select id from pedidos where tipo = 'ajuste' and slug = ? and estado = 'esperando'").bind(slug).first<{ id: number }>();
+  return aberto?.id ?? (await env.DB.prepare(`insert into pedidos (itunes_id, titulo, artista, slug, tipo, capa, criado, atualizado)
+    values (?, ?, ?, ?, 'ajuste', ?, ?, ?) returning id`).bind(m.itunes_id ?? 0, m.titulo, m.artista, slug, m.capa, now(), now()).first<{ id: number }>())?.id;
+}
+
 async function signal(env: Env): Promise<void> {
   await env.DB.prepare("insert into pc (id, ultimo_sinal) values (1, ?) on conflict(id) do update set ultimo_sinal = excluded.ultimo_sinal")
     .bind(now()).run();
@@ -211,10 +218,11 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const atual = await env.FILES.get(`musicas/${slug}/song.json`);
     if (atual) await env.FILES.put(`musicas/${slug}/history/${Date.now()}.json`, await atual.text(), { httpMetadata: { contentType: "application/json" } });
     await env.FILES.put(`musicas/${slug}/song.json`, JSON.stringify(song), { httpMetadata: { contentType: "application/json" } });
-    const aberto = await env.DB.prepare("select id from pedidos where tipo = 'ajuste' and slug = ? and estado = 'esperando'").bind(slug).first<{ id: number }>();
-    const pedido = aberto?.id ?? (await env.DB.prepare(`insert into pedidos (itunes_id, titulo, artista, slug, tipo, capa, criado, atualizado)
-      values (?, ?, ?, ?, 'ajuste', ?, ?, ?) returning id`).bind(m.itunes_id ?? 0, m.titulo, m.artista, slug, m.capa, now(), now()).first<{ id: number }>())?.id;
-    return Response.json({ ok: true, pedido });
+    const pedido = await refazer(env, slug, m);
+    // 2.17: sem pergunta sobrando (nenhuma frase duvidosa, a letra confirmada), o 👀 some: a música fica pronta
+    const perguntas = (song!.lines as { duvidosa?: boolean }[]).filter((l) => l.duvidosa).length + (song!.confirmar_letra ? 1 : 0);
+    if (!perguntas) await env.DB.prepare("update musicas set situacao = 'pronta' where slug = ? and situacao = 'quase pronta'").bind(slug).run();
+    return Response.json({ ok: true, pedido, perguntas });
   }
   // 2.19: "Tá estranho": o ponto que ela marcou, com a frase daquele momento (do song.json da nuvem) e a versão
   // do pipeline que fez a música; funciona com o PC desligado, e o PC traz para o histórico quando ligar
@@ -247,10 +255,25 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const antes = await env.FILES.get(ultima.key);
     await env.FILES.put(`musicas/${slug}/song.json`, await antes!.text(), { httpMetadata: { contentType: "application/json" } });
     await env.FILES.delete(ultima.key);
-    const aberto = await env.DB.prepare("select id from pedidos where tipo = 'ajuste' and slug = ? and estado = 'esperando'").bind(slug).first<{ id: number }>();
-    const pedido = aberto?.id ?? (await env.DB.prepare(`insert into pedidos (itunes_id, titulo, artista, slug, tipo, capa, criado, atualizado)
-      values (?, ?, ?, ?, 'ajuste', ?, ?, ?) returning id`).bind(m.itunes_id ?? 0, m.titulo, m.artista, slug, m.capa, now(), now()).first<{ id: number }>())?.id;
-    return Response.json({ ok: true, pedido, restantes: objects.length });
+    return Response.json({ ok: true, pedido: await refazer(env, slug, m), restantes: objects.length });
+  }
+  // 2.17: "Voltar ao começo": a versão mais antiga do histórico (a do PC, antes de qualquer ajuste) volta, e o
+  // histórico fica vazio; a música volta à situação em que o PC a deixou
+  const comeco = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/comeco$/);
+  if (comeco && request.method === "POST") {
+    const slug = comeco[1];
+    const m = await env.DB.prepare("select titulo, artista, itunes_id, capa from musicas where slug = ?").bind(slug)
+      .first<{ titulo: string; artista: string; itunes_id: number | null; capa: string | null }>();
+    if (!m) return notFound();
+    const { objects } = await env.FILES.list({ prefix: `musicas/${slug}/history/` });
+    const primeira = objects.sort((x, y) => x.key.localeCompare(y.key, undefined, { numeric: true }))[0];
+    if (!primeira) return Response.json({ ok: false, motivo: "nada para desfazer" });
+    const original = await (await env.FILES.get(primeira.key))!.text();
+    await env.FILES.put(`musicas/${slug}/song.json`, original, { httpMetadata: { contentType: "application/json" } });
+    await env.FILES.delete(objects.map((o) => o.key));
+    const s = JSON.parse(original) as { confirmar_letra?: boolean; lines: { duvidosa?: boolean }[] };
+    if (s.lines.some((l) => l.duvidosa) || s.confirmar_letra) await env.DB.prepare("update musicas set situacao = 'quase pronta' where slug = ?").bind(slug).run();
+    return Response.json({ ok: true, pedido: await refazer(env, slug, m), desfeitos: objects.length });
   }
   // 2.11: ela tocou uma música (a lista mostra as cantadas por último primeiro)
   if (path === "/api/tocou" && request.method === "POST") {

@@ -311,10 +311,19 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     t = time.time()
     # o vídeo dura o arquivo de áudio medido, não a duração arredondada do YouTube (que cortava o fim, 1.34)
     song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines, "versao": rep["versao"]["commit"]}
+    # a letra só passou por regras ainda em teste: o "Me ajuda a conferir?" pergunta "É essa a letra?" (2.17)
+    if not rep["verificacoes"].get("Prova forte", {}).get("passou", True):
+        song["confirmar_letra"] = True
     # os ajustes dela (2.20) vão por cima do que foi calculado de novo: refazer a música nunca os apaga
     song, adj = ajustes.apply(folder, song)
     if adj:
         rep["ajustes"] = adj; lines = song["lines"]
+        # o que ela conferiu no "Me ajuda a conferir?" (2.17) resolve a dúvida das máquinas
+        for name, resolved in (("Sincronia", not any(l.get("duvidosa") for l in song["lines"])), ("Prova forte", not song.get("confirmar_letra"))):
+            v = rep["verificacoes"].get(name)
+            if v and not v["passou"] and resolved:
+                v["passou"] = True; v["detalhe"] += " — conferida por ela no celular"
+
     save_song(folder / "song.json", song)
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
     shutil.copy(folder / "song.json", pub / "song.json")
