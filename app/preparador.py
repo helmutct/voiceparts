@@ -20,8 +20,10 @@ from .song import load as load_song
 BASE = "https://app.voiceparts.workers.dev"
 # o que o celular precisa para cantar; a voz guia é o vídeo com voz
 FILES = ("song.json", "video-karaoke.mp4", "video-comvoz.mp4")
-# o que mais vai para a nuvem, se existir: o fundo desfocado, para a prévia dos ajustes (2.20)
-EXTRA = {"fundo.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "fundo.jpg"}
+# o que mais vai para a nuvem, se existir: o fundo desfocado, para a prévia dos ajustes (2.20); o som original, para
+# "Ajustar uma frase" (2.26), que toca a frase com a voz do cantor
+EXTRA = {"fundo.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "fundo.jpg",
+         "original.m4a": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "original.m4a"}
 # o plano grátis aceita até 100 MB por envio; acima disso, upload em partes (ainda não feito)
 MAX_BYTES = 95 * 1024 * 1024
 SIGNAL_S = 30

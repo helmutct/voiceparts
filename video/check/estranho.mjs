@@ -32,7 +32,10 @@ page.on("response", async (r) => { if (r.url().endsWith("/api/marcas")) marcou =
 await page.tap("#v");
 await page.tap("#estranho");
 await page.waitForFunction(() => !document.getElementById("aviso").hidden, { timeout: 8000 }).catch(() => {});
-check((await page.$eval("#aviso", (a) => a.innerText)) === "Valeu! Vou olhar essa parte 👀", "a frase dela: \"Valeu! Vou olhar essa parte 👀\"");
+check((await page.$eval("#aviso", (a) => a.innerText)).startsWith("Valeu! Vou olhar essa parte 👀"), "a frase dela: \"Valeu! Vou olhar essa parte 👀\"");
+// 2.26: e o "Arrumar agora?", que abre essa frase no "Ajustar uma frase"
+const arrumar = await page.$eval("#arrumar", (x) => x.getAttribute("href")).catch(() => null);
+check(arrumar === `/ajustar?musica=${SLUG}&frase=${I}`, `"Arrumar agora?" leva para a frase (${arrumar})`);
 // como o PC vê
 const r = await fetch(`${BASE}/api/pc/marcas`, { headers: { Authorization: `Bearer ${process.env.APP_UPLOAD_SECRET}` } });
 const m = (await r.json()).marcas.find((x) => x.id === marcou?.id);

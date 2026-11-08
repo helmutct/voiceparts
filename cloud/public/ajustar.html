@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* 2.26: ajustar uma frase marcando as palavras no ritmo, como um jogo: a frase toca em loop a 75% (sem mudar o
+       tom), um toque por palavra; depois, a prévia (2.20) na velocidade normal */
+    .tapwords { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .tw { padding: 8px 12px; border: 2px solid transparent; border-radius: 14px; background: var(--surface-2); color: var(--text); font-weight: 900; font-size: 19px; }
+    .tw.next { border-color: var(--gold); }
+    .tw.done { background: color-mix(in srgb, var(--accent) 70%, var(--surface-2)); }
+    .tw.sel { border-color: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 35%, transparent); }
+    .hangul-linha { text-align: center; color: var(--muted); font-size: 17px; }
+    .lane { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+    .lane div { height: 100%; width: 0; background: var(--text); }
+    .tapbig { width: 100%; min-height: 168px; border: 0; border-radius: 32px; background: var(--accent); color: #fff; font-family: var(--display); font-weight: 800;
+      font-size: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; touch-action: none;
+      user-select: none; -webkit-user-select: none; box-shadow: 0 14px 40px rgba(255, 92, 154, .45); }
+    .tapbig span { font-family: var(--body); font-size: 16px; font-weight: 900; }
+    .tapbig:active { transform: scale(.97); }
+    .hint { color: var(--gold); font-weight: 800; text-align: center; min-height: 24px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #previa { width: 100%; max-width: 100%; aspect-ratio: 9 / 16; max-height: 52dvh; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+      <div style="min-width:0"><div class="brand">AJUSTAR UMA FRASE</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <section id="marcar" class="card" style="gap:14px">
+      <h3>Toca uma vez em cada palavra</h3>
+      <p class="muted">A frase toca devagar, sem parar. Toca junto com a voz, como num jogo de ritmo 🎮</p>
+      <div class="tapwords" id="palavras"></div>
+      <div class="hangul-linha hangul" id="hangul"></div>
+      <div class="lane" aria-hidden="true"><div id="cabeca"></div></div>
+      <p class="hint" id="dica"></p>
+      <button class="btn" id="comecar">▶ Começar</button>
+      <button class="tapbig" id="toque" hidden aria-label="Marcar a próxima palavra">TOQUE<span id="conta"></span></button>
+    </section>
+    <section id="rever" class="card" style="gap:12px" hidden>
+      <h3>Ficou assim. Que tal?</h3>
+      <div id="previa"></div>
+      <div class="tapwords" id="palavras2"></div>
+      <div class="two" id="ajuste-fino" hidden><button class="btn soft" data-mover="-0.05">◀ Mais cedo</button><button class="btn soft" data-mover="0.05">Mais tarde ▶</button></div>
+      <p class="hint" id="dica2">Uma palavra ficou fora? Toca nela pra ajustar.</p>
+      <div class="two"><button class="btn soft" id="ver">▶ Ver de novo</button><button class="btn soft" id="denovo">↺ Marcar de novo</button></div>
+      <button class="btn" id="pronto">Ficou bom! ✅</button>
+    </section>
+  </main>
+  <audio id="som" preload="auto"></audio>
+  <div id="folha" class="scrim" hidden><div class="sheet" id="folha-conteudo" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="/player/previa.js"></script>
+  <script type="module">
+    import { aplicar, atrasoDaCalibracao, comecos, copiar, iguais, palavrasNaTela } from "/ajustar.js";
+    const q = new URLSearchParams(location.search), slug = q.get("musica"), i = +q.get("frase");
+    const $ = (id) => document.getElementById(id), base = `/files/musicas/${encodeURIComponent(slug)}`;
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 3200); };
+    const VELOCIDADE = 0.75, ANTES = 0.8, DEPOIS = 0.5;
+    $("voltar").href = `/video?musica=${encodeURIComponent(slug)}`;
+
+    const song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
+    const L = song.lines[i], palavras = palavrasNaTela(L), n = palavras.length;
+    const offset = song.lyrics_offset ?? 0;           // a letra anda com o atraso (2.8): o som está em tempo de áudio
+    const de = L.start + offset - ANTES, ate = L.end + offset + DEPOIS;
+    $("titulo").textContent = `${song.title} · ${song.artist}`;
+    if (L.hasHangul) $("hangul").textContent = L.text;
+    // o estado, aberto para a conferência automática (check/ajustar.mjs)
+    const E = (window.ajuste = { fase: "marcar", toques: [], k: 0, n, palavras, song, i, de, ate, novo: null, sel: null });
+
+    const som = $("som");
+    som.src = `${base}/original.m4a`;
+    som.preservesPitch = true; som.webkitPreservesPitch = true; som.mozPreservesPitch = true;
+    function desenhar() {
+      $("palavras").innerHTML = palavras.map((w, k) => `<span class="tw ${k < E.k ? "done" : ""} ${k === E.k ? "next" : ""}">${esc(w)}</span>`).join("");
+      $("conta").textContent = `${E.k} de ${n}`;
+    }
+    desenhar();
+    // o loop: volta ao começo da frase; se o loop recomeçou no meio das palavras, recomeça a marcação
+    function laço() {
+      if (E.fase !== "marcar") return;
+      $("cabeca").style.width = `${Math.max(0, Math.min(100, ((som.currentTime - de) / (ate - de)) * 100))}%`;
+      if (som.currentTime >= ate || som.currentTime < de - 0.5) {
+        som.currentTime = de;
+        if (E.k > 0 && E.k < n) { E.k = 0; E.toques = []; $("dica").textContent = "Recomeçou! Uma vez em cada palavra 🎵"; desenhar(); }
+      }
+      requestAnimationFrame(laço);
+    }
+    // primeiro, o atraso dela (o fone e o reflexo), como nos jogos de ritmo: 4 bipes de tempo conhecido
+    const BIPES = 4, ENTRE_S = 0.6;
+    function calibrar() {
+      const ctx = (E.ctx ||= new AudioContext());
+      ctx.resume();
+      E.fase = "calibrar"; E.toquesCal = [];
+      E.bipes = Array.from({ length: BIPES }, (_, k) => ctx.currentTime + 1.0 + k * ENTRE_S);
+      for (const t of E.bipes) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.1);
+      }
+      $("dica").textContent = "Primeiro, toca junto com os 4 bipes 🥁"; $("conta").textContent = "nos bipes";
+      setTimeout(() => {
+        const a = atrasoDaCalibracao(E.toquesCal, E.bipes);
+        if (a === null) { $("dica").textContent = "Vamos de novo: um toque em cada bipe 🥁"; return calibrar(); }
+        E.atraso = a; $("dica").textContent = "Agora a frase! Uma vez em cada palavra 🎵";
+        iniciarFrase();
+      }, (1.0 + BIPES * ENTRE_S + 0.4) * 1000);
+    }
+    async function iniciarFrase() {
+      E.fase = "marcar"; E.k = 0; E.toques = []; desenhar();
+      som.playbackRate = VELOCIDADE; som.currentTime = de;
+      await som.play().catch((e) => console.warn("som:", e));
+      laço();
+    }
+    $("comecar").addEventListener("click", () => { $("comecar").hidden = true; $("toque").hidden = false; calibrar(); });
+    // cada toque marca o bipe ou a palavra seguinte (pointerdown: sem a espera do clique)
+    $("toque").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (E.fase === "calibrar") return E.toquesCal.push(E.ctx.currentTime);
+      if (E.fase !== "marcar" || E.k >= n) return;
+      E.toques.push(som.currentTime - offset); E.k++; $("dica").textContent = ""; desenhar();
+      if (E.k === n) terminar();
+    });
+
+    let previa = null;
+    // o atraso foi medido em segundos de verdade; a 75%, a música anda 0,75 s em cada um deles
+    function montar() {
+      E.comecos = comecos(E.toques, E.atraso * VELOCIDADE);
+      E.novo = aplicar(song, i, E.comecos);
+    }
+    function terminar() {
+      E.fase = "rever"; som.pause(); montar();
+      $("marcar").hidden = true; $("rever").hidden = false;
+      // a prévia (2.20) com a voz do cantor, na velocidade normal
+      if (!previa) previa = Previa.montar($("previa"), { song: E.novo, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });
+      else previa.atualizar(E.novo);
+      desenharRever(); ver();
+    }
+    function desenharRever() {
+      $("palavras2").innerHTML = palavras.map((w, k) => `<button class="tw ${E.sel === k ? "sel" : ""}" data-palavra="${k}">${esc(w)}</button>`).join("");
+      $("ajuste-fino").hidden = E.sel === null; $("dica2").hidden = E.sel !== null;
+    }
+    function ver() {
+      const p = previa?.player(); if (!p) return;
+      p.seekTo(Math.max(0, Math.round((L.start + offset - 1) * Previa.FPS))); p.play();
+    }
+    $("palavras2").addEventListener("click", (e) => { const b = e.target.closest("[data-palavra]"); if (b) { E.sel = +b.dataset.palavra; desenharRever(); } });
+    $("ajuste-fino").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-mover]"); if (!b || E.sel === null) return;
+      E.comecos[E.sel] = Math.round((E.comecos[E.sel] + +b.dataset.mover) * 1000) / 1000;
+      E.comecos = comecos(E.comecos, 0); E.novo = aplicar(song, i, E.comecos); previa.atualizar(E.novo); ver();
+    });
+    $("ver").addEventListener("click", ver);
+    $("denovo").addEventListener("click", () => {
+      Object.assign(E, { sel: null }); previa?.player()?.pause();
+      $("rever").hidden = true; $("marcar").hidden = false; $("dica").textContent = ""; iniciarFrase();
+    });
+    // salvar: a nuvem é a dona do song.json (2.20); o PC refaz o vídeo
+    async function salvar(s) {
+      const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.erro || r.status);
+      E.salvo = d;
+      toast("Fica pronta em instantes ✨");
+      setTimeout(() => (location.href = `/video?musica=${encodeURIComponent(slug)}`), 1600);
+    }
+    $("pronto").addEventListener("click", () => {
+      previa?.player()?.pause();
+      const outras = iguais(song, i);
+      if (!outras.length) return salvar(E.novo).catch(falhou);
+      $("folha-conteudo").innerHTML = `<h3>Usar nos outros refrões iguais?</h3><p class="muted">Essa frase aparece mais ${outras.length} ${outras.length > 1 ? "vezes" : "vez"} na música.</p>
+        <button class="btn" data-refrao="sim">Sim, em todos</button><button class="btn soft" data-refrao="nao">Só nesta</button>`;
+      $("folha").hidden = false;
+      $("folha-conteudo").onclick = (e) => {
+        const r = e.target.closest("[data-refrao]")?.dataset.refrao; if (!r) return;
+        $("folha").hidden = true;
+        salvar(r === "sim" ? copiar(E.novo, i, outras) : E.novo).catch(falhou);
+      };
+    });
+    const falhou = (e) => { console.warn("salvar:", e); toast(navigator.onLine ? "Não consegui salvar agora 😢 — tenta de novo" : "Sem internet 📶"); };
+    window.ajustePronto = true;
+  </script>
+</body>
+</html>

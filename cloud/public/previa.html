@@ -26,8 +26,8 @@
       const [song, lista] = await Promise.all([fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json()),
         fetch("/api/musicas", { cache: "no-store" }).then((r) => r.json())]);
       const m = lista.musicas.find((x) => x.slug === slug) || {};
-      // o som do próprio vídeo do karaokê; o fundo, a capa (o vídeo usa a capa desfocada)
-      const p = Previa.montar(document.getElementById("tela"), { song, audioUrl: `${base}/video-karaoke.mp4`, backgroundUrl: m.capa || "/icone-512.png" });
+      // o som do próprio vídeo do karaokê e o fundo desfocado do vídeo (enviado junto com a música)
+      const p = Previa.montar(document.getElementById("tela"), { song, audioUrl: `${base}/video-karaoke.mp4`, backgroundUrl: `${base}/fundo.jpg` });
       window.previa = {
         song,
         atualizar(novo) { this.song = novo; p.atualizar(novo); },

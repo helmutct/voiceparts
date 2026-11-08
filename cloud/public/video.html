@@ -139,7 +139,13 @@
       try {
         const r = await fetch("/api/marcas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, instante }) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const { frase } = await r.json();
         falar("Valeu! Vou olhar essa parte 👀");
+        // 2.26: e, se ela quiser, arrumar essa frase agora
+        if (Number.isInteger(frase)) {
+          const a = Object.assign(document.createElement("a"), { className: "btn", href: `/ajustar?musica=${encodeURIComponent(slug)}&frase=${frase}`, textContent: "Arrumar agora?" });
+          a.id = "arrumar"; a.style.marginTop = "10px"; aviso.append(a); clearTimeout(falar.t); falar.t = setTimeout(() => (aviso.hidden = true), 8000);
+        }
       } catch (err) {
         console.warn("marca não foi:", err);
         falar(navigator.onLine ? "Não consegui marcar agora 😢 — tenta de novo" : "Sem internet 📶");
