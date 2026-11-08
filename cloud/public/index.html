@@ -78,8 +78,10 @@
       document.getElementById("preparando").hidden = !pedidos.length;
       document.getElementById("lista-pedidos").innerHTML = pedidos.map((p) => {
         const h = hue(p.artista), off = p.estado === "não dá" || p.estado === "erro";
+        // 2.20: um ajuste dela: o vídeo anterior continua valendo enquanto o PC refaz
+        const linha = p.tipo === "ajuste" && !off ? (pc.ligado ? "Fica pronta em instantes ✨" : OFF) : (ESTADO[p.estado] || (() => ""))(pc.ligado, p);
         return `<button class="mini${off ? " off" : ""}" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
-          <b>${esc(p.titulo)}</b><span>${esc((ESTADO[p.estado] || (() => ""))(pc.ligado, p))}</span>
+          <b>${esc(p.titulo)}</b><span>${esc(linha)}</span>
           ${p.estado === "preparando" && pc.ligado && p.progresso != null ? `<div class="bar" aria-hidden="true"><div style="width:${Math.max(3, Math.round(p.progresso * 100))}%"></div></div>` : ""}</button>`;
       }).join("");
       document.getElementById("pc").textContent = pc.ligado ? "💻 Computador ligado" : "";

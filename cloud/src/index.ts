@@ -1,4 +1,5 @@
 import { avisar } from "./aviso";
+import { problemas } from "./song";
 
 interface Env {
   ASSETS: Fetcher;
@@ -168,7 +169,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (path === "/api/musicas" && request.method === "GET") {
     const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa, tocada from musicas order by coalesce(tocada, atualizada) desc").all();
     const { results: pedidos } = await env.DB.prepare(
-      "select id, titulo, artista, estado, etapa, progresso, tentativas, capa from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
+      "select id, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
@@ -184,6 +185,26 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (path === "/api/avisos/ultimo" && request.method === "GET") {
     const m = await env.DB.prepare("select slug, titulo, artista from musicas order by atualizada desc limit 1").first();
     return Response.json(m ?? {}, { headers: { "Cache-Control": "no-store" } });
+  }
+  // 2.20: a nuvem é a dona do song.json: um ajuste dela é conferido e gravado aqui (a versão anterior vai para o
+  // histórico, o "Desfazer"), e vira um pedido para o PC refazer o vídeo; até lá, o vídeo anterior continua valendo
+  const ajuste = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/song$/);
+  if (ajuste && request.method === "PUT") {
+    const slug = ajuste[1];
+    const m = await env.DB.prepare("select titulo, artista, itunes_id, capa from musicas where slug = ?").bind(slug)
+      .first<{ titulo: string; artista: string; itunes_id: number | null; capa: string | null }>();
+    if (!m) return notFound();
+    const song = await body(request);
+    const errado = problemas(song);
+    if (errado.length) return bad(errado.slice(0, 3).join("; "));
+    song!.ajustada_em = now();
+    const atual = await env.FILES.get(`musicas/${slug}/song.json`);
+    if (atual) await env.FILES.put(`musicas/${slug}/history/${Date.now()}.json`, await atual.text(), { httpMetadata: { contentType: "application/json" } });
+    await env.FILES.put(`musicas/${slug}/song.json`, JSON.stringify(song), { httpMetadata: { contentType: "application/json" } });
+    const aberto = await env.DB.prepare("select id from pedidos where tipo = 'ajuste' and slug = ? and estado = 'esperando'").bind(slug).first<{ id: number }>();
+    const pedido = aberto?.id ?? (await env.DB.prepare(`insert into pedidos (itunes_id, titulo, artista, slug, tipo, capa, criado, atualizado)
+      values (?, ?, ?, ?, 'ajuste', ?, ?, ?) returning id`).bind(m.itunes_id ?? 0, m.titulo, m.artista, slug, m.capa, now(), now()).first<{ id: number }>())?.id;
+    return Response.json({ ok: true, pedido });
   }
   // 2.11: ela tocou uma música (a lista mostra as cantadas por último primeiro)
   if (path === "/api/tocou" && request.method === "POST") {

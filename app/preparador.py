@@ -20,6 +20,8 @@ from .song import load as load_song
 BASE = "https://app.voiceparts.workers.dev"
 # o que o celular precisa para cantar; a voz guia é o vídeo com voz
 FILES = ("song.json", "video-karaoke.mp4", "video-comvoz.mp4")
+# o que mais vai para a nuvem, se existir: o fundo desfocado, para a prévia dos ajustes (2.20)
+EXTRA = {"fundo.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "fundo.jpg"}
 # o plano grátis aceita até 100 MB por envio; acima disso, upload em partes (ainda não feito)
 MAX_BYTES = 95 * 1024 * 1024
 SIGNAL_S = 30
@@ -96,6 +98,10 @@ def send(folder) -> dict:
             _put(path, fh)
         if _size_online(path) != f.stat().st_size:
             raise IOError(f"{path}: o tamanho no ar não confere")
+    for name, where in EXTRA.items():
+        if where(folder).exists():
+            with open(where(folder), "rb") as fh:
+                _put(f"musicas/{folder.name}/{name}", fh)
     m = rep["musica"]
     _post("/api/pc/musica", {"slug": folder.name, "titulo": m["title"], "artista": m["artist"],
                              "itunes_id": m.get("itunes_id"), "situacao": rep["situacao"]})
@@ -138,11 +144,37 @@ def blocked(motivo: str | None) -> bool:
     return bool(motivo) and "robô" in motivo
 
 
+def _get_song(slug: str) -> dict:
+    r = requests.get(f"{BASE}/files/musicas/{slug}/song.json", timeout=60, cookies={"aos": os.environ["APP_ACCESS_KEY"]},
+                     headers={"User-Agent": config.USER_AGENT, "Cache-Control": "no-cache"})
+    r.raise_for_status()
+    return r.json()
+
+
+def fetch_adjustments(slug: str) -> bool:
+    """a nuvem é a dona do song.json (2.20): a versão dela, ajustada no celular, fica em ajustes.json na pasta da
+    música, e o pipeline a põe por cima toda vez que refaz a música"""
+    song = _get_song(slug)
+    if not song.get("ajustada_em"):
+        return False
+    from .ajustes import FILE
+    (config.SONGS / slug / FILE).write_text(json.dumps(song, ensure_ascii=False, indent=1), encoding="utf-8")
+    return True
+
+
 def prepare(p: dict) -> tuple[str, str | None]:
     stop = threading.Event()
     threading.Thread(target=_keep_signaling, args=(stop,), daemon=True).start()
     _awake(True)
     _stage(p, "início")
+    if p.get("tipo") == "ajuste" and p.get("slug"):
+        # um ajuste dela: a versão da nuvem vai para a pasta, e a música é refeita com ela (o resto vem do cache)
+        try:
+            fetch_adjustments(p["slug"])
+        except requests.RequestException as e:
+            stop.set(); _awake(False)
+            _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "esperando", "motivo": f"ajuste: {e}", "tentar_em_s": 120})
+            return "esperando", str(e)
     try:
         rep = run_isolated(f"{p['artista']} {p['titulo']}", p["itunes_id"], video=True,
                            on_line=lambda line: line.startswith("ETAPA ") and _stage(p, line[6:].strip()))

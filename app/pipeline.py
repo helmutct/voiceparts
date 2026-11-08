@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import time
 
-from . import audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, net, official, resources, separate, separation_check, sync
+from . import ajustes, audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, net, official, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 from .song import save as save_song
@@ -311,6 +311,10 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     t = time.time()
     # o vídeo dura o arquivo de áudio medido, não a duração arredondada do YouTube (que cortava o fim, 1.34)
     song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines}
+    # os ajustes dela (2.20) vão por cima do que foi calculado de novo: refazer a música nunca os apaga
+    song, adj = ajustes.apply(folder, song)
+    if adj:
+        rep["ajustes"] = adj; lines = song["lines"]
     save_song(folder / "song.json", song)
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
     shutil.copy(folder / "song.json", pub / "song.json")

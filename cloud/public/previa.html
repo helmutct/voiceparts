@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* 2.20: a prévia dos ajustes. A letra é desenhada aqui, na hora, com o mesmo componente do vídeo; o vídeo de
+       verdade é refeito no PC depois ("Fica pronta em instantes"). As telas de ajuste (2.8, 2.17, 2.26) usam esta base */
+    html, body { height: 100%; overflow: hidden; background: #000; }
+    #previa { position: fixed; inset: 0; display: grid; place-items: center; }
+    #previa > div { width: min(100vw, calc(100dvh * 9 / 16)); height: min(100dvh, calc(100vw * 16 / 9)); }
+  </style>
+</head>
+<body>
+  <div id="previa"><div id="tela"></div></div>
+  <script src="/player/previa.js"></script>
+  <script>
+    // window.previa: { song, atualizar(song), salvar() → o pedido do PC, player() }
+    const slug = new URLSearchParams(location.search).get("musica");
+    const base = `/files/musicas/${encodeURIComponent(slug)}`;
+    window.previaPronta = (async () => {
+      const [song, lista] = await Promise.all([fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/musicas", { cache: "no-store" }).then((r) => r.json())]);
+      const m = lista.musicas.find((x) => x.slug === slug) || {};
+      // o som do próprio vídeo do karaokê; o fundo, a capa (o vídeo usa a capa desfocada)
+      const p = Previa.montar(document.getElementById("tela"), { song, audioUrl: `${base}/video-karaoke.mp4`, backgroundUrl: m.capa || "/icone-512.png" });
+      window.previa = {
+        song,
+        atualizar(novo) { this.song = novo; p.atualizar(novo); },
+        player: p.player,
+        FPS: p.FPS,
+        async salvar() {
+          const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(this.song) });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.erro || r.status);
+          return d;
+        },
+      };
+      return window.previa;
+    })();
+  </script>
+</body>
+</html>

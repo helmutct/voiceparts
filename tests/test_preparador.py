@@ -221,3 +221,21 @@ def test_sem_rede_o_resultado_espera_a_rede_voltar(monkeypatch):
     monkeypatch.setattr(preparador.time, "sleep", slept.append)
     assert preparador._post_until_sent("/api/pc/pedido/3", {"estado": "pronta"}) == {"ok": True}
     assert len(tries) == 3 and slept == [preparador.IDLE_S] * 2
+
+
+def test_pedido_de_ajuste_guarda_a_versao_da_nuvem_antes_de_refazer(monkeypatch):
+    # 2.20: a nuvem é a dona do song.json; a versão dela vai para ajustes.json, e o pipeline a põe por cima
+    folder = _folder()
+    nuvem = {"artist": "Grupo", "title": "Música", "duration": 9.0, "ajustada_em": "2026-11-08T13:00:00Z", "lines": []}
+    seen = []
+    monkeypatch.setattr(preparador, "_get_song", lambda slug: nuvem)
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None: seen.append((folder / "ajustes.json").exists()) or {"situacao": "não dá", "parou_em": "x"})
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: {})
+    preparador.prepare({**PEDIDO, "tipo": "ajuste", "slug": "grupo-musica"})
+    assert seen == [True] and json.loads((folder / "ajustes.json").read_text(encoding="utf-8"))["ajustada_em"] == nuvem["ajustada_em"]
+
+
+def test_song_json_sem_ajuste_nao_vira_ajustes(monkeypatch):
+    _folder()
+    monkeypatch.setattr(preparador, "_get_song", lambda slug: {"lines": []})
+    assert preparador.fetch_adjustments("grupo-musica") is False and not (config.SONGS / "grupo-musica" / "ajustes.json").exists()
