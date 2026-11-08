@@ -15,7 +15,7 @@ import time
 
 from rapidfuzz import fuzz
 
-from . import ajustes, audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, mv, net, official, resources, separate, separation_check, sync
+from . import ajustes, audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, mv, net, official, tema, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 from .song import save as save_song
@@ -80,11 +80,11 @@ def same_song_in_folder(folder, meta: dict) -> bool:
     return abs(float(old.get("duration") or 0) - float(meta.get("duration") or 0)) <= fingerprint.SAME_RECORDING_S
 
 
-def render_key(pub, audio: str) -> dict:
-    """o que define o vídeo: a letra, o áudio do vídeo e o código do vídeo; igual, o vídeo pronto vale"""
+def render_key(pub, audio: str, theme: str = "classico") -> dict:
+    """o que define o vídeo: a letra, o áudio do vídeo, o código do vídeo e o tema; igual, o vídeo pronto vale"""
     h = lambda data: hashlib.sha1(data).hexdigest()
     code = b"".join(f.read_bytes() for f in sorted((config.VIDEO / "src").rglob("*")) if f.is_file())
-    key = {"song": h((pub / "song.json").read_bytes()), "audio": h((pub / f"{audio}.m4a").read_bytes()), "code": h(code)}
+    key = {"song": h((pub / "song.json").read_bytes()), "audio": h((pub / f"{audio}.m4a").read_bytes()), "code": h(code), "tema": theme}
     if (pub / "fundo.mp4").exists():   # 5.1: o MV de fundo também define o vídeo
         key["fundo"] = h((pub / "fundo.mp4").read_bytes())
     return key
@@ -392,6 +392,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
                 v["passou"] = True; v["detalhe"] += " — conferida por ela no celular"
 
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
+    theme = tema.current()   # 5.2: o tema escolhido agora vale para este vídeo
     # 5.1: o fundo do vídeo é o MV quando ele contém a música inteira no mesmo tempo; senão, a capa. Sem YouTube
     # agora, fica a capa e a decisão é refeita da próxima vez (não segura a música)
     try:
@@ -434,7 +435,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # contrato visual (1.21): o componente real, frase por frase: área segura, 2 linhas, fontes.
     # Frase que não cabe em 2 linhas nem com a fonte menor vira duas, e confere de novo (1.45)
     for _ in range(10):
-        vis = subprocess.run(["node", "check/visual.mjs", str(pub / "song.json")], cwd=config.VIDEO, capture_output=True, text=True, encoding="utf-8")
+        vis = subprocess.run(["node", "check/visual.mjs", str(pub / "song.json"), "--tema", theme], cwd=config.VIDEO, capture_output=True, text=True, encoding="utf-8")
         long_lines = sorted({int(x) for x in re.findall(r"frase (\d+) \(\w+\): \d+ linhas", vis.stdout)}, reverse=True)
         if not long_lines:
             break
@@ -454,11 +455,11 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         for audio, name in (("instrumental", "video-karaoke.mp4"), ("guia", "video-comvoz.mp4")):
             out = folder / name
             # o mesmo vídeo não é renderizado de novo: a letra, o áudio e o código do vídeo iguais (2.4, retomar)
-            mark, wanted = folder / f"{name}.fonte.json", render_key(pub, audio)
+            mark, wanted = folder / f"{name}.fonte.json", render_key(pub, audio, theme)
             if out.exists() and mark.exists() and json.loads(mark.read_text(encoding="utf-8")) == wanted:
                 continue
             subprocess.run(["npx", "remotion", "render", "src/index.ts", "KaraokeCelular", str(out), "--codec=h264",
-                            "--hardware-acceleration=if-possible", "--color-space=bt709", f'--props={{"folder":"musicas/{slug}","audio":"{audio}"}}'],
+                            "--hardware-acceleration=if-possible", "--color-space=bt709", f'--props={{"folder":"musicas/{slug}","audio":"{audio}","tema":"{theme}"}}'],
                            cwd=config.VIDEO, check=True, capture_output=True, shell=True)
             mark.write_text(json.dumps(wanted), encoding="utf-8")
         ok, details, form_ok, form = True, [], True, []
@@ -481,7 +482,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         gate("Arquivo", ok, " | ".join(details))
         gate("Volume e formato do vídeo", form_ok, " | ".join(form), blocking=False)
         # o vídeo pronto, quadro a quadro, contra a página que o Visual conferiu (1.34)
-        frames = [subprocess.run(["node", "check/visual.mjs", str(pub / "song.json"), "--video", str(folder / name), "--fundo", str(pub / "fundo.jpg")],
+        frames = [subprocess.run(["node", "check/visual.mjs", str(pub / "song.json"), "--video", str(folder / name), "--fundo", str(pub / "fundo.jpg"), "--tema", theme],
                                  cwd=config.VIDEO, capture_output=True, text=True, encoding="utf-8") for name in ("video-karaoke.mp4", "video-comvoz.mp4")]
         gate("Vídeo (quadros)", all(f.returncode == 0 for f in frames),
              " | ".join(" ".join(f.stdout.strip().splitlines()[:2]) if f.stdout else f.stderr[-200:] for f in frames))

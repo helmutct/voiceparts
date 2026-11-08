@@ -4,6 +4,7 @@ import { Player, type PlayerRef } from "@remotion/player";
 import { createRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Karaoke, type Song } from "../src/Karaoke";
+import { tema } from "../src/temas";
 
 declare global {
   interface Window {
@@ -11,6 +12,8 @@ declare global {
     __measure: (frame: number) => Promise<Record<string, { top: number; bottom: number; left: number; right: number; height: number; fontSize: number; rows: number }>>;
     __glyphs: (text: string, fonts: string[]) => string[];
     __BG?: string;
+    __TEMA?: string;
+    __temaFontes: { rom: string[]; hangul: string[] };
     __diff: (a: string, b: string) => Promise<number>;
   }
 }
@@ -24,7 +27,7 @@ createRoot(document.getElementById("app")!).render(
   <Player
     ref={ref}
     component={Karaoke}
-    inputProps={{ song: window.__SONG, audioUrl: SILENCE, backgroundUrl: window.__BG ?? PIXEL }}
+    inputProps={{ song: window.__SONG, audioUrl: SILENCE, backgroundUrl: window.__BG ?? PIXEL, tema: window.__TEMA }}
     durationInFrames={Math.ceil(window.__SONG.duration * FPS)}
     fps={FPS}
     compositionWidth={1080}
@@ -33,6 +36,10 @@ createRoot(document.getElementById("app")!).render(
     acknowledgeRemotionLicense
   />,
 );
+
+// 5.2: as fontes do tema, para a conferência dos caracteres (o que a fonte do tema não tem vem da Nunito)
+const T = tema(window.__TEMA);
+window.__temaFontes = { rom: [T.rom.familia, "Nunito"], hangul: [T.hangul, T.rom.familia, "Nunito"] };
 
 window.__measure = async (frame) => {
   ref.current!.seekTo(frame);

@@ -34,6 +34,11 @@
       </div>
       <span class="pill" id="atraso">sem ajuste</span>
     </section>
+    <section class="card" style="gap:12px">
+      <h3>🎨 Tema do vídeo</h3>
+      <div class="chips" id="temas" role="group" aria-label="Tema do vídeo"></div>
+      <p class="muted" id="tema-nota">Muda aqui na hora. Os próximos vídeos saem com ele.</p>
+    </section>
     <button class="btn soft" id="errada">✏️ A letra está errada</button>
     <button class="btn soft" id="colar">📋 Colar a letra</button>
     <section class="card" id="colar-caixa" hidden style="gap:10px"><h3>Cole a letra aqui</h3>
@@ -68,6 +73,25 @@
       A.player = previa.player;
       const pl = previa.player();
       if (pl && !A.ouvindo) { A.ouvindo = true; for (const ev of ["play", "pause"]) pl.addEventListener(ev, () => ($("tocar").textContent = pl.isPlaying() ? "⏸ Pausar" : "▶ Tocar a música")); }
+    }
+    // 5.2: o tema: a prévia muda na hora, e a escolha fica salva para os próximos vídeos
+    async function temas() {
+      let atual = "classico";
+      try { atual = (await fetch("/api/tema", { cache: "no-store" }).then((r) => r.json())).tema; } catch {}
+      const marcar = () => $("temas").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tema === atual)));
+      $("temas").innerHTML = Object.entries(Previa.temas).map(([id, t]) =>
+        `<button class="chip" data-tema="${esc(id)}" style="font-family:'${esc(t.fonte)}',Nunito,sans-serif"><i style="background:${esc(t.cheio)}"></i>${esc(t.nome)}</button>`).join("");
+      marcar();
+      $("temas").addEventListener("click", async (e) => {
+        const b = e.target.closest("button[data-tema]");
+        if (!b || b.dataset.tema === atual) return;
+        atual = b.dataset.tema; marcar(); previa?.tema(atual);
+        try {
+          const r = await fetch("/api/tema", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tema: atual }) });
+          if (!r.ok) throw new Error(r.status);
+          toast(`Tema ${Previa.temas[atual].nome}: os próximos vídeos saem assim ✨`);
+        } catch { toast("Não consegui salvar o tema agora. Tenta de novo?"); }
+      });
     }
     $("tocar").addEventListener("click", () => { const pl = previa?.player(); if (pl) pl.isPlaying() ? pl.pause() : pl.play(); });
     // salva quando o valor fica parado por ~1 s; o PC refaz o vídeo
@@ -113,6 +137,7 @@
       await carregar(); toast("Voltou ao começo ⏮️");
     });
     window.ajustesProntos = carregar();
+    temas();
   </script>
 </body>
 </html>

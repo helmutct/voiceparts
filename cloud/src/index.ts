@@ -125,6 +125,13 @@ async function signal(env: Env): Promise<void> {
 }
 
 // rotas do PC: só com o segredo de envio
+// 5.2: os temas do vídeo (os mesmos de video/src/temas.ts; o teste confere)
+export const TEMAS = ["classico", "neon", "pastel"];
+async function temaAtual(env: Env): Promise<string> {
+  const r = await env.DB.prepare("select valor from config where chave = 'tema'").first<{ valor: string }>();
+  return r && TEMAS.includes(r.valor) ? r.valor : "classico";
+}
+
 async function pcApi(request: Request, env: Env, path: string): Promise<Response> {
   if (path === "/api/pc/sinal" && request.method === "POST") {
     await signal(env);
@@ -147,6 +154,8 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     return Response.json({ ok: true, trazidos: ids.length });
   }
   // 2.19: as marcas do "Tá estranho" que o PC ainda não trouxe; depois de gravar no histórico, ele avisa
+  // 5.2: o tema escolhido, para o próximo vídeo
+  if (path === "/api/pc/tema" && request.method === "GET") return Response.json({ tema: await temaAtual(env) });
   if (path === "/api/pc/marcas" && request.method === "GET") {
     const { results } = await env.DB.prepare("select * from marcas where trazida = 0 order by id limit 100").all();
     return Response.json({ marcas: results });
@@ -363,6 +372,15 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (tirar && request.method === "POST") {
     const r = await env.DB.prepare("update pedidos set estado = 'tirado', atualizado = ? where id = ? and estado in ('não dá', 'erro')").bind(now(), Number(tirar[1])).run();
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
+  }
+  // 5.2: o tema do vídeo: a prévia mostra na hora, e o PC usa no próximo vídeo
+  if (path === "/api/tema" && request.method === "GET") return Response.json({ tema: await temaAtual(env), temas: TEMAS });
+  if (path === "/api/tema" && request.method === "PUT") {
+    const t = text((await body(request))?.tema, 20);
+    if (!t || !TEMAS.includes(t)) return bad("tema desconhecido");
+    await env.DB.prepare("insert into config (chave, valor, atualizado) values ('tema', ?, ?) on conflict(chave) do update set valor = excluded.valor, atualizado = excluded.atualizado")
+      .bind(t, now()).run();
+    return Response.json({ ok: true, tema: t });
   }
   // 2.27: o Teste do papai: o resultado de cada passo do roteiro, por aparelho; e o que já foi marcado
   if (path === "/api/teste-papai" && request.method === "POST") {

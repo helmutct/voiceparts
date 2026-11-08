@@ -3,7 +3,7 @@ import { Karaoke, type KaraokeProps } from "./Karaoke";
 
 const FPS = 30;
 
-// pasta da música em public/ e qual áudio usar ("instrumental" ou "original")
+// pasta da música em public/ e qual áudio usar ("instrumental" ou "original"); o tema (5.2) vem nas props do render
 type RenderProps = KaraokeProps & { folder: string; audio: string };
 
 const defaults: RenderProps = { folder: "_teste/unforgiven", audio: "instrumental", audioUrl: "", backgroundUrl: "" };

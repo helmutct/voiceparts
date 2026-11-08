@@ -2,7 +2,8 @@
 // frases e confere área segura, no máximo 2 linhas e caracteres que existem nas fontes.
 // Com --video <mp4> --fundo <jpg> (uma música), confere também quadros do vídeo pronto contra a
 // página: o que ela vê tem que ser o que foi conferido (1.34).
-// Uso: node check/visual.mjs <song.json> [<song.json> ...] [--video <mp4> --fundo <jpg>]   (depois de `npm run build:check`)
+// Com --tema <id> (5.2), confere no tema em que o vídeo vai sair (as fontes mudam a largura das frases).
+// Uso: node check/visual.mjs <song.json> [<song.json> ...] [--video <mp4> --fundo <jpg>] [--tema <id>]   (depois de `npm run build:check`)
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ const bundle = readFileSync("out/visual-page.js", "utf-8");
 const fontes = readFileSync("out/visual-page.css", "utf-8");
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
-const video = opt("--video"), fundo = opt("--fundo");
+const video = opt("--video"), fundo = opt("--fundo"), tema = opt("--tema");
 const bg = fundo ? `data:image/jpeg;base64,${readFileSync(fundo).toString("base64")}` : undefined;
 const FPS = 30;
 
@@ -35,7 +36,7 @@ for (const file of args) {
   const song = JSON.parse(readFileSync(file, "utf-8"));
   const page = await browser.newPage();
   await page.setViewport({ width: 1080, height: 1920 });
-  await page.setContent(`<html><head><style>${fontes}</style></head><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__BG=${JSON.stringify(bg)}</script><script>${bundle}</script></body></html>`, { waitUntil: "networkidle0" });
+  await page.setContent(`<html><head><style>${fontes}</style></head><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__BG=${JSON.stringify(bg)};window.__TEMA=${JSON.stringify(tema)}</script><script>${bundle}</script></body></html>`, { waitUntil: "networkidle0" });
   const problems = [];
   // com o atraso da letra (2.8), cada frase aparece no vídeo esse tanto depois
   const off = song.lyrics_offset ?? 0;
@@ -51,7 +52,7 @@ for (const file of args) {
     }
   }
   const text = song.lines.map((l) => l.text).join(" "), rom = song.lines.map((l) => l.rom).join(" ");
-  const missing = [...(await page.evaluate((t) => window.__glyphs(t, ["Jua", "Nunito"]), text)), ...(await page.evaluate((t) => window.__glyphs(t, ["Nunito"]), rom))];
+  const missing = [...(await page.evaluate((t) => window.__glyphs(t, window.__temaFontes.hangul), text)), ...(await page.evaluate((t) => window.__glyphs(t, window.__temaFontes.rom), rom))];
   if (missing.length) problems.push(`caracteres sem fonte: ${[...new Set(missing)].join(" ")}`);
   if (video) {
     // 6 frases espalhadas e até 2 duvidosas: o quadro do vídeo bate com a página no mesmo instante, e não

@@ -13,7 +13,7 @@ import time
 
 import requests
 
-from . import config, history, lrclib_diario, motivo, ytdlp
+from . import config, history, lrclib_diario, motivo, tema, ytdlp
 from .holdout import run_isolated
 from .song import load as load_song
 
@@ -322,6 +322,16 @@ def bring_marks() -> int:
     return len(marks)
 
 
+def bring_theme() -> str:
+    """5.2: o tema escolhido no celular, para o próximo vídeo que o PC fizer"""
+    r = requests.get(f"{BASE}/api/pc/tema", headers=_headers(), timeout=60)
+    r.raise_for_status()
+    theme = r.json().get("tema") or tema.DEFAULT
+    if tema.save(theme):
+        print(f"tema do vídeo: {theme}", flush=True)
+    return theme
+
+
 def bring_events() -> int:
     """2.24: o que ela fez no celular entra no histórico do PC (1.47), ligado à música e à versão"""
     r = requests.get(f"{BASE}/api/pc/eventos", headers=_headers(), timeout=60)
@@ -344,6 +354,7 @@ def loop(stop: threading.Event) -> None:
             daily()
             bring_marks()
             bring_events()
+            bring_theme()
             if not once():
                 stop.wait(IDLE_S)
         except requests.RequestException as e:

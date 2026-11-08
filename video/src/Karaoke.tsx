@@ -1,22 +1,22 @@
-// 5.11: as fontes vêm do projeto (os pacotes @fontsource, incluídos no pacote do vídeo), não do Google Fonts no render
-import "@fontsource/jua/400.css";
-import "@fontsource/nunito/900.css";
+// 5.11: as fontes vêm do projeto (os pacotes @fontsource, importados em temas.ts e incluídos no pacote do vídeo),
+// não do Google Fonts no render
 import { measureText } from "@remotion/layout-utils";
 import { useEffect, useState } from "react";
 import { AbsoluteFill, Audio, Img, OffthreadVideo, continueRender, delayRender, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 
-const nunito = "Nunito";
-const jua = "Jua";
+import { tema as acharTema, type Tema } from "./temas";
+
 // o measureText guarda a primeira medida: medir antes de a fonte carregar dava a largura da
 // fonte de reserva, a fonte não diminuía o bastante e a frase ia para 3 linhas (1.27). As fontes vêm em pedaços por
 // faixa de caracteres (o Hangul em mais de 100): carregar os pedaços de todos os caracteres desta música
-const fontsReady = (song: Song) => typeof document === "undefined" ? Promise.resolve() : Promise.all([
-  document.fonts.load(`900 72px "${nunito}"`, song.lines.map((l) => l.rom).join(" ") + song.title + song.artist + " ★"),
-  document.fonts.load(`400 48px "${jua}"`, song.lines.map((l) => l.text).join(" ") || "가"),
-  document.fonts.load(`900 48px "${nunito}"`, song.lines.map((l) => l.text).join(" ")),
+const fontsReady = (song: Song, T: Tema) => typeof document === "undefined" ? Promise.resolve() : Promise.all([
+  document.fonts.load(`${T.rom.peso} 72px "${T.rom.familia}"`, song.lines.map((l) => l.rom).join(" ") + song.title + song.artist + " ★"),
+  document.fonts.load(`400 48px "${T.hangul}"`, song.lines.map((l) => l.text).join(" ") || "가"),
+  document.fonts.load(`${T.rom.peso} 48px "${T.rom.familia}"`, song.lines.map((l) => l.text).join(" ")),
+  // a reserva de todos os temas: o que a fonte do tema não tem (ex.: "é" na Jua) vem da Nunito, não do sistema
+  document.fonts.load(`900 72px "Nunito"`, song.lines.map((l) => l.rom + l.text).join(" ")),
 ]);
-// o que a Jua não tem (letras acentuadas, ex.: "é") vem da Nunito, não de uma fonte do sistema
-const HANGUL_FONT = `${jua}, ${nunito}`;
+const familias = (...f: string[]) => f.map((x) => `"${x}"`).join(", ");
 
 import { currentLine, showTime, wordProgress, type Line } from "./timing";
 
@@ -28,9 +28,7 @@ const SOBE_PX = 46;
 // lyrics_offset (2.8): positivo atrasa a letra; a posição da letra é a do áudio menos ele
 export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number; fundo?: "mv" | "capa" };
 // os endereços vêm de fora: no render, arquivos locais; no celular, o R2
-export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string; backgroundVideoUrl?: string };
-
-const FILL = "#ff5fa8";
+export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string; backgroundVideoUrl?: string; tema?: string };
 
 const outline = "0 0 2px #000, 0 0 2px #000, 0 4px 18px rgba(0,0,0,.65)";
 
@@ -43,7 +41,7 @@ const pieces = (word: string) => word.split(/(?<=-)/);
 
 // cada palavra enche no tempo em que é cantada (timing.ts), então uma frase
 // quebrada em duas linhas enche na ordem de leitura e no ritmo do cantor
-const FillText = ({ text, progress, size, font, role }: { text: string; progress: number[]; size: number; font: string; role: string }) => {
+const FillText = ({ text, progress, size, font, weight, role, T }: { text: string; progress: number[]; size: number; font: string; weight: string; role: string; T: Tema }) => {
   // 5.11: a palavra que está sendo cantada sobe um pouquinho
   const sobe = Math.round(size * 0.08);
   const words = text.split(/\s+/).filter(Boolean);
@@ -52,7 +50,7 @@ const FillText = ({ text, progress, size, font, role }: { text: string; progress
   const total = words.reduce((n, w) => n + w.length, 0);
   let before = 0;
   return (
-    <div data-check={role} style={{ fontFamily: font, fontSize: size, lineHeight: 1.15, textShadow: outline }}>
+    <div data-check={role} style={{ fontFamily: font, fontWeight: weight, fontSize: size, lineHeight: 1.15, textShadow: outline }}>
       {words.flatMap((w, k) => {
         const p = words.length === progress.length ? progress[k] : Math.min(1, Math.max(0, (avg * total - before) / w.length));
         before += w.length;
@@ -65,8 +63,8 @@ const FillText = ({ text, progress, size, font, role }: { text: string; progress
           return (
             <span key={`${k}-${j}`} style={{ position: "relative", display: "inline-block", marginRight: j === parts.length - 1 ? `${GAP_EM}em` : 0,
               transform: p > 0 && p < 1 ? `translateY(-${sobe}px)` : undefined }}>
-              <span style={{ color: "#fff" }}>{part}</span>
-              <span style={{ position: "absolute", inset: 0, color: FILL, clipPath: `inset(0 ${100 - pp * 100}% 0 0)`, textShadow: "none" }}>
+              <span style={{ color: T.texto }}>{part}</span>
+              <span style={{ position: "absolute", inset: 0, color: T.cheio, clipPath: `inset(0 ${100 - pp * 100}% 0 0)`, textShadow: T.brilho ?? "none" }}>
                 {part}
               </span>
             </span>
@@ -103,26 +101,38 @@ function fitScale(text: string, fontFamily: string, base: number, fontWeight: st
 
 // uma frase na tela: a romanização e, embaixo, o Hangul
 // frase longa: no máximo 2 linhas, diminuindo a fonte até caber (medindo a largura real)
-const Frase = ({ l, progress }: { l: Line; progress: number[] }) => (
+const Frase = ({ l, progress, T }: { l: Line; progress: number[]; T: Tema }) => (
   <>
-    <FillText role="rom" text={l.rom} progress={progress} size={Math.round(72 * fitScale(l.rom, nunito, 72, "900"))} font={nunito} />
+    <FillText role="rom" text={l.rom} progress={progress} size={Math.round(72 * fitScale(l.rom, T.rom.familia, 72, T.rom.peso))}
+      font={familias(T.rom.familia, "Nunito")} weight={T.rom.peso} T={T} />
     {l.hasHangul && (
       <div style={{ marginTop: 14 }}>
-        <FillText role="hangul" text={l.text} progress={progress} size={Math.round(48 * fitScale(l.text, jua, 48, "400"))} font={HANGUL_FONT} />
+        <FillText role="hangul" text={l.text} progress={progress} size={Math.round(48 * fitScale(l.text, T.hangul, 48, "400"))}
+          font={familias(T.hangul, T.rom.familia, "Nunito")} weight="400" T={T} />
       </div>
     )}
   </>
 );
 
-export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl }: KaraokeProps) => {
+// o véu (o brilho do tema), de cima para baixo; com o MV, mais claro em cima e embaixo, onde ele aparece (5.1)
+const veu = (T: Tema, mv: boolean) => {
+  const c = (a: number) => `rgba(${T.veu.cor},${a})`;
+  if (!mv) { const [a, b, d] = T.veu.capa; return `linear-gradient(180deg, ${c(a)} 0%, ${c(b)} 40%, ${c(b)} 70%, ${c(d)} 100%)`; }
+  const [a, b, d] = T.veu.mv;
+  return `linear-gradient(180deg, ${c(a)} 0%, ${c(a + 0.625 * (b - a))} 12%, ${c(b)} 36%, ${c(b)} 77%, ${c(d)} 92%)`;
+};
+
+export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl, tema }: KaraokeProps) => {
+  const T = acharTema(tema);
   const [ready, setReady] = useState(false);
   const [handle] = useState(() => delayRender("fontes da letra"));
   const [liberado] = useState(() => ({ feito: false }));
   useEffect(() => {
     if (!song) return;
     // a prévia (2.20) troca a música: carrega os caracteres novos; o render só é liberado uma vez
-    fontsReady(song).then(() => { setReady(true); if (!liberado.feito) { liberado.feito = true; continueRender(handle); } });
-  }, [handle, song, liberado]);
+    // a prévia troca a música e o tema (5.2): carrega o que faltar; o render só é liberado uma vez
+    fontsReady(song, T).then(() => { setReady(true); if (!liberado.feito) { liberado.feito = true; continueRender(handle); } });
+  }, [handle, song, liberado, T]);
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   if (!song || !ready) return null;
@@ -140,37 +150,35 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl }: K
   const saindo = i > 0 && k < 1 && currentLine(song.lines, entrou - 0.01) === i - 1 ? song.lines[i - 1] : undefined;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#120c1c", color: "#fff" }}>
+    <AbsoluteFill style={{ backgroundColor: T.base, color: T.texto }}>
       {/* 5.1: o MV desfocado e escurecido acompanhando a música; sem ele, a capa com zoom lento */}
       {backgroundVideoUrl ? <OffthreadVideo src={backgroundVideoUrl} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         : <Img src={backgroundUrl} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})` }} />}
       {/* fundo sempre escuro, seja qual for a capa: a letra precisa ser legível. O MV já vem a 40% do brilho: escurece
           mais só atrás da letra (0,6 deixa 99,5% dos pontos do Fancy no fundo de referência das cores, 3.5) e aparece em cima e embaixo */}
-      <AbsoluteFill style={{ background: backgroundVideoUrl
-        ? "linear-gradient(180deg, rgba(10,6,18,.2) 0%, rgba(10,6,18,.45) 12%, rgba(10,6,18,.6) 36%, rgba(10,6,18,.6) 77%, rgba(10,6,18,.2) 92%)"
-        : "linear-gradient(180deg, rgba(10,6,18,.55) 0%, rgba(10,6,18,.72) 40%, rgba(10,6,18,.72) 70%, rgba(10,6,18,.55) 100%)" }} />
+      <AbsoluteFill style={{ background: veu(T, !!backgroundVideoUrl) }} />
       <Audio src={audioUrl} />
 
-      <div style={{ position: "absolute", top: 260, left: 70, right: 180, fontFamily: nunito, fontSize: 34, letterSpacing: 4, opacity: 0.85 }}>
+      <div style={{ position: "absolute", top: 260, left: 70, right: 180, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 34, letterSpacing: 4, opacity: 0.85 }}>
         {song.title.toUpperCase()} · {song.artist.toUpperCase()}
       </div>
-      <div style={{ position: "absolute", top: 310, left: 70, fontFamily: nunito, fontSize: 26, letterSpacing: 6, color: FILL }}>VOICEPARTS ON STAGE</div>
+      <div style={{ position: "absolute", top: 310, left: 70, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 26, letterSpacing: 6, color: T.cheio }}>VOICEPARTS ON STAGE</div>
 
       {saindo && (
         <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left", opacity: Math.max(0, 1 - 2 * k), transform: `translateY(${-SOBE_PX * 1.5 * k}px)` }}>
-          <Frase l={saindo} progress={wordProgress(saindo, t)} />
+          <Frase l={saindo} progress={wordProgress(saindo, t)} T={T} />
         </div>
       )}
       <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left",
         opacity: intro ? 0.4 : saindo ? Math.max(0, 2 * k - 1) : 1, transform: saindo ? `translateY(${SOBE_PX * (1 - k)}px)` : undefined }}>
-        {line && <Frase l={line} progress={progress} />}
+        {line && <Frase l={line} progress={progress} T={T} />}
         {next && (
-          <div data-check="next" style={{ marginTop: 56, fontFamily: nunito, fontSize: 46, opacity: 0.5, textShadow: outline }}>{next.rom}</div>
+          <div data-check="next" style={{ marginTop: 56, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 46, opacity: 0.5, textShadow: outline }}>{next.rom}</div>
         )}
       </div>
 
       <div style={{ position: "absolute", left: 70, right: 180, bottom: 470, height: 6, borderRadius: 3, background: "rgba(255,255,255,.25)" }}>
-        <div style={{ width: `${(frame / durationInFrames) * 100}%`, height: "100%", borderRadius: 3, background: FILL }} />
+        <div style={{ width: `${(frame / durationInFrames) * 100}%`, height: "100%", borderRadius: 3, background: T.cheio }} />
       </div>
     </AbsoluteFill>
   );
