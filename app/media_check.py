@@ -115,6 +115,49 @@ def normalize(src, dst) -> None:
         _encode(src, dst, chain(best))
 
 
+# 2.9: a voz guia é o instrumental com ~20% da voz original (−14 dB): dá para seguir a melodia, e ela continua
+# cantando por cima. Medida, não ouvida: no som pronto, quanto da voz separada há para cada parte de instrumental
+GUIDE_VOICE = 0.2
+GUIDE_RANGE = (0.12, 0.3)
+NO_VOICE_MAX = 0.05
+
+
+def guide_mix(inst, vocals, dst) -> None:
+    """o instrumental com `GUIDE_VOICE` da voz separada, normalizado como os outros áudios (1.8)"""
+    tmp = dst.with_name(dst.stem + ".mistura.wav")
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(inst), "-i", str(vocals), "-filter_complex",
+                    f"[1:a]volume={GUIDE_VOICE}[v];[0:a][v]amix=inputs=2:normalize=0:duration=first", "-c:a", "pcm_f32le", str(tmp)], check=True)
+    try:
+        normalize(tmp, dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def pcm(path, sr: int = 16000) -> np.ndarray:
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32)
+
+
+def voice_ratio(got, inst, vocals, sr: int = 16000, seconds: float = 60.0, max_lag_s: float = 0.1) -> float:
+    """quanto de voz o som `got` tem para cada parte de instrumental: o melhor ajuste got ≈ a·inst + b·voz, num
+    trecho do meio, depois de alinhar (a compressão e o render atrasam alguns ms). Devolve b/a: 0 sem voz,
+    1 na música original, ~0,2 na voz guia"""
+    g, i, v = pcm(got, sr), pcm(inst, sr), pcm(vocals, sr)
+    n = min(len(g), len(i), len(v))
+    a0 = max(0, n // 3); a1 = min(n, a0 + int(seconds * sr))
+    seg_i = i[a0:a1]
+    k = int(max_lag_s * sr)
+    # o atraso pela correlação cruzada (FFT) entre o som e o instrumental
+    size = 1 << int(np.ceil(np.log2(2 * (a1 - a0))))
+    xc = np.fft.irfft(np.fft.rfft(g[a0:a1], size) * np.conj(np.fft.rfft(seg_i, size)), size)
+    lags = np.concatenate([xc[: k + 1], xc[-k:]]); lag = int(np.argmax(lags)); lag = lag if lag <= k else lag - len(lags)
+    lo, hi = max(a0, a0 + lag, 0), min(a1, a1 + lag, n)
+    y = g[lo:hi]; X = np.stack([i[lo - lag:hi - lag], v[lo - lag:hi - lag]], 1)
+    (a, b), *_ = np.linalg.lstsq(X, y, rcond=None)
+    return float(b / a) if a > 1e-6 else float("inf")
+
+
 def _top_atoms(path) -> list[str]:
     out = []
     with open(path, "rb") as f:

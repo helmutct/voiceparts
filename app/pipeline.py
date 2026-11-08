@@ -317,18 +317,23 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # os áudios do vídeo são refeitos sempre que o áudio escolhido muda; antes, um áudio trocado
     # deixava o vídeo com o áudio velho e os tempos do novo (1.34)
     # a forma de normalizar entra na marca: mudou (1.8, duas passadas), os áudios são refeitos
-    made, recipe = pub / "fonte.json", {"audio_id": chosen["id"], "volume": media_check.NORMALIZE_VERSION}
+    # a voz guia (2.9) também: o vídeo "com voz" é o instrumental com ~20% da voz, não a música original
+    made, recipe = pub / "fonte.json", {"audio_id": chosen["id"], "volume": media_check.NORMALIZE_VERSION, "guia": media_check.GUIDE_VOICE}
     if not made.exists() or json.loads(made.read_text(encoding="utf-8")) != recipe:
         media_check.normalize(inst, pub / "instrumental.m4a")
         media_check.normalize(folder / "audio.wav", pub / "original.m4a")
+        media_check.guide_mix(inst, folder / "vocals.flac", pub / "guia.m4a")
         ffmpeg("-i", str(folder / "capa.jpg"), "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=40,eq=brightness=-0.35:saturation=1.2",
                "-q:v", "3", str(pub / "fundo.jpg"))
         made.write_text(json.dumps(recipe), encoding="utf-8")
     ok_o, d_o = media_check.same_audio(pub / "original.m4a", folder / "audio.wav", inst)
     ok_i, d_i = media_check.same_audio(pub / "instrumental.m4a", inst, folder / "audio.wav")
-    gate("Áudio do vídeo", ok_o and ok_i, f"com voz: {d_o}; sem voz: {d_i}")
+    # a voz guia, medida: quanto da voz separada ela tem para cada parte de instrumental (2.9)
+    g = media_check.voice_ratio(pub / "guia.m4a", inst, folder / "vocals.flac")
+    ok_g = media_check.GUIDE_RANGE[0] <= g <= media_check.GUIDE_RANGE[1]
+    gate("Áudio do vídeo", ok_o and ok_i and ok_g, f"original: {d_o}; sem voz: {d_i}; voz guia: {g:.2f} da voz")
     # volume e formato não seguram a música (degradar em vez de bloquear): ficam no relatório, contados (1.8)
-    vol = {n: media_check.loudness(pub / f"{n}.m4a") for n in ("original", "instrumental")}
+    vol = {n: media_check.loudness(pub / f"{n}.m4a") for n in ("guia", "instrumental")}
     gate("Volume e formato", all(media_check.loudness_ok(*v) for v in vol.values()),
          "; ".join(f"{n} {i:.1f} LUFS, pico {pk:+.1f} dB" for n, (i, pk) in vol.items()), blocking=False)
     # contrato visual (1.21): o componente real, frase por frase: área segura, 2 linhas, fontes.
@@ -351,7 +356,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # 6) vídeo
     if video:
         t = time.time()
-        for audio, name in (("instrumental", "video-karaoke.mp4"), ("original", "video-comvoz.mp4")):
+        for audio, name in (("instrumental", "video-karaoke.mp4"), ("guia", "video-comvoz.mp4")):
             out = folder / name
             # o mesmo vídeo não é renderizado de novo: a letra, o áudio e o código do vídeo iguais (2.4, retomar)
             mark, wanted = folder / f"{name}.fonte.json", render_key(pub, audio)
@@ -362,14 +367,17 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
                            cwd=config.VIDEO, check=True, capture_output=True, shell=True)
             mark.write_text(json.dumps(wanted), encoding="utf-8")
         ok, details, form_ok, form = True, [], True, []
-        for name, right, wrong in (("video-karaoke.mp4", "instrumental", "original"), ("video-comvoz.mp4", "original", "instrumental")):
+        for name, right, wrong, voice in (("video-karaoke.mp4", "instrumental", "original", (-1.0, media_check.NO_VOICE_MAX)),
+                                          ("video-comvoz.mp4", "guia", "original", media_check.GUIDE_RANGE)):
             probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,start_time,duration", "-of", "csv=p=0",
                                     str(folder / name)], capture_output=True, text=True).stdout.split()
             starts = [float(x.split(",")[1]) for x in probe]; durs = [float(x.split(",")[2]) for x in probe]
             # o som de dentro do MP4 conferido contra o áudio certo, não só a duração (1.34)
             same, d = media_check.same_audio(folder / name, pub / f"{right}.m4a", pub / f"{wrong}.m4a")
-            ok &= all(s == 0 for s in starts) and max(durs) - min(durs) < 0.2 and same
-            details.append(f"{name}: {' '.join(probe)}; {d}")
+            # e quanto de voz ele tem: nenhuma no karaokê, ~20% no com voz (2.9)
+            share = media_check.voice_ratio(folder / name, inst, folder / "vocals.flac")
+            ok &= all(s == 0 for s in starts) and max(durs) - min(durs) < 0.2 and same and voice[0] <= share <= voice[1]
+            details.append(f"{name}: {' '.join(probe)}; {d}; voz {share:.2f}")
             # o render recodifica o som (1.8) e define o índice e a cor (1.11): conferidos de novo, sem bloquear
             i, pk = media_check.loudness(folder / name)
             fit, layout = media_check.mp4_ok(folder / name)

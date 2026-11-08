@@ -118,3 +118,17 @@ def test_pico_que_passa_fica_com_o_teto_mais_alto_que_segura(tmp_path, monkeypat
     media_check.normalize(_loud_wav(tmp_path / "a.wav", _music()), tmp_path / "b.m4a")
     last = round(20 * math.log10(float(chains[-1].split("limit=")[1].split(":")[0])), 2)
     assert last == -3.75
+
+
+def test_voz_guia_tem_um_quinto_da_voz_e_o_karaoke_nenhuma(tmp_path):
+    # 2.9: a mistura pronta (normalizada e comprimida em AAC, com o atraso que isso traz) é medida: ~0,2 de voz
+    inst, voz = _song(3, 60) * 0.5, _song(4, 60) * 0.5
+    n = min(len(inst), len(voz)); inst, voz = inst[:n], voz[:n]
+    fi, fv = _wav(tmp_path / "inst.wav", inst), _wav(tmp_path / "voz.wav", voz)
+    media_check.guide_mix(fi, fv, tmp_path / "guia.m4a")
+    media_check.normalize(fi, tmp_path / "karaoke.m4a")
+    media_check.normalize(_wav(tmp_path / "orig.wav", inst + voz), tmp_path / "original.m4a")
+    guia = media_check.voice_ratio(tmp_path / "guia.m4a", fi, fv, seconds=8)
+    assert media_check.GUIDE_RANGE[0] <= guia <= media_check.GUIDE_RANGE[1] and abs(guia - media_check.GUIDE_VOICE) < 0.05, guia
+    assert abs(media_check.voice_ratio(tmp_path / "karaoke.m4a", fi, fv, seconds=8)) < media_check.NO_VOICE_MAX
+    assert media_check.voice_ratio(tmp_path / "original.m4a", fi, fv, seconds=8) > 0.8

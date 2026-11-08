@@ -23,7 +23,10 @@
     .pbottom { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: rgba(16, 11, 31, .82); }
     .times { display: flex; justify-content: space-between; font-weight: 800; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .seek { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); background: none; }
-    .prow { display: flex; justify-content: center; }
+    .prow { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center; gap: 10px; }
+    .tog { justify-self: start; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
+      color: var(--text); font-weight: 900; font-size: 16px; }
+    .tog[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 25%, var(--surface)); }
     .pp { width: 64px; height: 64px; border: 0; border-radius: 50%; background: var(--text); color: var(--ink); display: grid; place-items: center; }
     .bigplay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 104px; height: 104px; border: 0; border-radius: 50%;
       background: var(--accent); display: grid; place-items: center; box-shadow: 0 12px 40px rgba(255, 92, 154, .55); }
@@ -44,7 +47,7 @@
     <div class="pbottom">
       <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Pular para um ponto da música">
       <div class="times"><span id="agora">0:00</span><span id="total">0:00</span></div>
-      <div class="prow"><button class="pp" id="pp" aria-label="Tocar"></button></div>
+      <div class="prow"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button><button class="pp" id="pp" aria-label="Tocar"></button><span></span></div>
     </div>
   </div>
   <button class="bigplay" id="bigplay" aria-label="Tocar"><svg width="44" height="44" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></button>
@@ -57,7 +60,12 @@
   <script>
     const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
     const v = $("v"), aviso = $("aviso"), slug = q.get("musica");
-    v.src = `/files/musicas/${slug}/${q.get("v") === "comvoz" ? "video-comvoz" : "video-karaoke"}.mp4`;
+    // 2.9: a voz guia é outro vídeo (o instrumental com ~20% da voz); o celular toca sempre um arquivo só
+    const arquivo = (guia) => `/files/musicas/${slug}/${guia ? "video-comvoz" : "video-karaoke"}.mp4`;
+    let guia = q.get("v") === "comvoz";
+    try { if (!q.has("v")) guia = localStorage.getItem("vozGuia") === "1"; } catch {}
+    v.src = arquivo(guia);
+    $("guia").setAttribute("aria-pressed", String(guia));
     // o nome da música, do song.json que já está na nuvem
     fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => {
       if (!s) return;
@@ -98,6 +106,17 @@
     $("seek").addEventListener("change", () => { arrastando = false; if (v.duration) v.currentTime = ($("seek").value / 1000) * v.duration; });
     v.addEventListener("ended", () => { $("fim").hidden = false; $("ctrls").classList.add("hide"); $("bigplay").hidden = true; });
     $("denovo").addEventListener("click", () => { $("fim").hidden = true; v.currentTime = 0; tocar(); });
+    // liga e desliga a voz guia: troca de vídeo e continua do mesmo ponto, tocando ou parado como estava
+    $("guia").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const t = v.currentTime, tocando = !v.paused;
+      guia = !guia;
+      $("guia").setAttribute("aria-pressed", String(guia));
+      try { localStorage.setItem("vozGuia", guia ? "1" : "0"); } catch {}
+      v.src = arquivo(guia);
+      v.addEventListener("loadedmetadata", () => { v.currentTime = t; if (tocando) tocar(); }, { once: true });
+      mostrar();
+    });
     estado();
 
     v.addEventListener("error", () => {
