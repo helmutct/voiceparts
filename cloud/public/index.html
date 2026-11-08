@@ -14,13 +14,21 @@
   <link rel="stylesheet" href="/estilo.css">
 </head>
 <body>
-  <main class="app">
-    <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤</h1></div>
+  <main class="app" id="inicio">
+    <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
+    <a class="search" href="#buscar" style="text-decoration:none"><span aria-hidden="true">🔍</span><span style="min-height:44px;display:flex;align-items:center">Buscar música ou colar link</span></a>
     <section id="preparando" hidden style="display:flex;flex-direction:column;gap:10px"><h2>Preparando</h2><div id="lista-pedidos" style="display:flex;flex-direction:column;gap:8px"></div></section>
     <section style="display:flex;flex-direction:column;gap:10px"><h2>Minhas músicas</h2><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
     <p id="pc" class="muted"></p>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
   </main>
+  <!-- 2.5: Buscar. A busca roda aqui no celular (busca.js), com o PC desligado também -->
+  <main class="app" id="buscar" hidden>
+    <div class="top"><a class="back" href="#" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+      <label class="search" style="flex:1"><span aria-hidden="true">🔍</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Nome da música ou link" aria-label="Buscar música"></label></div>
+    <div id="resultados" style="display:flex;flex-direction:column;gap:12px"><p class="muted">Pode digitar o nome da música, do grupo, ou colar um link do YouTube.</p></div>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
   <script>
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     // cor da capa a partir do nome do grupo, até a capa de verdade chegar (2.5)
@@ -65,6 +73,75 @@
     }
     carregar();
     setInterval(carregar, 20000);
+
+    // ---------- Buscar (2.5) ----------
+    const $ = (id) => document.getElementById(id);
+    const AJUDA = `<p class="muted">Pode digitar o nome da música, do grupo, ou colar um link do YouTube.</p>`;
+    let busca = 0, timer = 0, ultimos = [];
+    function tela() {
+      const b = location.hash === "#buscar";
+      $("inicio").hidden = b; $("buscar").hidden = !b;
+      if (b) setTimeout(() => $("q").focus(), 50); else carregar();
+    }
+    addEventListener("hashchange", tela);
+    tela();
+    function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200); }
+    const capa = (r) => r.capa ? `background-image:url('${r.capa.replace(/'/g, "%27")}')` : `--c1:hsl(${hue(r.artista)} 70% 45%);--c2:hsl(${(hue(r.artista) + 60) % 360} 75% 60%)`;
+    function botao(r) {
+      if (r.ja_tem) return `<a class="btn" href="/video?musica=${encodeURIComponent(r.ja_tem)}">Você já tem essa! Cantar 🎶</a>`;
+      if (r.a_caminho) return `<a class="btn soft" href="#">Já está a caminho ✨</a>`;
+      return `<button class="btn" data-pedir="${r.itunes_id}">Quero cantar!</button>`;
+    }
+    const etiqueta = (r) => (r.ja_tem ? "já é sua" : r.a_caminho ? "a caminho" : "");
+    function mostrar(res) {
+      ultimos = res;
+      const [top, ...resto] = res;
+      $("resultados").innerHTML = !top
+        ? `<div class="card"><h3>Não achei 😢</h3><p class="muted">Tenta só o nome da música. Se você tiver o link dela no YouTube, pode colar aqui.</p><button class="btn soft" data-colar>Colar o link da música</button></div>`
+        : `<div class="big"><div class="art" style="${capa(top)}" aria-hidden="true"></div><div class="info"><span class="eyebrow">É essa?</span><h3>${esc(top.titulo)}</h3>
+            <p>${esc(top.artista)}${top.ano ? ` · ${top.ano}` : ""}${top.album ? ` · ${esc(top.album)}` : ""}</p>${botao(top)}</div></div>
+          ${resto.length ? `<section style="display:flex;flex-direction:column;gap:8px"><h2>Outras opções</h2>${resto.map((r, i) => `<button class="row" data-escolher="${i + 1}">
+            <span class="art" style="${capa(r)}" aria-hidden="true"></span><div><b>${esc(r.titulo)}</b><span>${esc(r.artista)}${r.ano ? ` · ${r.ano}` : ""}</span></div><em>${etiqueta(r)}</em></button>`).join("")}</section>` : ""}`;
+    }
+    async function procurar(q) {
+      const n = ++busca;
+      if (q.trim().length < 2) return ($("resultados").innerHTML = AJUDA);
+      $("resultados").innerHTML = `<p class="muted">Procurando… 🔍</p>`;
+      try {
+        const { buscar } = await import("/busca.js");
+        const r = await buscar(q);
+        const ids = r.resultados.map((x) => x.itunes_id).join(",");
+        const m = ids ? await (await fetch(`/api/marcas?ids=${ids}`, { cache: "no-store" })).json() : { ja_tem: {}, a_caminho: {} };
+        if (n !== busca) return;
+        mostrar(r.resultados.map((x) => ({ ...x, ja_tem: m.ja_tem[x.itunes_id] || null, a_caminho: m.a_caminho[x.itunes_id] || null })));
+      } catch (e) {
+        console.warn("busca não deu:", e);
+        if (n === busca) $("resultados").innerHTML = `<div class="card"><h3>${navigator.onLine ? "Não consegui procurar agora 😢" : "Sem internet 📶"}</h3><p class="muted">Tenta de novo daqui a pouquinho.</p></div>`;
+      }
+    }
+    $("q").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => procurar(e.target.value), 600); });
+    $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(timer); procurar(e.target.value); e.target.blur(); } });
+    $("resultados").addEventListener("click", async (e) => {
+      const el = e.target.closest("[data-pedir],[data-escolher],[data-colar]");
+      if (!el) return;
+      if (el.dataset.colar !== undefined) { $("q").value = ""; $("q").placeholder = "Cole aqui o link do YouTube"; $("q").focus(); return; }
+      if (el.dataset.escolher) { const i = +el.dataset.escolher; mostrar([ultimos[i], ...ultimos.filter((_, k) => k !== i)]); scrollTo({ top: 0, behavior: "smooth" }); return; }
+      const r = ultimos.find((x) => String(x.itunes_id) === el.dataset.pedir);
+      el.disabled = true;
+      try {
+        const resp = await fetch("/api/pedidos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itunes_id: r.itunes_id, titulo: r.titulo, artista: r.artista }) });
+        const d = await resp.json();
+        if (!resp.ok) throw new Error(d.erro || resp.status);
+        if (d.ja_tem) { location.href = `/video?musica=${encodeURIComponent(d.ja_tem)}`; return; }
+        $("q").value = ""; $("resultados").innerHTML = AJUDA;
+        location.hash = "";
+        toast("Pedido feito! Te aviso quando ficar pronta 🎤");
+      } catch (err) {
+        console.warn("pedido não foi:", err);
+        el.disabled = false;
+        toast(navigator.onLine ? "Não consegui pedir agora 😢 — tenta de novo" : "Sem internet 📶");
+      }
+    });
     addEventListener("offline", () => semInternet(true));
     // o aviso de "online" chega antes de a rede estar pronta: tenta algumas vezes, sem esperar os 20 s
     addEventListener("online", async () => { for (let i = 0; i < 5 && !(await carregar()); i++) await new Promise((r) => setTimeout(r, 2000)); });

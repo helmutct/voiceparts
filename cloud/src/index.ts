@@ -159,6 +159,16 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
   }
+  // 2.5: a busca roda no celular (busca.js); aqui, só o que ela já tem e o que já está a caminho, pelos ids do iTunes
+  if (path === "/api/marcas" && request.method === "GET") {
+    const ids = (new URL(request.url).searchParams.get("ids") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 50);
+    if (!ids.length) return Response.json({ ja_tem: {}, a_caminho: {} });
+    const marks = `(${ids.map(() => "?").join(",")})`;
+    const { results: tem } = await env.DB.prepare(`select itunes_id, slug from musicas where itunes_id in ${marks}`).bind(...ids).all<{ itunes_id: number; slug: string }>();
+    const { results: vem } = await env.DB.prepare(`select itunes_id, id from pedidos where estado in ('esperando', 'preparando', 'tentar depois') and itunes_id in ${marks}`)
+      .bind(...ids).all<{ itunes_id: number; id: number }>();
+    return Response.json({ ja_tem: Object.fromEntries(tem.map((x) => [x.itunes_id, x.slug])), a_caminho: Object.fromEntries(vem.map((x) => [x.itunes_id, x.id])) });
+  }
   // 2.12: o que deu errado na tela dela vai para o registro do Worker; ela só vê a frase amigável
   if (path === "/api/registro" && request.method === "POST") {
     const b = await body(request);

@@ -95,3 +95,18 @@ p { margin: 0; }
 /* aviso que não é erro (2.12): sem internet; fica fixo embaixo, a lista continua na tela */
 .notice { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 14px 16px; border-radius: 16px;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--text); font-size: 16px; font-weight: 800; text-align: center; }
+
+/* Buscar (2.5): voltar, o card grande "É essa?" e as outras opções */
+.top { display: flex; align-items: center; gap: 10px; }
+.back { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--surface); color: var(--text); font-size: 26px; font-weight: 900; line-height: 1; }
+.big { display: flex; flex-direction: column; border-radius: 24px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); }
+.big .art { aspect-ratio: 16 / 10; max-width: 100%; background: linear-gradient(140deg, var(--c1, #6b4bd8), var(--c2, #ff5c9a)) center / cover; }
+.big .info { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+.eyebrow { font-size: 13px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.big h3 { font-size: 24px; }
+.big p { color: var(--muted); font-weight: 700; }
+.big .btn { margin-top: 8px; }
+button.row { width: 100%; border: 0; text-align: left; font: inherit; }
+.row .art { background-size: cover; background-position: center; }
+.row em { flex: none; margin-left: auto; font-style: normal; font-size: 16px; font-weight: 900; color: var(--accent); }
+.row.off { opacity: .55; }
