@@ -140,10 +140,13 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     for (const f of ["song.json", "video-karaoke.mp4"]) {
       if (!(await env.FILES.head(`musicas/${slug}/${f}`))) return bad(`falta ${f}`);
     }
-    await env.DB.prepare(`insert into musicas (slug, titulo, artista, itunes_id, situacao, atualizada) values (?, ?, ?, ?, ?, ?)
+    // a capa vem do pedido da mesma faixa (2.6)
+    const itunes = Number.isInteger(b.itunes_id) ? b.itunes_id : null;
+    const capa = itunes ? (await env.DB.prepare("select capa from pedidos where itunes_id = ? and capa is not null order by id desc limit 1").bind(itunes).first<{ capa: string }>())?.capa ?? null : null;
+    await env.DB.prepare(`insert into musicas (slug, titulo, artista, itunes_id, situacao, atualizada, capa) values (?, ?, ?, ?, ?, ?, ?)
       on conflict(slug) do update set titulo = excluded.titulo, artista = excluded.artista, itunes_id = excluded.itunes_id,
-      situacao = excluded.situacao, atualizada = excluded.atualizada`)
-      .bind(slug, titulo, artista, Number.isInteger(b.itunes_id) ? b.itunes_id : null, situacao, now()).run();
+      situacao = excluded.situacao, atualizada = excluded.atualizada, capa = coalesce(excluded.capa, musicas.capa)`)
+      .bind(slug, titulo, artista, itunes, situacao, now(), capa).run();
     return Response.json({ ok: true });
   }
   return notFound();
@@ -152,9 +155,9 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
 // rotas do celular: só com o cookie do link secreto
 async function appApi(request: Request, env: Env, path: string): Promise<Response> {
   if (path === "/api/musicas" && request.method === "GET") {
-    const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada from musicas order by atualizada desc").all();
+    const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa from musicas order by atualizada desc").all();
     const { results: pedidos } = await env.DB.prepare(
-      "select id, titulo, artista, estado, etapa, progresso, tentativas from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
+      "select id, titulo, artista, estado, etapa, progresso, tentativas, capa from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
@@ -184,8 +187,10 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (tem) return Response.json({ ja_tem: tem.slug });
     const aberto = await env.DB.prepare("select id from pedidos where itunes_id = ? and estado in ('esperando', 'preparando')").bind(b.itunes_id).first();
     if (aberto) return Response.json({ id: aberto.id });
-    const r = await env.DB.prepare("insert into pedidos (itunes_id, titulo, artista, criado, atualizado) values (?, ?, ?, ?, ?) returning id")
-      .bind(b.itunes_id, titulo, artista, now(), now()).first();
+    // a capa só do servidor de imagens da Apple (vem da busca do iTunes)
+    const capa = text(b.capa, 300);
+    const r = await env.DB.prepare("insert into pedidos (itunes_id, titulo, artista, capa, criado, atualizado) values (?, ?, ?, ?, ?, ?) returning id")
+      .bind(b.itunes_id, titulo, artista, capa && /^https:\/\/is\d+-ssl\.mzstatic\.com\//.test(capa) ? capa : null, now(), now()).first();
     return Response.json({ id: r?.id });
   }
   return notFound();

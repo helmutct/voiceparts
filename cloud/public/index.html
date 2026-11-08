@@ -17,7 +17,7 @@
   <main class="app" id="inicio">
     <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
     <a class="search" href="#buscar" style="text-decoration:none"><span aria-hidden="true">🔍</span><span style="min-height:44px;display:flex;align-items:center">Buscar música ou colar link</span></a>
-    <section id="preparando" hidden style="display:flex;flex-direction:column;gap:10px"><h2>Preparando</h2><div id="lista-pedidos" style="display:flex;flex-direction:column;gap:8px"></div></section>
+    <section id="preparando" hidden style="display:flex;flex-direction:column;gap:10px"><h2>Preparando</h2><div id="lista-pedidos" class="strip"></div></section>
     <section style="display:flex;flex-direction:column;gap:10px"><h2>Minhas músicas</h2><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
     <p id="pc" class="muted"></p>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
@@ -35,10 +35,12 @@
     const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
     // 2.12: nenhum termo técnico; PC desligado nunca é erro (o detalhe fica no PC e nos registros do Worker)
     const OFF = "Fica pronta quando o computador ligar 💻";
+    // 2.6: o tempo que falta, pela fração da etapa (~8 min por música, medido na 2.2)
+    const falta = (p) => `Ficando pronta… ~${Math.max(1, Math.round(8 * (1 - (p.progresso || 0))))} min`;
     const ESTADO = {
       // 2.21: uma tentativa que voltou para a fila (serviço fora do ar) continua "Ficando pronta" para ela
       esperando: (pc, p) => (!pc ? OFF : p.tentativas ? "Ficando pronta… ~8 min" : "Na fila… já começa"),
-      preparando: (pc, p) => (pc ? p.etapa || "Ficando pronta… ~8 min" : OFF),
+      preparando: (pc, p) => (pc ? falta(p) : OFF),
       "não dá": () => "Essa ainda não deu certo 😢",
       "tentar depois": (pc) => (pc ? "Ficando pronta… ~8 min" : OFF),
       erro: () => "Essa está difícil 😢 — já avisei o papai",
@@ -58,21 +60,39 @@
       }
       semInternet(false);
       const { musicas, pedidos, pc } = dados;
+      // 2.6: a que ficou pronta desde a última vez que ela viu entra com um brilho (também se o app estava fechado)
+      const novas = new Set(musicas.map((m) => m.slug).filter((s) => vistas && !vistas.has(s)));
+      vistas = new Set(musicas.map((m) => m.slug));
+      try { localStorage.setItem("vistas", JSON.stringify([...vistas])); } catch {}
+      PEDIDOS = new Map(pedidos.map((p) => [String(p.id), p])); PC = pc.ligado;
       document.getElementById("musicas").innerHTML = musicas.map((m) => {
         const h = hue(m.artista);
-        return `<a class="cover" href="/video?musica=${encodeURIComponent(m.slug)}" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)">
+        return `<a class="cover${novas.has(m.slug) ? " glow" : ""}" href="/video?musica=${encodeURIComponent(m.slug)}" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${m.capa ? `;background-image:url('${m.capa.replace(/'/g, "%27")}')` : ""}">
           ${m.situacao === "quase pronta" ? `<span class="eye" title="Tem partes pra conferir">👀</span>` : ""}<b>${esc(m.titulo)}</b><span>${esc(m.artista)}</span></a>`;
       }).join("");
       document.getElementById("vazio").hidden = musicas.length > 0;
       document.getElementById("preparando").hidden = !pedidos.length;
-      document.getElementById("lista-pedidos").innerHTML = pedidos.map((p) =>
-        `<div class="row"><span class="art" aria-hidden="true"></span><div style="flex:1"><b>${esc(p.titulo)}</b><span>${esc((ESTADO[p.estado] || (() => ""))(pc.ligado, p))}</span>
-          ${p.estado === "preparando" && p.progresso != null ? `<div class="bar" style="margin-top:6px" aria-hidden="true"><div style="width:${Math.round(p.progresso * 100)}%"></div></div>` : ""}</div></div>`).join("");
+      document.getElementById("lista-pedidos").innerHTML = pedidos.map((p) => {
+        const h = hue(p.artista), off = p.estado === "não dá" || p.estado === "erro";
+        return `<button class="mini${off ? " off" : ""}" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
+          <b>${esc(p.titulo)}</b><span>${esc((ESTADO[p.estado] || (() => ""))(pc.ligado, p))}</span>
+          ${p.estado === "preparando" && pc.ligado && p.progresso != null ? `<div class="bar" aria-hidden="true"><div style="width:${Math.max(3, Math.round(p.progresso * 100))}%"></div></div>` : ""}</button>`;
+      }).join("");
       document.getElementById("pc").textContent = pc.ligado ? "💻 Computador ligado" : "";
       return true;
     }
+    let vistas = null, PEDIDOS = new Map(), PC = false;
+    try { const v = JSON.parse(localStorage.getItem("vistas")); if (Array.isArray(v)) vistas = new Set(v); } catch {}
     carregar();
     setInterval(carregar, 20000);
+    // 2.6: tocando na capinha, a etapa em linguagem dela
+    document.getElementById("lista-pedidos").addEventListener("click", (e) => {
+      const p = PEDIDOS.get(e.target.closest("[data-pedido]")?.dataset.pedido);
+      if (!p) return;
+      const txt = p.estado === "preparando" && PC ? `${p.etapa || "Ficando pronta…"} ${Math.round((p.progresso || 0) * 100)}%`
+        : (ESTADO[p.estado] || (() => ""))(PC, p);
+      toast(`${p.titulo}: ${txt}`);
+    });
 
     // ---------- Buscar (2.5) ----------
     const $ = (id) => document.getElementById(id);
@@ -129,7 +149,7 @@
       const r = ultimos.find((x) => String(x.itunes_id) === el.dataset.pedir);
       el.disabled = true;
       try {
-        const resp = await fetch("/api/pedidos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itunes_id: r.itunes_id, titulo: r.titulo, artista: r.artista }) });
+        const resp = await fetch("/api/pedidos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itunes_id: r.itunes_id, titulo: r.titulo, artista: r.artista, capa: r.capa }) });
         const d = await resp.json();
         if (!resp.ok) throw new Error(d.erro || resp.status);
         if (d.ja_tem) { location.href = `/video?musica=${encodeURIComponent(d.ja_tem)}`; return; }

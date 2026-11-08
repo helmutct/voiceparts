@@ -110,3 +110,17 @@ button.row { width: 100%; border: 0; text-align: left; font: inherit; }
 .row .art { background-size: cover; background-position: center; }
 .row em { flex: none; margin-left: auto; font-style: normal; font-size: 16px; font-weight: 900; color: var(--accent); }
 .row.off { opacity: .55; }
+
+/* faixa "Preparando" (2.6): capinhas que rolam para o lado; tocar mostra a etapa */
+.strip { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
+.mini { flex: none; width: 176px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 18px; background: var(--surface);
+  border: 1px solid var(--line); color: var(--text); text-align: left; font: inherit; }
+.mini .art { height: 72px; border-radius: 12px; background: linear-gradient(140deg, var(--c1, #6b4bd8), var(--c2, #ff5c9a)) center / cover; }
+.mini b { font-size: 17px; line-height: 1.2; }
+.mini span { font-size: 16px; line-height: 1.3; color: var(--muted); }
+.mini.off { opacity: .6; }
+/* a capa de verdade, quando a busca trouxe */
+.cover { background-size: cover; background-position: center; }
+/* a música que acabou de ficar pronta entra brilhando */
+.cover.glow { animation: glow 1.6s ease-out 3; }
+@keyframes glow { 0% { box-shadow: 0 0 0 0 var(--gold); } 70% { box-shadow: 0 0 0 12px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
