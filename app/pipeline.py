@@ -235,6 +235,17 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         # post achado sem nenhum bloco de letra lido: dizer, em vez de só "post" (1.38)
         ccl_state = f"post {pid} sem letra legível" if pid else "sem post"
         duel = ccl.contest(texts, pid, b, title) if b else None
+        # 4.2: a letra mais comum é recusada (o colorcodedlyrics é de outra letra): as outras letras candidatas, sozinho
+        if duel is not None and duel["posicao"] != 1:
+            for alt in lrclib.other_texts(ents, cons["ref_id"]):
+                alt_texts = [x for _, x in alt["ref"]]
+                d2 = ccl.contest(alt_texts, pid, b, title)
+                if d2 is not None and d2["posicao"] == 1:
+                    rep["letra_trocada"] = {"por": "colorcodedlyrics", "de": cons["ref_id"], "para": alt["ref_id"]}
+                    cons, texts, duel = alt, alt_texts, d2
+                    rep["fontes"]["lrclib_referencia"] = cons["ref_id"]
+                    rep["linhas_sem_tempo"] = info.get("linhas_sem_tempo", {}).get(cons["ref_id"], [])
+                    break
     except ccl.Unavailable as e:
         # não sabemos se existe: a letra fica sem confirmação, com o motivo certo (1.25)
         pid, b, duel, ccl_state = None, {}, None, str(e)
@@ -279,6 +290,24 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         cache.write_text(json.dumps(heard, ensure_ascii=False), encoding="utf-8")
     al = Aligner(voice)
     lines, m = sync.build(cons, voice, duration, rom_words, heard, al)
+    lk = lyric_check.check(al, lines, heard)
+    # 4.2: a letra mais comum não é a deste áudio: as outras letras candidatas, sozinho (a primeira que o áudio prova)
+    if not (lk["posicao"] == 1 or lk["ouvida_posicao"] == 1) and "letra_trocada" not in rep:
+        for alt in lrclib.other_texts(ents, cons["ref_id"]):
+            alt_texts = [x for _, x in alt["ref"]]
+            if b:
+                alt_rom, _ = ccl.fan_romanization(alt_texts, b)
+            else:
+                from korean_romanizer.romanizer import Romanizer
+                alt_rom = [[Romanizer(w).romanize() if HANGUL.search(w) else w for w in x.split()] for x in alt_texts]
+            alt_lines, alt_m = sync.build(alt, voice, duration, alt_rom, heard, al)
+            alt_lk = lyric_check.check(al, alt_lines, heard)
+            if alt_lk["posicao"] == 1 or alt_lk["ouvida_posicao"] == 1:
+                rep["letra_trocada"] = {"por": "áudio", "de": cons["ref_id"], "para": alt["ref_id"]}
+                cons, texts, lines, m, lk = alt, alt_texts, alt_lines, alt_m, alt_lk
+                rep["fontes"]["lrclib_referencia"] = cons["ref_id"]
+                rep["linhas_sem_tempo"] = info.get("linhas_sem_tempo", {}).get(cons["ref_id"], [])
+                break
     rep["sincronia"] = m
     # anotados, sem decidir (1.43): separação ruim ou outra versão de verdade reprovam na prova da letra
     # no áudio e nos votos de cada frase
@@ -293,7 +322,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # com ou sem colorcodedlyrics. Sem a prova pelo áudio, a segunda fonte sozinha deixa "quase
     # pronta" (ela confirma "É essa a letra?"); sem nenhuma das duas, não dá. Áudio escolhido só pelos
     # nomes (sem dados no AcoustID) não tem outra prova de que é esta gravação: precisa desta (1.44).
-    lk = lyric_check.check(al, lines, heard); rep["letra_no_audio"] = lk
+    rep["letra_no_audio"] = lk
     audio_ok = lk["posicao"] == 1 or lk["ouvida_posicao"] == 1
     del al
     gate("Letra (provada)", audio_ok,
@@ -310,7 +339,11 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # 5) arquivos do vídeo e o teste da tela
     t = time.time()
     # o vídeo dura o arquivo de áudio medido, não a duração arredondada do YouTube (que cortava o fim, 1.34)
-    song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines, "versao": rep["versao"]["commit"]}
+    song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines, "versao": rep["versao"]["commit"],
+            # 4.2: a nota da letra: as provas que ela teve (só humanas e do áudio)
+            "letra": {"lrclib": cons["ref_id"], "pessoas": cons["versions_kept"], "colorcodedlyrics": "confirma" if ccl_ok else "não confirma",
+                      "audio_posicao": lk["posicao"], "ouvida_posicao": lk["ouvida_posicao"], "de": lk["de"],
+                      **({"trocada_por": rep["letra_trocada"]["por"]} if "letra_trocada" in rep else {})}}
     # a letra só passou por regras ainda em teste: o "Me ajuda a conferir?" pergunta "É essa a letra?" (2.17)
     if not rep["verificacoes"].get("Prova forte", {}).get("passou", True):
         song["confirmar_letra"] = True

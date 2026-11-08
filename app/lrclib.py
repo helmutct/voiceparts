@@ -123,6 +123,28 @@ def independent(ents: list) -> list[tuple[list, list]]:
     return [(ids, lines) for ids, lines, _ in groups]
 
 
+SAME_TEXT = 85  # duas letras com o texto a pelo menos 85% iguais são a mesma letra
+
+
+def other_texts(ents: list, ref_id, n: int = 2) -> list[dict]:
+    """4.2: as outras letras candidatas, de texto diferente da referência: o consenso de cada grupo de letras com o
+    mesmo texto, do grupo com mais sincronizações para o com menos. Só são usadas quando a referência é recusada"""
+    text = {lid: key(" ".join(t for _, t in lines)) for lid, lines in ents}
+    ref = text.get(ref_id)
+    clusters = []
+    for lid, _ in ents:
+        if ref is not None and fuzz.ratio(text[lid], ref) >= SAME_TEXT:
+            continue
+        for c in clusters:
+            if fuzz.ratio(text[lid], text[c[0]]) >= SAME_TEXT:
+                c.append(lid); break
+        else:
+            clusters.append([lid])
+    # do texto com mais sincronizações independentes para o com menos (cópias contam uma vez)
+    clusters.sort(key=lambda c: len(independent([e for e in ents if e[0] in c])), reverse=True)
+    return [consensus([e for e in ents if e[0] in c]) for c in clusters[:n]]
+
+
 def consensus(ents: list) -> dict:
     """referência (o texto mais comum) e, para cada frase, a mediana dos tempos das versões
     independentes da mesma gravação: um voto por sincronização, não por cópia (1.17)"""

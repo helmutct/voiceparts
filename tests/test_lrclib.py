@@ -101,3 +101,15 @@ def test_sem_letra_que_chegue_ao_fim_valem_as_que_terminam_antes(tmp_path, monke
     _db(tmp_path, monkeypatch, [("Grupo", "Musica", _lrc(100.0))])
     out, info = lrclib.entries("Grupo", "Musica", 179.0)
     assert [lid for lid, _ in out] == [1] and info["terminam_antes_do_fim"] is True
+
+
+def test_outras_letras_candidatas_de_texto_diferente():
+    # 4.2: a letra mais comum pode ser de outra música; as outras, de texto diferente, ficam como candidatas
+    certa = lambda d: [(10.0 + d, "eu canto essa letra"), (60.0 + d, "a letra certa da musica"), (170.0 + d, "fim da musica certa")]
+    falsa = lambda d: [(10.0 + d, "outra cancao qualquer aqui"), (60.0 + d, "nada a ver com essa"), (170.0 + d, "termina diferente")]
+    ents = [(i, falsa(0.05 * i)) for i in range(1, 5)] + [(10 + i, certa(0.05 * i)) for i in range(1, 3)]
+    c = lrclib.consensus(ents)
+    assert c["ref_id"] < 10                              # a maioria é a falsa
+    outras = lrclib.other_texts(ents, c["ref_id"])
+    assert len(outras) == 1 and outras[0]["ref_id"] >= 10 and outras[0]["ref"][0][1] == "eu canto essa letra"
+    assert lrclib.other_texts([e for e in ents if e[0] < 10], c["ref_id"]) == []   # sem outro texto: nada
