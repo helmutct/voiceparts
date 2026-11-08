@@ -3,29 +3,110 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
   <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
   <style>
-    html, body { margin: 0; height: 100%; background: #000; }
+    /* 2.7: o player. O karaokê é um vídeo (imagem e som juntos), tocado pelo próprio celular; aqui só os botões dela */
+    html, body { height: 100%; overflow: hidden; background: #000; }
     video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+    .layer { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; transition: opacity .25s;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+    .layer.hide { opacity: 0; pointer-events: none; }
+    .ptop { display: flex; align-items: center; gap: 10px; }
+    .ptop .title { flex: 1; min-width: 0; text-align: center; font-weight: 900; font-size: 16px; color: var(--text); text-shadow: 0 1px 6px #000;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pbottom { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: rgba(16, 11, 31, .82); }
+    .times { display: flex; justify-content: space-between; font-weight: 800; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .seek { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); background: none; }
+    .prow { display: flex; justify-content: center; }
+    .pp { width: 64px; height: 64px; border: 0; border-radius: 50%; background: var(--text); color: var(--ink); display: grid; place-items: center; }
+    .bigplay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 104px; height: 104px; border: 0; border-radius: 50%;
+      background: var(--accent); display: grid; place-items: center; box-shadow: 0 12px 40px rgba(255, 92, 154, .55); }
+    .end { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; background: var(--ink);
+      padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+    .end h2 { font-family: var(--display); font-weight: 800; font-size: 44px; letter-spacing: 0; text-transform: none; color: var(--gold); }
+    .end p { color: var(--muted); font-weight: 800; font-size: 18px; }
+    .end .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
     /* 2.12: o vídeo não abriu; uma frase dela, nunca o erro do navegador */
     #aviso { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: 40%;
       margin: 0; padding: 16px; border-radius: 16px; background: #2a2148; color: #f7f2ff; font: 800 17px/1.4 "Nunito", "Segoe UI", system-ui, sans-serif; text-align: center; }
   </style>
 </head>
 <body>
-  <!-- o karaokê é um vídeo: imagem e som no mesmo arquivo, tocados pelo player do celular -->
-  <video id="v" controls playsinline preload="auto"></video>
+  <video id="v" playsinline preload="auto"></video>
+  <div class="layer" id="ctrls">
+    <div class="ptop"><a class="back" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div><span style="width:48px"></span></div>
+    <div class="pbottom">
+      <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Pular para um ponto da música">
+      <div class="times"><span id="agora">0:00</span><span id="total">0:00</span></div>
+      <div class="prow"><button class="pp" id="pp" aria-label="Tocar"></button></div>
+    </div>
+  </div>
+  <button class="bigplay" id="bigplay" aria-label="Tocar"><svg width="44" height="44" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></button>
+  <section class="end" id="fim" hidden>
+    <h2>Daebak! 🎉</h2>
+    <p id="fimtexto">Você cantou a música inteirinha!</p>
+    <div class="btns"><button class="btn soft" id="denovo">Cantar de novo</button><a class="btn" href="/#buscar">Outra música</a></div>
+  </section>
   <p id="aviso" role="status" hidden></p>
   <script>
-    const q = new URLSearchParams(location.search), v = document.getElementById("v"), aviso = document.getElementById("aviso");
-    v.src = `/files/musicas/${q.get("musica")}/${q.get("v") === "comvoz" ? "video-comvoz" : "video-karaoke"}.mp4`;
+    const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+    const v = $("v"), aviso = $("aviso"), slug = q.get("musica");
+    v.src = `/files/musicas/${slug}/${q.get("v") === "comvoz" ? "video-comvoz" : "video-karaoke"}.mp4`;
+    // o nome da música, do song.json que já está na nuvem
+    fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => {
+      if (!s) return;
+      $("titulo").textContent = `${s.title} · ${s.artist}`;
+      $("fimtexto").textContent = `Você cantou ${s.title} inteirinha!`;
+      document.title = `${s.title} · VOICEPARTS ON STAGE`;
+    }).catch(() => {});
+
+    const PLAY = `<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+    const PAUSE = `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>`;
+    const mmss = (t) => (isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "0:00");
+    let hideTimer = 0, arrastando = false;
+    // os botões somem 3 s depois de tocar; um toque na tela traz de volta
+    function mostrar() {
+      $("ctrls").classList.remove("hide");
+      clearTimeout(hideTimer);
+      if (!v.paused) hideTimer = setTimeout(() => $("ctrls").classList.add("hide"), 3000);
+    }
+    function estado() {
+      $("pp").innerHTML = v.paused ? PLAY : PAUSE;
+      $("pp").setAttribute("aria-label", v.paused ? "Tocar" : "Pausar");
+      $("bigplay").hidden = !v.paused || !$("fim").hidden;
+      mostrar();
+    }
+    const tocar = () => v.play().catch((e) => console.warn("não tocou:", e));
+    $("bigplay").addEventListener("click", () => { tocar(); });
+    $("pp").addEventListener("click", (e) => { e.stopPropagation(); v.paused ? tocar() : v.pause(); });
+    v.addEventListener("click", () => ($("ctrls").classList.contains("hide") ? mostrar() : v.paused ? tocar() : mostrar()));
+    $("ctrls").addEventListener("click", (e) => { if (e.target === $("ctrls")) mostrar(); });
+    for (const ev of ["play", "pause"]) v.addEventListener(ev, estado);
+    v.addEventListener("loadedmetadata", () => ($("total").textContent = mmss(v.duration)));
+    v.addEventListener("timeupdate", () => {
+      if (!arrastando && v.duration) $("seek").value = Math.round((v.currentTime / v.duration) * 1000);
+      $("agora").textContent = mmss(v.currentTime);
+    });
+    // pular para qualquer ponto
+    $("seek").addEventListener("input", () => { arrastando = true; mostrar(); if (v.duration) $("agora").textContent = mmss((($("seek").value) / 1000) * v.duration); });
+    $("seek").addEventListener("change", () => { arrastando = false; if (v.duration) v.currentTime = ($("seek").value / 1000) * v.duration; });
+    v.addEventListener("ended", () => { $("fim").hidden = false; $("ctrls").classList.add("hide"); $("bigplay").hidden = true; });
+    $("denovo").addEventListener("click", () => { $("fim").hidden = true; v.currentTime = 0; tocar(); });
+    estado();
+
     v.addEventListener("error", () => {
       const off = !navigator.onLine;
       aviso.textContent = off ? "Sem internet 📶 — o vídeo volta quando conectar" : "Essa não abriu agora 😢 — tenta de novo daqui a pouco";
       aviso.hidden = false;
       // o detalhe vai para o registro do Worker (com internet; sem ela, não há o que contar)
       if (!off) fetch("/api/registro", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pagina: "video", musica: q.get("musica"), erro: `código ${v.error?.code}: ${v.error?.message || ""}` }) }).catch(() => {});
+        body: JSON.stringify({ pagina: "video", musica: slug, erro: `código ${v.error?.code}: ${v.error?.message || ""}` }) }).catch(() => {});
     });
     addEventListener("online", () => { if (!aviso.hidden) { aviso.hidden = true; v.load(); } });
   </script>

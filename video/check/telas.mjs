@@ -57,7 +57,8 @@ for (const target of args) {
     }
     const errors = [];
     page.on("pageerror", (e) => errors.push(`erro na página: ${e.message}`));
-    const r = await page.goto(url, { waitUntil: "networkidle0" });
+    // "quase parada": um vídeo continua baixando, e a página já está pronta
+    const r = await page.goto(url, { waitUntil: "networkidle2" });
     if (r && r.status() >= 400) errors.push(`HTTP ${r.status()}`);
     await page.evaluate(() => document.fonts.ready);
     const problems = [...errors, ...(await page.evaluate(measure, { READ_MIN_PX, ANY_MIN_PX, TOUCH_MIN_PX, width: phone.width }))];
