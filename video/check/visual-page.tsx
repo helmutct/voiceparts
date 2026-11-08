@@ -42,7 +42,8 @@ window.__measure = async (frame) => {
   document.querySelectorAll<HTMLElement>("[data-check]").forEach((el) => {
     const r = el.getBoundingClientRect();
     // linhas = posições verticais distintas das palavras (a altura do bloco engana com inline-block)
-    const tops = new Set([...el.children].map((c) => Math.round((c as HTMLElement).getBoundingClientRect().top)));
+    // pela posição de layout (offsetTop), que ignora o deslocamento da palavra cantada que sobe (5.11)
+    const tops = new Set([...el.children].map((c) => (c as HTMLElement).offsetTop));
     out[el.dataset.check!] = { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height,
       fontSize: parseFloat(getComputedStyle(el).fontSize), rows: el.children.length ? tops.size : 1 };
   });

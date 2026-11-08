@@ -18,6 +18,8 @@ function chrome() {
 }
 
 const bundle = readFileSync("out/visual-page.js", "utf-8");
+// 5.11: as fontes vêm do projeto, no CSS que o pacote gera ao lado do JS (sem ele, a medida usaria a fonte de reserva)
+const fontes = readFileSync("out/visual-page.css", "utf-8");
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
 const video = opt("--video"), fundo = opt("--fundo");
@@ -33,7 +35,7 @@ for (const file of args) {
   const song = JSON.parse(readFileSync(file, "utf-8"));
   const page = await browser.newPage();
   await page.setViewport({ width: 1080, height: 1920 });
-  await page.setContent(`<html><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__BG=${JSON.stringify(bg)}</script><script>${bundle}</script></body></html>`, { waitUntil: "networkidle0" });
+  await page.setContent(`<html><head><style>${fontes}</style></head><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__BG=${JSON.stringify(bg)}</script><script>${bundle}</script></body></html>`, { waitUntil: "networkidle0" });
   const problems = [];
   // com o atraso da letra (2.8), cada frase aparece no vídeo esse tanto depois
   const off = song.lyrics_offset ?? 0;

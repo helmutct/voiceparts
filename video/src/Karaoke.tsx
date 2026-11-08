@@ -1,20 +1,29 @@
-import { loadFont as loadJua } from "@remotion/google-fonts/Jua";
-import { loadFont as loadNunito } from "@remotion/google-fonts/Nunito";
+// 5.11: as fontes vêm do projeto (os pacotes @fontsource, incluídos no pacote do vídeo), não do Google Fonts no render
+import "@fontsource/jua/400.css";
+import "@fontsource/nunito/900.css";
 import { measureText } from "@remotion/layout-utils";
 import { useEffect, useState } from "react";
 import { AbsoluteFill, Audio, Img, continueRender, delayRender, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 
-const nunitoFont = loadNunito("normal", { weights: ["900"] });
-const juaFont = loadJua();
-const { fontFamily: nunito } = nunitoFont;
-const { fontFamily: jua } = juaFont;
+const nunito = "Nunito";
+const jua = "Jua";
 // o measureText guarda a primeira medida: medir antes de a fonte carregar dava a largura da
-// fonte de reserva, a fonte não diminuía o bastante e a frase ia para 3 linhas (1.27)
-const fontsReady = Promise.all([nunitoFont.waitUntilDone(), juaFont.waitUntilDone()]);
+// fonte de reserva, a fonte não diminuía o bastante e a frase ia para 3 linhas (1.27). As fontes vêm em pedaços por
+// faixa de caracteres (o Hangul em mais de 100): carregar os pedaços de todos os caracteres desta música
+const fontsReady = (song: Song) => typeof document === "undefined" ? Promise.resolve() : Promise.all([
+  document.fonts.load(`900 72px "${nunito}"`, song.lines.map((l) => l.rom).join(" ") + song.title + song.artist + " ★"),
+  document.fonts.load(`400 48px "${jua}"`, song.lines.map((l) => l.text).join(" ") || "가"),
+  document.fonts.load(`900 48px "${nunito}"`, song.lines.map((l) => l.text).join(" ")),
+]);
 // o que a Jua não tem (letras acentuadas, ex.: "é") vem da Nunito, não de uma fonte do sistema
 const HANGUL_FONT = `${jua}, ${nunito}`;
 
-import { currentLine, wordProgress, type Line } from "./timing";
+import { currentLine, showTime, wordProgress, type Line } from "./timing";
+
+// 5.11: a troca de frase, em 0,27 s: a atual sai subindo na primeira metade, e a próxima sobe para o lugar na segunda
+// (as duas juntas se sobrepunham e embaralhavam o texto)
+const TROCA_S = 0.27;
+const SOBE_PX = 46;
 
 // lyrics_offset (2.8): positivo atrasa a letra; a posição da letra é a do áudio menos ele
 export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number };
@@ -35,6 +44,8 @@ const pieces = (word: string) => word.split(/(?<=-)/);
 // cada palavra enche no tempo em que é cantada (timing.ts), então uma frase
 // quebrada em duas linhas enche na ordem de leitura e no ritmo do cantor
 const FillText = ({ text, progress, size, font, role }: { text: string; progress: number[]; size: number; font: string; role: string }) => {
+  // 5.11: a palavra que está sendo cantada sobe um pouquinho
+  const sobe = Math.round(size * 0.08);
   const words = text.split(/\s+/).filter(Boolean);
   // a romanização pode ter outro número de palavras que o Hangul: aí enche pela média
   const avg = progress.length ? progress.reduce((a, b) => a + b, 0) / progress.length : 0;
@@ -52,7 +63,8 @@ const FillText = ({ text, progress, size, font, role }: { text: string; progress
           const pp = Math.min(1, Math.max(0, (p * w.length - done) / part.length));
           done += part.length;
           return (
-            <span key={`${k}-${j}`} style={{ position: "relative", display: "inline-block", marginRight: j === parts.length - 1 ? `${GAP_EM}em` : 0 }}>
+            <span key={`${k}-${j}`} style={{ position: "relative", display: "inline-block", marginRight: j === parts.length - 1 ? `${GAP_EM}em` : 0,
+              transform: p > 0 && p < 1 ? `translateY(-${sobe}px)` : undefined }}>
               <span style={{ color: "#fff" }}>{part}</span>
               <span style={{ position: "absolute", inset: 0, color: FILL, clipPath: `inset(0 ${100 - pp * 100}% 0 0)`, textShadow: "none" }}>
                 {part}
@@ -89,23 +101,43 @@ function fitScale(text: string, fontFamily: string, base: number, fontWeight: st
   return 0.5;
 }
 
+// uma frase na tela: a romanização e, embaixo, o Hangul
+// frase longa: no máximo 2 linhas, diminuindo a fonte até caber (medindo a largura real)
+const Frase = ({ l, progress }: { l: Line; progress: number[] }) => (
+  <>
+    <FillText role="rom" text={l.rom} progress={progress} size={Math.round(72 * fitScale(l.rom, nunito, 72, "900"))} font={nunito} />
+    {l.hasHangul && (
+      <div style={{ marginTop: 14 }}>
+        <FillText role="hangul" text={l.text} progress={progress} size={Math.round(48 * fitScale(l.text, jua, 48, "400"))} font={HANGUL_FONT} />
+      </div>
+    )}
+  </>
+);
+
 export const Karaoke = ({ song, audioUrl, backgroundUrl }: KaraokeProps) => {
   const [ready, setReady] = useState(false);
   const [handle] = useState(() => delayRender("fontes da letra"));
+  const [liberado] = useState(() => ({ feito: false }));
   useEffect(() => {
-    fontsReady.then(() => { setReady(true); continueRender(handle); });
-  }, [handle]);
+    if (!song) return;
+    // a prévia (2.20) troca a música: carrega os caracteres novos; o render só é liberado uma vez
+    fontsReady(song).then(() => { setReady(true); if (!liberado.feito) { liberado.feito = true; continueRender(handle); } });
+  }, [handle, song, liberado]);
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
   if (!song || !ready) return null;
   const t = frame / fps - (song.lyrics_offset ?? 0);
   const i = currentLine(song.lines, t);
-  const line = i >= 0 ? song.lines[i] : undefined;
-  const next = song.lines[i + 1];
-  const progress = line ? wordProgress(line, t) : [];
+  // 5.11: na introdução, antes de a primeira frase entrar, ela já aparece apagada e sem encher
+  const intro = i < 0 && song.lines.length > 0 && t < showTime(song.lines, 0);
+  const line = i >= 0 ? song.lines[i] : intro ? song.lines[0] : undefined;
+  const next = i >= 0 ? song.lines[i + 1] : undefined;
+  const progress = line && !intro ? wordProgress(line, t) : line ? line.text.split(/\s+/).filter(Boolean).map(() => 0) : [];
   const zoom = interpolate(frame, [0, durationInFrames], [1.05, 1.18]);
-  // frase longa: no máximo 2 linhas, diminuindo a fonte até caber (medindo a largura real)
-  const scale = line ? fitScale(line.rom, nunito, 72, "900") : 1;
+  // 5.11: a troca: a frase que entra sobe para o lugar, e a que estava sai subindo
+  const entrou = i >= 0 ? showTime(song.lines, i) : -Infinity;
+  const k = Math.min(1, Math.max(0, (t - entrou) / TROCA_S));
+  const saindo = i > 0 && k < 1 && currentLine(song.lines, entrou - 0.01) === i - 1 ? song.lines[i - 1] : undefined;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#120c1c", color: "#fff" }}>
@@ -119,17 +151,14 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl }: KaraokeProps) => {
       </div>
       <div style={{ position: "absolute", top: 310, left: 70, fontFamily: nunito, fontSize: 26, letterSpacing: 6, color: FILL }}>VOICEPARTS ON STAGE</div>
 
-      <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left" }}>
-        {line && (
-          <>
-            <FillText role="rom" text={line.rom} progress={progress} size={Math.round(72 * scale)} font={nunito} />
-            {line.hasHangul && (
-              <div style={{ marginTop: 14 }}>
-                <FillText role="hangul" text={line.text} progress={progress} size={Math.round(48 * fitScale(line.text, jua, 48, "400"))} font={HANGUL_FONT} />
-              </div>
-            )}
-          </>
-        )}
+      {saindo && (
+        <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left", opacity: Math.max(0, 1 - 2 * k), transform: `translateY(${-SOBE_PX * 1.5 * k}px)` }}>
+          <Frase l={saindo} progress={wordProgress(saindo, t)} />
+        </div>
+      )}
+      <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left",
+        opacity: intro ? 0.4 : saindo ? Math.max(0, 2 * k - 1) : 1, transform: saindo ? `translateY(${SOBE_PX * (1 - k)}px)` : undefined }}>
+        {line && <Frase l={line} progress={progress} />}
         {next && (
           <div data-check="next" style={{ marginTop: 56, fontFamily: nunito, fontSize: 46, opacity: 0.5, textShadow: outline }}>{next.rom}</div>
         )}
