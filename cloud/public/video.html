@@ -128,8 +128,19 @@
     // pular para qualquer ponto
     $("seek").addEventListener("input", () => { arrastando = true; mostrar(); if (v.duration) $("agora").textContent = mmss((($("seek").value) / 1000) * v.duration); });
     $("seek").addEventListener("change", () => { arrastando = false; if (v.duration) v.currentTime = ($("seek").value / 1000) * v.duration; });
+    // 2.24: o que ela fez vira dado (só sobre a música e os tempos)
+    const evento = (tipo, frase, dado) => fetch("/api/eventos", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tipo, slug, frase, dado }), keepalive: true }).catch(() => {});
+    // sinais fracos: cantou até o fim, cantou de novo, ou saiu no meio (contado ao sair da página)
+    let tocou = false, chegou = false;
+    v.addEventListener("play", () => (tocou = true));
+    v.addEventListener("ended", () => { chegou = true; evento("tocou_ate_fim", null, { voz_guia: guia }); });
+    addEventListener("pagehide", () => {
+      if (tocou && !chegou && v.duration && v.currentTime < v.duration * 0.9)
+        navigator.sendBeacon("/api/eventos", new Blob([JSON.stringify({ tipo: "saiu_no_meio", slug, dado: { ate_s: Math.round(v.currentTime), de_s: Math.round(v.duration) } })], { type: "application/json" }));
+    });
     v.addEventListener("ended", () => { $("fim").hidden = false; $("ctrls").classList.add("hide"); $("bigplay").hidden = true; });
-    $("denovo").addEventListener("click", () => { $("fim").hidden = true; v.currentTime = 0; tocar(); });
+    $("denovo").addEventListener("click", () => { $("fim").hidden = true; v.currentTime = 0; chegou = false; evento("de_novo", null, {}); tocar(); });
     // 2.10: salvar na galeria (salvar.js, o mesmo do início): o MP4 que está tocando, karaokê ou voz guia
     let nome = `${slug}.mp4`;
     const botoes = () => document.querySelectorAll("[data-salvar]");

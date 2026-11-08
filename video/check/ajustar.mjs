@@ -37,7 +37,9 @@ await page.evaluate((voz, atraso) => {
     // nos bipes: 0,2 s depois de cada um, no relógio do som
     if (E.fase === "calibrar" && E.bipes && bipe < E.bipes.length && E.ctx.currentTime >= E.bipes[bipe] + atraso) { bipe++; tocar(); }
     // nas palavras: 0,2 s de verdade depois, que a 75% são 0,15 s da música
-    if (E.fase === "marcar" && E.k < voz.length && som.currentTime >= voz[E.k] + offset + atraso * som.playbackRate) tocar();
+    if (E.fase === "marcar" && E.k < voz.length && som.currentTime >= voz[E.k] + offset + atraso * som.playbackRate) {
+      // quanto o próprio "dedo" da prova atrasou (o quadro em que ele viu a hora): separa atraso da prova de erro da tela
+      (window.__dedo ||= []).push(som.currentTime - (voz[E.k] + offset + atraso * som.playbackRate)); tocar(); }
     if (E.fase !== "rever") requestAnimationFrame(passo);
   };
   passo();
@@ -46,6 +48,9 @@ await page.waitForFunction(() => window.ajuste.fase === "rever", { timeout: 6000
 const E = await page.evaluate(() => ({ fase: window.ajuste.fase, comecos: window.ajuste.comecos, atraso: window.ajuste.atraso, rate: document.getElementById("som").playbackRate }));
 check(E.fase === "rever", `todas as palavras marcadas, tocando a ${E.rate * 100}%`);
 const erro = (E.comecos || []).map((c, k) => Math.abs(c - voz[k]));
+const dedo = await page.evaluate(() => window.__dedo || []);
+console.log(`   atraso do dedo simulado em cada toque (s de música): ${dedo.map((x) => x.toFixed(3)).join(" ")}`);
+console.log(`   erro de cada palavra: ${erro.map((x) => x.toFixed(3)).join(" ")}`);
 check(Math.abs(E.atraso - ATRASO) < 0.05, `a calibração mediu o atraso do dedo: ${E.atraso?.toFixed(3)} s (o dedo: ${ATRASO} s)`);
 check(erro.length === voz.length && erro.every((e) => e < 0.08), `as palavras caem no tempo da voz: erro máximo ${Math.max(...erro).toFixed(3)} s`);
 await page.waitForFunction(() => document.querySelector("#previa canvas, #previa div div"), { timeout: 15000 }).catch(() => {});

@@ -43,6 +43,10 @@
     // o estado, aberto para a conferência automática (check/conferir.mjs)
     const C = (window.conferir = { song: null, perguntas: [], k: 0, respostas: [], fim: null });
     let previa = null, tocando = 0;
+    // 2.24: o que ela fez vira dado (só sobre a música e os tempos)
+    const evento = (tipo, frase, dado) => fetch("/api/eventos", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tipo, slug, frase, dado }), keepalive: true }).catch(() => {});
+
 
     const comInicio = (song, i, t) => {
       // a frase i começando em t; a anterior termina antes dela (a frase duvidosa acende inteira: sem tempos de palavra)
@@ -114,6 +118,7 @@
       if (r === "ouvir") return q.tipo === "ab" ? ouvirAB(q) : mostrar();
       clearInterval(tocando); previa?.player()?.pause();
       C.respostas.push({ ...q, resposta: r });
+      evento(q.tipo, q.i ?? null, { resposta: r, ...(q.tipo === "ab" ? { a: C.song.lines[q.i].start, b: q.b } : {}) });
       const l = q.i !== undefined ? C.song.lines[q.i] : null;
       if (r === "A" || r === "B" || r === "certo") {
         // confirmada por ela: sai da dúvida, e fica marcada como dela (nenhum reprocessamento desfaz)

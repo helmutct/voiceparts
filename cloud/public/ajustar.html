@@ -75,6 +75,9 @@
     $("titulo").textContent = `${song.title} · ${song.artist}`;
     if (L.hasHangul) $("hangul").textContent = L.text;
     // o estado, aberto para a conferência automática (check/ajustar.mjs)
+    // 2.24: o que ela fez vira dado (só sobre a música e os tempos)
+    const evento = (tipo, frase, dado) => fetch("/api/eventos", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tipo, slug, frase, dado }), keepalive: true }).catch(() => {});
     const E = (window.ajuste = { fase: "marcar", toques: [], k: 0, n, palavras, song, i, de, ate, novo: null, sel: null });
 
     const som = $("som");
@@ -166,6 +169,8 @@
     });
     // salvar: a nuvem é a dona do song.json (2.20); o PC refaz o vídeo
     async function salvar(s) {
+      // a frase corrigida é um gabarito (1.59): as palavras nos tempos que ela marcou, e o atraso medido dos toques
+      evento("frase", i, { palavras: E.comecos, atraso_toques: E.atraso, refrao: s !== E.novo });
       const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.erro || r.status);

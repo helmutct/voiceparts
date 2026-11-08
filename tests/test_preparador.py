@@ -155,11 +155,12 @@ def test_o_laco_retoma_atualiza_e_pega_pedidos_ate_parar(monkeypatch):
     posted, stop = [], preparador.threading.Event()
     monkeypatch.setattr(preparador, "daily", lambda: posted.append("dia"))
     monkeypatch.setattr(preparador, "bring_marks", lambda: posted.append("marcas"))
+    monkeypatch.setattr(preparador, "bring_events", lambda: posted.append("eventos"))
     monkeypatch.setattr(preparador.ytdlp, "daily", lambda force=False: posted.append(f"yt-dlp{' (início)' if force else ''}") and None)
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append(path) or {"retomados": 1})
     monkeypatch.setattr(preparador, "once", lambda: stop.set())
     preparador.loop(stop)
-    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia", "marcas"]
+    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia", "marcas", "eventos"]
 
 
 def test_falha_no_preparo_deixa_o_erro_inteiro_no_registro_do_pc(monkeypatch, tmp_path):
@@ -303,3 +304,19 @@ def test_nao_da_leva_o_motivo_em_codigo(monkeypatch):
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
     preparador.prepare(PEDIDO)
     assert posted[-1][1]["estado"] == "não dá" and posted[-1][1]["codigo"] == "sem_oficial"
+
+
+def test_eventos_do_celular_entram_no_historico(monkeypatch):
+    # 2.24: cada ação dela, ligada à música e à versão; trazer de novo não duplica
+    from app import history
+    ev = {"id": 7, "tipo": "ab", "slug": "grupo-musica", "frase": 3, "dado": '{"resposta": "B"}', "versao": "abc; ajustada x", "criado": "2026-11-08T15:00:00Z", "trazido": 0}
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"eventos": [ev]}
+    posted = []
+    monkeypatch.setattr(preparador.requests, "get", lambda *a, **k: R())
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
+    assert preparador.bring_events() == 1 and preparador.bring_events() == 1
+    assert posted[-1] == ("/api/pc/eventos/trazidos", {"ids": [7]})
+    with history.connect() as db:
+        assert [tuple(r) for r in db.execute("select tipo, slug, frase, versao from eventos")] == [("ab", "grupo-musica", 3, "abc; ajustada x")]

@@ -24,6 +24,11 @@ create index if not exists execucoes_slug on execucoes(slug);
 create table if not exists marcas (
     id integer primary key,
     slug text not null, instante real not null, frase integer, texto text, versao text, criada text not null
+);
+-- 2.24: tudo que ela faz vira dado (respostas, frases corrigidas, ajustes, sinais fracos), com a versão da música
+create table if not exists eventos (
+    id integer primary key,
+    tipo text not null, slug text not null, frase integer, dado text, versao text, criado text not null
 );"""
 
 
@@ -55,6 +60,14 @@ def record_marks(marks: list[dict]) -> list[int]:
         db.executemany("insert or ignore into marcas (id, slug, instante, frase, texto, versao, criada) values (?,?,?,?,?,?,?)",
                        [(m["id"], m["slug"], m["instante"], m.get("frase"), m.get("texto"), m.get("versao"), m["criada"]) for m in marks])
     return [m["id"] for m in marks]
+
+
+def record_events(events: list[dict]) -> list[int]:
+    """guarda os eventos trazidos da nuvem; devolve os ids guardados (repetido não duplica)"""
+    with connect() as db:
+        db.executemany("insert or ignore into eventos (id, tipo, slug, frase, dado, versao, criado) values (?,?,?,?,?,?,?)",
+                       [(e["id"], e["tipo"], e["slug"], e.get("frase"), e.get("dado"), e.get("versao"), e["criado"]) for e in events])
+    return [e["id"] for e in events]
 
 
 def import_reports() -> int:

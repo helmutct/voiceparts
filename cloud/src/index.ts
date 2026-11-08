@@ -95,6 +95,16 @@ async function body(request: Request): Promise<Record<string, unknown> | null> {
 const text = (v: unknown, max = 200) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null);
 const bad = (why: string) => Response.json({ erro: why }, { status: 400 });
 
+// 2.24: um evento do que ela fez, com a versão do song.json daquele momento (a do pipeline e a do ajuste)
+const TIPOS_DELA = ["ab", "tempo", "letra", "frase", "tocou_ate_fim", "de_novo", "saiu_no_meio"];
+async function registrar(env: Env, tipo: string, slug: string, frase: number | null, dado: unknown): Promise<void> {
+  const obj = await env.FILES.get(`musicas/${slug}/song.json`);
+  const song = obj ? ((await obj.json()) as { versao?: string; ajustada_em?: string }) : {};
+  const versao = [song.versao, song.ajustada_em && `ajustada ${song.ajustada_em}`].filter(Boolean).join("; ") || null;
+  await env.DB.prepare("insert into eventos (tipo, slug, frase, dado, versao, criado) values (?, ?, ?, ?, ?, ?)")
+    .bind(tipo, slug, frase, dado === undefined ? null : JSON.stringify(dado).slice(0, 2000), versao, now()).run();
+}
+
 // um pedido para o PC refazer o vídeo de uma música ajustada (2.20); um só esperando por música
 async function refazer(env: Env, slug: string, m: { titulo: string; artista: string; itunes_id: number | null; capa: string | null }): Promise<number | undefined> {
   const aberto = await env.DB.prepare("select id from pedidos where tipo = 'ajuste' and slug = ? and estado = 'esperando'").bind(slug).first<{ id: number }>();
@@ -118,6 +128,16 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     await signal(env);
     const r = await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null, progresso = null where estado = 'preparando'").run();
     return Response.json({ retomados: r.meta.changes });
+  }
+  // 2.24: os eventos que o PC ainda não trouxe; depois de gravar no histórico, ele avisa
+  if (path === "/api/pc/eventos" && request.method === "GET") {
+    const { results } = await env.DB.prepare("select * from eventos where trazido = 0 order by id limit 200").all();
+    return Response.json({ eventos: results });
+  }
+  if (path === "/api/pc/eventos/trazidos" && request.method === "POST") {
+    const ids = ((await body(request))?.ids as unknown[] | undefined ?? []).filter((x): x is number => Number.isInteger(x)).slice(0, 200);
+    if (ids.length) await env.DB.prepare(`update eventos set trazido = 1 where id in (${ids.map(() => "?").join(",")})`).bind(...ids).run();
+    return Response.json({ ok: true, trazidos: ids.length });
   }
   // 2.19: as marcas do "Tá estranho" que o PC ainda não trouxe; depois de gravar no histórico, ele avisa
   if (path === "/api/pc/marcas" && request.method === "GET") {
@@ -221,6 +241,8 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (atual) await env.FILES.put(`musicas/${slug}/history/${Date.now()}.json`, await atual.text(), { httpMetadata: { contentType: "application/json" } });
     await env.FILES.put(`musicas/${slug}/song.json`, JSON.stringify(song), { httpMetadata: { contentType: "application/json" } });
     const pedido = await refazer(env, slug, m);
+    // 2.24: o ajuste vira dado: o atraso e as frases dela
+    await registrar(env, "ajuste", slug, null, { atraso: song!.lyrics_offset ?? 0, frases_dela: (song!.lines as { por_ela?: boolean }[]).flatMap((l, i) => (l.por_ela ? [i] : [])) });
     // 2.17: sem pergunta sobrando (nenhuma frase duvidosa, a letra confirmada), o 👀 some: a música fica pronta
     const perguntas = (song!.lines as { duvidosa?: boolean }[]).filter((l) => l.duvidosa).length + (song!.confirmar_letra ? 1 : 0);
     if (!perguntas) await env.DB.prepare("update musicas set situacao = 'pronta' where slug = ? and situacao = 'quase pronta'").bind(slug).run();
@@ -257,6 +279,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const antes = await env.FILES.get(ultima.key);
     await env.FILES.put(`musicas/${slug}/song.json`, await antes!.text(), { httpMetadata: { contentType: "application/json" } });
     await env.FILES.delete(ultima.key);
+    await registrar(env, "desfazer", slug, null, { restantes: objects.length });   // o pop já tirou a desfeita
     return Response.json({ ok: true, pedido: await refazer(env, slug, m), restantes: objects.length });
   }
   // 2.17: "Voltar ao começo": a versão mais antiga do histórico (a do PC, antes de qualquer ajuste) volta, e o
@@ -275,6 +298,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     await env.FILES.delete(objects.map((o) => o.key));
     const s = JSON.parse(original) as { confirmar_letra?: boolean; lines: { duvidosa?: boolean }[] };
     if (s.lines.some((l) => l.duvidosa) || s.confirmar_letra) await env.DB.prepare("update musicas set situacao = 'quase pronta' where slug = ?").bind(slug).run();
+    await registrar(env, "comeco", slug, null, { desfeitos: objects.length });
     return Response.json({ ok: true, pedido: await refazer(env, slug, m), desfeitos: objects.length });
   }
   // 2.11: ela tocou uma música (a lista mostra as cantadas por último primeiro)
@@ -308,6 +332,14 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (tirar && request.method === "POST") {
     const r = await env.DB.prepare("update pedidos set estado = 'tirado', atualizado = ? where id = ? and estado in ('não dá', 'erro')").bind(now(), Number(tirar[1])).run();
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
+  }
+  // 2.24: o que ela fez no celular (as telas mandam; os ajustes a própria nuvem registra)
+  if (path === "/api/eventos" && request.method === "POST") {
+    const b = await body(request);
+    const tipo = text(b?.tipo, 30), slug = text(b?.slug, 120);
+    if (!tipo || !slug || !TIPOS_DELA.includes(tipo)) return bad("evento inválido");
+    await registrar(env, tipo, slug, Number.isInteger(b!.frase) ? (b!.frase as number) : null, b!.dado);
+    return Response.json({ ok: true });
   }
   // 2.12: o que deu errado na tela dela vai para o registro do Worker; ela só vê a frase amigável
   if (path === "/api/registro" && request.method === "POST") {

@@ -301,6 +301,17 @@ def bring_marks() -> int:
     return len(marks)
 
 
+def bring_events() -> int:
+    """2.24: o que ela fez no celular entra no histórico do PC (1.47), ligado à música e à versão"""
+    r = requests.get(f"{BASE}/api/pc/eventos", headers=_headers(), timeout=60)
+    r.raise_for_status()
+    events = r.json().get("eventos") or []
+    if events:
+        _post("/api/pc/eventos/trazidos", {"ids": history.record_events(events)})
+        print(f"eventos do celular trazidos: {len(events)}", flush=True)
+    return len(events)
+
+
 def loop(stop: threading.Event) -> None:
     # o PC acabou de ligar: o que ficou pela metade volta para a fila na hora (2.4)
     print(f"retomados: {_post('/api/pc/retomar').get('retomados', 0)}", flush=True)
@@ -311,6 +322,7 @@ def loop(stop: threading.Event) -> None:
                 print(text, flush=True)
             daily()
             bring_marks()
+            bring_events()
             if not once():
                 stop.wait(IDLE_S)
         except requests.RequestException as e:
