@@ -1,4 +1,5 @@
-"""O preparador sem janela (2.13): um ícone perto do relógio, com Abrir o app, o QR code do link secreto e Sair.
+"""O preparador sem janela (2.13): um ícone perto do relógio, com Abrir o app, o QR code do link secreto, Atualizar o
+app (8.2, só para o papai) e Sair.
 Roda com `pythonw` (sem janela preta); o registro vai para data/logs/preparador.log.
 
 uso: uv run pythonw -m app.bandeja
@@ -10,7 +11,7 @@ import sys
 import threading
 import webbrowser
 
-from . import config, preparador
+from . import atualizar, config, preparador
 
 TASK = "VOICEPARTS ON STAGE"
 LOG = config.DATA / "logs" / "preparador.log"
@@ -66,8 +67,28 @@ def main():
         stop.set()
         icon.stop()
 
+    def update(icon, _):
+        # 8.2: traz o que mudou no GitHub; com algo novo, recomeça pela tarefa do login (a música que estava no meio
+        # volta para a fila ao recomeçar, 2.4)
+        def work():
+            try:
+                r = atualizar.update()
+            except Exception as e:
+                print(f"atualizar o app: não deu ({e}); veja {atualizar.LOG}", flush=True)
+                icon.notify(f"Não deu para atualizar: veja {atualizar.LOG.name}", "VOICEPARTS ON STAGE")
+                return
+            if not r["novos"]:
+                icon.notify("O app já está na versão mais nova", "VOICEPARTS ON STAGE")
+                return
+            print(f"atualizado: {r['novos']} mudança(s); recomeçando", flush=True)
+            subprocess.Popen(["powershell", "-NoProfile", "-Command", f"Start-Sleep 5; Start-ScheduledTask -TaskName '{TASK}'"],
+                             creationflags=subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS)
+            quit_(icon, None)
+        threading.Thread(target=work, daemon=True).start()
+
     menu = pystray.Menu(pystray.MenuItem("Abrir o app", lambda *_: webbrowser.open(secret_link()), default=True),
                         pystray.MenuItem("Mostrar o QR code do link secreto", lambda *_: os.startfile(make_qr())),
+                        pystray.MenuItem("Atualizar o app", update),
                         pystray.MenuItem("Sair", quit_))
     def ready(icon):
         icon.visible = True
