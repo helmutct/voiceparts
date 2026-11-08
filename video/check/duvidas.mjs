@@ -43,9 +43,11 @@ await page.waitForFunction(() => window.conferir?.perguntas.length && document.q
 const ordem = await page.evaluate(() => window.conferir.perguntas.map((q) => q.tipo));
 const N = duv.length;
 check(N >= 10 && ordem.length === N && ordem.slice(0, comB).every((t) => t === "ab"), `${N} perguntas, as ${comB} com A/B primeiro (${ordem.slice(0, 6).join(", ")}…)`);
+// A e B alternados: as respostas discordam, e o "aprender dentro da música" (2.25, com prova própria) não entra
+let abN = 0;
 const responder = async () => {
   const tipo = await page.evaluate(() => window.conferir.perguntas[window.conferir.k].tipo);
-  const r = tipo === "ab" ? "A" : "certo";
+  const r = tipo === "ab" ? (abN++ % 2 ? "B" : "A") : "certo";
   await page.waitForSelector(`#pergunta [data-r="${r}"]`, { timeout: 15000 }); await page.tap(`#pergunta [data-r="${r}"]`); await wait(250);
 };
 let seguidas = 0, maior = 0, pausas = [];
