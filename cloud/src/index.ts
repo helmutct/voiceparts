@@ -130,6 +130,11 @@ async function signal(env: Env): Promise<void> {
 const GRAVACAO_TIPOS = ["microfone", "camera", "video"];
 const GRAVACAO_MAX = 95 * 1024 * 1024;
 
+// 8.1: os vídeos de uma música (o que a limpeza tira da nuvem) e depois de quantos dias
+const VIDEOS = ["video-karaoke.mp4", "video-comvoz.mp4"];
+const LIMPAR_DIAS = 30;
+const LIMITE_R2 = 10 * 1024 ** 3;
+
 // 5.2: os temas do vídeo (os mesmos de video/src/temas.ts; o teste confere)
 export const TEMAS = ["classico", "neon", "pastel"];
 async function temaAtual(env: Env): Promise<string> {
@@ -172,6 +177,21 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     if (cover && !cover.startsWith("gravacoes/")) return bad("cover fora das gravações");
     const r = await env.DB.prepare("update gravacoes set montada = ?, cover = ?, erro = ? where id = ?").bind(now(), cover, erro, Number(montada[1])).run();
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
+  }
+  // 8.1: a limpeza semanal da nuvem: os vídeos das músicas salvas na galeria, enviados há mais de `dias` (30) e salvos
+  // depois de enviados, saem do R2; ficam o song.json, os áudios e o fundo. A música continua na lista, como "limpa"
+  if (path === "/api/pc/limpar" && request.method === "POST") {
+    const dias = Number((await body(request))?.dias ?? LIMPAR_DIAS);
+    const { results } = await env.DB.prepare("select slug, salva from musicas where salva is not null and limpa is null").all<{ slug: string; salva: string }>();
+    const limpas: string[] = [];
+    for (const m of results) {
+      const v = await env.FILES.head(`musicas/${m.slug}/video-karaoke.mp4`);
+      if (!v || Date.now() - v.uploaded.getTime() < dias * 86400000 || Date.parse(m.salva) < v.uploaded.getTime()) continue;
+      await env.FILES.delete(VIDEOS.map((f) => `musicas/${m.slug}/${f}`));
+      await env.DB.prepare("update musicas set limpa = ? where slug = ?").bind(now(), m.slug).run();
+      limpas.push(m.slug);
+    }
+    return Response.json({ limpas });
   }
   // 5.2: o tema escolhido, para o próximo vídeo
   if (path === "/api/pc/tema" && request.method === "GET") return Response.json({ tema: await temaAtual(env) });
@@ -225,7 +245,7 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     const capa = itunes ? (await env.DB.prepare("select capa from pedidos where itunes_id = ? and capa is not null order by id desc limit 1").bind(itunes).first<{ capa: string }>())?.capa ?? null : null;
     await env.DB.prepare(`insert into musicas (slug, titulo, artista, itunes_id, situacao, atualizada, capa) values (?, ?, ?, ?, ?, ?, ?)
       on conflict(slug) do update set titulo = excluded.titulo, artista = excluded.artista, itunes_id = excluded.itunes_id,
-      situacao = excluded.situacao, atualizada = excluded.atualizada, capa = coalesce(excluded.capa, musicas.capa)`)
+      situacao = excluded.situacao, atualizada = excluded.atualizada, capa = coalesce(excluded.capa, musicas.capa), limpa = null`)
       .bind(slug, titulo, artista, itunes, situacao, now(), capa).run();
     // 2.18: ficou pronta: avisa os celulares inscritos
     let avisos = null;
@@ -241,7 +261,7 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
 // rotas do celular: só com o cookie do link secreto
 async function appApi(request: Request, env: Env, path: string): Promise<Response> {
   if (path === "/api/musicas" && request.method === "GET") {
-    const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa, tocada from musicas order by coalesce(tocada, atualizada) desc").all();
+    const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa, tocada, limpa from musicas order by coalesce(tocada, atualizada) desc").all();
     const { results: pedidos } = await env.DB.prepare(
       "select id, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
@@ -432,6 +452,31 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     await env.FILES.delete(g.cover ? [g.chave, g.cover] : g.chave);
     await env.DB.prepare("delete from gravacoes where id = ?").bind(Number(gravacao[1])).run();
     return Response.json({ ok: true });
+  }
+  // 8.1: salvou na galeria (só o que ela salvou sai da nuvem na limpeza); tocar numa música limpa pede ao PC para refazer
+  if (path === "/api/salvou" && request.method === "POST") {
+    const slug = text((await body(request))?.slug, 120);
+    if (!slug) return bad("sem música");
+    const r = await env.DB.prepare("update musicas set salva = ? where slug = ?").bind(now(), slug).run();
+    return r.meta.changes ? Response.json({ ok: true }) : notFound();
+  }
+  const trazer = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/trazer$/);
+  if (trazer && request.method === "POST") {
+    const m = await env.DB.prepare("select titulo, artista, itunes_id, capa, limpa from musicas where slug = ?").bind(trazer[1])
+      .first<{ titulo: string; artista: string; itunes_id: number | null; capa: string | null; limpa: string | null }>();
+    if (!m) return notFound();
+    if (!m.limpa) return Response.json({ ok: true, pronta: true });
+    return Response.json({ ok: true, pedido: await refazer(env, trazer[1], m, "refazer") });
+  }
+  // 8.1: quanto da nuvem grátis (10 GB do R2) está em uso
+  if (path === "/api/espaco" && request.method === "GET") {
+    let usado = 0, arquivos = 0, cursor: string | undefined;
+    do {
+      const l = await env.FILES.list({ cursor, limit: 1000 });
+      for (const o of l.objects) { usado += o.size; arquivos++; }
+      cursor = l.truncated ? l.cursor : undefined;
+    } while (cursor);
+    return Response.json({ usado, arquivos, limite: LIMITE_R2 });
   }
   // 2.27: o Teste do papai: o resultado de cada passo do roteiro, por aparelho; e o que já foi marcado
   if (path === "/api/teste-papai" && request.method === "POST") {

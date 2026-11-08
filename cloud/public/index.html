@@ -26,6 +26,7 @@
     <section id="preparando" hidden style="display:flex;flex-direction:column;gap:10px"><h2>Preparando</h2><div id="lista-pedidos" class="strip"></div></section>
     <section style="display:flex;flex-direction:column;gap:10px"><h2>Minhas músicas</h2><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
     <p id="pc" class="muted"></p>
+    <p id="espaco" class="muted" hidden></p>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
   </main>
   <!-- 2.5: Buscar. A busca roda aqui no celular (busca.js), com o PC desligado também -->
@@ -64,6 +65,12 @@
     };
     // sem internet (ou a nuvem não respondeu): a última lista fica na tela, com o aviso
     const semInternet = (sim) => { document.getElementById("offline").hidden = !sim; };
+    // 8.1: quanto da nuvem grátis está em uso (10 GB)
+    fetch("/api/espaco", { cache: "no-store" }).then((r) => r.json()).then((d) => {
+      const gb = (x) => (x / 1024 ** 3).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+      document.getElementById("espaco").textContent = `☁️ ${gb(d.usado)} de ${gb(d.limite)} GB da nuvem em uso`;
+      document.getElementById("espaco").hidden = false;
+    }).catch(() => {});
     async function carregar() {
       let dados;
       try {
@@ -89,7 +96,7 @@
       document.getElementById("lista-pedidos").innerHTML = pedidos.map((p) => {
         const h = hue(p.artista), off = p.estado === "não dá" || p.estado === "erro";
         // 2.20: um ajuste dela: o vídeo anterior continua valendo enquanto o PC refaz
-        const linha = p.tipo === "ajuste" && !off ? (pc.ligado ? "Fica pronta em instantes ✨" : OFF) : (ESTADO[p.estado] || (() => ""))(pc.ligado, p);
+        const linha = (p.tipo === "ajuste" || p.tipo === "refazer") && !off ? (pc.ligado ? "Fica pronta em instantes ✨" : OFF) : (ESTADO[p.estado] || (() => ""))(pc.ligado, p);
         return `<button class="mini${off ? " off" : ""}" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
           <b>${esc(p.titulo)}</b><span>${esc(linha)}</span>
           ${p.estado === "preparando" && pc.ligado && p.progresso != null ? `<div class="bar" aria-hidden="true"><div style="width:${Math.max(3, Math.round(p.progresso * 100))}%"></div></div>` : ""}</button>`;
@@ -107,8 +114,9 @@
         g === "Todas" ? "" : `<i style="background:hsl(${hue(g)} 70% 55%)"></i>`}${esc(g)}</button>`).join("");
       document.getElementById("musicas").innerHTML = MUSICAS.filter((m) => FILTRO === "Todas" || m.artista === FILTRO).map((m) => {
         const h = hue(m.artista);
-        return `<div class="cell"><a class="cover${NOVAS.has(m.slug) ? " glow" : ""}" data-slug="${esc(m.slug)}" href="/video?musica=${encodeURIComponent(m.slug)}" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${m.capa ? `;background-image:url('${m.capa.replace(/'/g, "%27")}')` : ""}">
-          <b>${esc(m.titulo)}</b><span>${esc(m.artista)}</span></a>
+        // 8.1: a música limpa (os vídeos saíram da nuvem): aparece apagadinha, e o toque pede ao PC para refazer
+        return `<div class="cell"><a class="cover${NOVAS.has(m.slug) ? " glow" : ""}${m.limpa ? " limpa" : ""}" data-slug="${esc(m.slug)}"${m.limpa ? " data-limpa" : ""} href="/video?musica=${encodeURIComponent(m.slug)}" style=""--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${m.capa ? `;background-image:url('${m.capa.replace(/'/g, "%27")}')` : ""}">
+          <b>${esc(m.titulo)}</b><span>${esc(m.limpa ? "💤 toca para trazer de volta" : m.artista)}</span></a>
           ${m.situacao === "quase pronta" ? `<a class="eye" href="/conferir?musica=${encodeURIComponent(m.slug)}" aria-label="Me ajuda a conferir ${esc(m.titulo)}">👀</a>` : ""}
           <button class="more" data-mais="${esc(m.slug)}" aria-label="Mais opções de ${esc(m.titulo)}">⋯</button></div>`;
       }).join("");
@@ -143,8 +151,19 @@
     });
     for (const ev of ["pointerup", "pointercancel", "pointerleave"]) lista.addEventListener(ev, () => clearTimeout(segurando));
     lista.addEventListener("contextmenu", (e) => { if (e.target.closest(".cover")) e.preventDefault(); });
-    lista.addEventListener("click", (e) => {
+    lista.addEventListener("click", async (e) => {
       if (segurou && e.target.closest(".cover")) { e.preventDefault(); segurou = false; return; }
+      const limpa = e.target.closest(".cover[data-limpa]");
+      if (limpa) {
+        e.preventDefault();
+        try {
+          const r = await fetch(`/api/musicas/${encodeURIComponent(limpa.dataset.slug)}/trazer`, { method: "POST" });
+          if (!r.ok) throw new Error(r.status);
+          toast(PC ? "Vou preparar de novo ✨ — fica pronta em instantes" : "Vou preparar de novo quando o computador ligar 💻");
+          carregar();
+        } catch { toast(navigator.onLine ? "Não consegui agora 😢 — tenta de novo" : "Sem internet 📶"); }
+        return;
+      }
       const mais = e.target.closest("[data-mais]");
       if (mais) { e.preventDefault(); abrirFolha(mais.dataset.mais); }
     });

@@ -32,6 +32,9 @@ export function salvador({ rotulo, ocupado, aviso }) {
         a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       }
       rotulo(null);
+      // 8.1: salvo na galeria: depois de 30 dias, o vídeo pode sair da nuvem (a música continua e volta quando ela tocar)
+      const slug = decodeURIComponent((url.match(/\/files\/musicas\/([^/]+)\//) || [])[1] || "");
+      if (slug) fetch("/api/salvou", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug }) }).catch(() => {});
     } catch (e) {
       ocupado(false);
       if (e.name === "AbortError") return rotulo(null);               // ela fechou o menu

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import requests
 
-from . import config, history, lrclib_diario, motivo, tema, ytdlp
+from . import config, history, limpeza, lrclib_diario, motivo, tema, ytdlp
 from .holdout import python_exe, run_isolated
 from .song import load as load_song
 
@@ -204,8 +204,9 @@ def prepare(p: dict) -> tuple[str, str | None]:
     threading.Thread(target=_keep_signaling, args=(stop,), daemon=True).start()
     _awake(True)
     _stage(p, "início")
-    if p.get("tipo") == "ajuste" and p.get("slug"):
-        # um ajuste dela: a versão da nuvem vai para a pasta, e a música é refeita com ela (o resto vem do cache)
+    if p.get("tipo") in ("ajuste", "refazer") and p.get("slug"):
+        # um ajuste dela, ou uma música limpa que ela quis cantar (8.1): a versão da nuvem vai para a pasta, e a música
+        # é refeita com ela (o resto vem do cache; o áudio que a limpeza apagou volta do original)
         try:
             fetch_adjustments(p["slug"])
         except requests.RequestException as e:
@@ -393,6 +394,9 @@ def loop(stop: threading.Event) -> None:
             bring_events()
             bring_theme()
             make_covers()
+            # 8.1: uma vez por semana, os WAV das músicas paradas e os vídeos já salvos na galeria
+            if (r := limpeza.run(BASE, _post)) is not None:
+                print(f"limpeza: {r['mb_liberados']} MB do PC ({len(r['wav_apagados'])} WAV), {len(r['nuvem'])} música(s) na nuvem", flush=True)
             if not once():
                 stop.wait(IDLE_S)
         except requests.RequestException as e:

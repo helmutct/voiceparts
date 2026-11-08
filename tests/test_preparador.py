@@ -158,11 +158,12 @@ def test_o_laco_retoma_atualiza_e_pega_pedidos_ate_parar(monkeypatch):
     monkeypatch.setattr(preparador, "bring_events", lambda: posted.append("eventos"))
     monkeypatch.setattr(preparador, "bring_theme", lambda: posted.append("tema"))
     monkeypatch.setattr(preparador, "make_covers", lambda: posted.append("covers"))
+    monkeypatch.setattr(preparador.limpeza, "run", lambda base, post: posted.append("limpeza"))
     monkeypatch.setattr(preparador.ytdlp, "daily", lambda force=False: posted.append(f"yt-dlp{' (início)' if force else ''}") and None)
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append(path) or {"retomados": 1})
     monkeypatch.setattr(preparador, "once", lambda: stop.set())
     preparador.loop(stop)
-    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia", "marcas", "eventos", "tema", "covers"]
+    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia", "marcas", "eventos", "tema", "covers", "limpeza"]
 
 
 def test_falha_no_preparo_deixa_o_erro_inteiro_no_registro_do_pc(monkeypatch, tmp_path):
