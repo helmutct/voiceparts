@@ -132,12 +132,27 @@
         // a letra é de outra música: o papai olha (aparece no histórico do PC, como o "Tá estranho")
         fetch("/api/marcas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, instante: C.song.lines[0].start }) }).catch(() => {});
       }
+      // 2.25: aprender dentro da música: se as 2 primeiras escolhas A/B apontam a mesma fonte (as pessoas = A, o
+      // alinhador = B), as outras perguntas A/B desta música ficam resolvidas do mesmo jeito. Medido em 08/11/2026 nas
+      // 9 músicas do gabarito com dúvidas: 21 perguntas em vez de 28, com os mesmos erros (16). Discordando, pergunta todas
+      const ab = C.respostas.filter((x) => x.tipo === "ab" && (x.resposta === "A" || x.resposta === "B"));
+      if (ab.length === 2 && ab[0].resposta === ab[1].resposta && !C.aprendeu) {
+        C.aprendeu = ab[0].resposta;
+        const resto = C.perguntas.slice(C.k + 1).filter((x) => x.tipo === "ab");
+        for (const x of resto) {
+          if (C.aprendeu === "B") Object.assign(C.song, comInicio(C.song, x.i, x.b));
+          const m = C.song.lines[x.i]; delete m.duvidosa; delete m.alternativas; m.por_ela = true; m.aprendida = true;
+        }
+        C.aprendidas = resto.length;
+        C.perguntas = C.perguntas.slice(0, C.k + 1).concat(C.perguntas.slice(C.k + 1).filter((x) => x.tipo !== "ab"));
+      }
       C.k++; mostrar();
     });
     async function terminar() {
       $("previa").hidden = true;
-      const mudou = C.respostas.some((x) => ["A", "B", "certo", "sim"].includes(x.resposta));
+      const mudou = C.respostas.some((x) => ["A", "B", "certo", "sim"].includes(x.resposta)) || C.aprendidas > 0;
       let perguntas = C.perguntas.length - C.respostas.filter((x) => ["A", "B", "certo", "sim"].includes(x.resposta)).length;
+      const aprendi = C.aprendidas ? `<p class="muted">Pelo que você respondeu, resolvi mais ${C.aprendidas === 1 ? "1 partinha" : `${C.aprendidas} partinhas`} sozinha ✨ (dá pra desfazer nos Ajustes da música).</p>` : "";
       if (mudou) {
         try {
           const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(C.song) });
@@ -146,8 +161,8 @@
         } catch (e) { console.warn("salvar:", e); toast(navigator.onLine ? "Não consegui salvar agora 😢" : "Sem internet 📶"); return; }
       } else C.fim = { perguntas };
       $("pergunta").innerHTML = perguntas === 0
-        ? `<h3>Valeu! Ficou pronta 🎉</h3><p class="muted">O vídeo novo fica pronto em instantes; até lá, o de antes continua valendo.</p>`
-        : `<h3>Valeu! 🎉</h3><p class="muted">Ainda ${perguntas === 1 ? "tem 1 partinha" : `tem ${perguntas} partinhas`} pra conferir, quando você quiser.</p>`;
+        ? `<h3>Valeu! Ficou pronta 🎉</h3>${aprendi}<p class="muted">O vídeo novo fica pronto em instantes; até lá, o de antes continua valendo.</p>`
+        : `<h3>Valeu! 🎉</h3>${aprendi}<p class="muted">Ainda ${perguntas === 1 ? "tem 1 partinha" : `tem ${perguntas} partinhas`} pra conferir, quando você quiser.</p>`;
       if (C.arrumar !== undefined) $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${C.arrumar}">Arrumar a parte que ficou fora</a>`);
       $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn soft" id="cantar" href="/video?musica=${encodeURIComponent(slug)}">Cantar de novo</a>`);
       passos();
