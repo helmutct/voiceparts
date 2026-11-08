@@ -8,6 +8,8 @@ type RenderProps = KaraokeProps & { folder: string; audio: string };
 
 const defaults: RenderProps = { folder: "_teste/unforgiven", audio: "instrumental", audioUrl: "", backgroundUrl: "" };
 
+// 5.1: com o MV casando com a música inteira, o fundo é ele (fundo.mp4, já cortado no começo da música)
+
 const metadata = async ({ props }: { props: RenderProps }) => {
   const song = await fetch(staticFile(`${props.folder}/song.json`)).then((r) => r.json());
   return {
@@ -17,6 +19,7 @@ const metadata = async ({ props }: { props: RenderProps }) => {
       song,
       audioUrl: staticFile(`${props.folder}/${props.audio}.m4a`),
       backgroundUrl: staticFile(`${props.folder}/fundo.jpg`),
+      backgroundVideoUrl: song.fundo === "mv" ? staticFile(`${props.folder}/fundo.mp4`) : undefined,
     },
   };
 };

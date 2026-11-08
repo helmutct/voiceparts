@@ -3,7 +3,8 @@ celular vão gravar na nuvem (2.20). Só este módulo lê e grava, e confere o f
 
 Formato (tempos em segundos):
   artist, title (texto), duration (> 0), lines (lista); opcionais: lyrics_offset (−30 a 30 s, 2.8), versao (texto),
-    confirmar_letra (a letra só passou por regras em teste: "É essa a letra?", 2.17), ajustada_em (2.20)
+    confirmar_letra (a letra só passou por regras em teste: "É essa a letra?", 2.17), ajustada_em (2.20),
+    fundo ("mv": o vídeo usa o `fundo.mp4`, o MV desfocado; sem ele, a capa, 5.1) e mv_offset (onde a música começa no MV)
   cada linha: start, end, text, rom (a romanização da frase), hasHangul; opcionais: sungEnd (fim do canto medido),
     duvidosa (acende a frase inteira, 1.44), alternativas (outros inícios da frase duvidosa, o "B" do "Me ajuda a
     conferir?", 2.17), romWords (uma romanização por palavra, 1.7), por_ela (ajustada no celular, 2.26), aprendida
@@ -35,6 +36,8 @@ def problems(song: dict) -> list[str]:
         out.append("duration inválida")
     if "lyrics_offset" in song and not (_num(song["lyrics_offset"]) and abs(song["lyrics_offset"]) <= MAX_OFFSET_S):
         out.append(f"lyrics_offset fora de ±{MAX_OFFSET_S} s")
+    if song.get("fundo", "capa") not in ("mv", "capa") or ("mv_offset" in song and not _num(song["mv_offset"])):
+        out.append("fundo deve ser mv ou capa, com mv_offset em segundos")
     lines = song.get("lines")
     if not isinstance(lines, list) or not lines:
         return out + ["sem frases"]

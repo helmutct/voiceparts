@@ -3,7 +3,7 @@ import "@fontsource/jua/400.css";
 import "@fontsource/nunito/900.css";
 import { measureText } from "@remotion/layout-utils";
 import { useEffect, useState } from "react";
-import { AbsoluteFill, Audio, Img, continueRender, delayRender, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Audio, Img, OffthreadVideo, continueRender, delayRender, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 
 const nunito = "Nunito";
 const jua = "Jua";
@@ -26,9 +26,9 @@ const TROCA_S = 0.27;
 const SOBE_PX = 46;
 
 // lyrics_offset (2.8): positivo atrasa a letra; a posição da letra é a do áudio menos ele
-export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number };
+export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number; fundo?: "mv" | "capa" };
 // os endereços vêm de fora: no render, arquivos locais; no celular, o R2
-export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string };
+export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string; backgroundVideoUrl?: string };
 
 const FILL = "#ff5fa8";
 
@@ -114,7 +114,7 @@ const Frase = ({ l, progress }: { l: Line; progress: number[] }) => (
   </>
 );
 
-export const Karaoke = ({ song, audioUrl, backgroundUrl }: KaraokeProps) => {
+export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl }: KaraokeProps) => {
   const [ready, setReady] = useState(false);
   const [handle] = useState(() => delayRender("fontes da letra"));
   const [liberado] = useState(() => ({ feito: false }));
@@ -141,9 +141,14 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl }: KaraokeProps) => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#120c1c", color: "#fff" }}>
-      <Img src={backgroundUrl} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})` }} />
-      {/* fundo sempre escuro, seja qual for a capa: a letra precisa ser legível */}
-      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(10,6,18,.55) 0%, rgba(10,6,18,.72) 40%, rgba(10,6,18,.72) 70%, rgba(10,6,18,.55) 100%)" }} />
+      {/* 5.1: o MV desfocado e escurecido acompanhando a música; sem ele, a capa com zoom lento */}
+      {backgroundVideoUrl ? <OffthreadVideo src={backgroundVideoUrl} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        : <Img src={backgroundUrl} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})` }} />}
+      {/* fundo sempre escuro, seja qual for a capa: a letra precisa ser legível. O MV já vem a 40% do brilho: escurece
+          mais só atrás da letra (0,6 deixa 99,5% dos pontos do Fancy no fundo de referência das cores, 3.5) e aparece em cima e embaixo */}
+      <AbsoluteFill style={{ background: backgroundVideoUrl
+        ? "linear-gradient(180deg, rgba(10,6,18,.2) 0%, rgba(10,6,18,.45) 12%, rgba(10,6,18,.6) 36%, rgba(10,6,18,.6) 77%, rgba(10,6,18,.2) 92%)"
+        : "linear-gradient(180deg, rgba(10,6,18,.55) 0%, rgba(10,6,18,.72) 40%, rgba(10,6,18,.72) 70%, rgba(10,6,18,.55) 100%)" }} />
       <Audio src={audioUrl} />
 
       <div style={{ position: "absolute", top: 260, left: 70, right: 180, fontFamily: nunito, fontSize: 34, letterSpacing: 4, opacity: 0.85 }}>

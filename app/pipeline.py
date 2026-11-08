@@ -15,7 +15,7 @@ import time
 
 from rapidfuzz import fuzz
 
-from . import ajustes, audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, net, official, resources, separate, separation_check, sync
+from . import ajustes, audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, mv, net, official, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 from .song import save as save_song
@@ -84,7 +84,10 @@ def render_key(pub, audio: str) -> dict:
     """o que define o vídeo: a letra, o áudio do vídeo e o código do vídeo; igual, o vídeo pronto vale"""
     h = lambda data: hashlib.sha1(data).hexdigest()
     code = b"".join(f.read_bytes() for f in sorted((config.VIDEO / "src").rglob("*")) if f.is_file())
-    return {"song": h((pub / "song.json").read_bytes()), "audio": h((pub / f"{audio}.m4a").read_bytes()), "code": h(code)}
+    key = {"song": h((pub / "song.json").read_bytes()), "audio": h((pub / f"{audio}.m4a").read_bytes()), "code": h(code)}
+    if (pub / "fundo.mp4").exists():   # 5.1: o MV de fundo também define o vídeo
+        key["fundo"] = h((pub / "fundo.mp4").read_bytes())
+    return key
 
 
 def ffmpeg(*args):
@@ -388,8 +391,23 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             if v and not v["passou"] and resolved:
                 v["passou"] = True; v["detalhe"] += " — conferida por ela no celular"
 
-    save_song(folder / "song.json", song)
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
+    # 5.1: o fundo do vídeo é o MV quando ele contém a música inteira no mesmo tempo; senão, a capa. Sem YouTube
+    # agora, fica a capa e a decisão é refeita da próxima vez (não segura a música)
+    try:
+        fundo = mv.prepare(folder, pub, song["artist"], song["title"], song["duration"])
+    except (net.Unavailable, subprocess.CalledProcessError) as e:
+        fundo = {"usa": False, "motivo": str(e)[:120]}
+    song.pop("fundo", None); song.pop("mv_offset", None)
+    if fundo["usa"]:
+        song["fundo"], song["mv_offset"] = "mv", fundo["offset_s"]
+        why = f"MV ({fundo['titulo']}): {fundo['cobertura']:.0%} da música casa, começa em {fundo['offset_s']} s"
+    elif fundo.get("id"):
+        why = f"capa: o MV casa só {fundo.get('cobertura', 0):.0%} da música num tempo só (partes a mais ou a menos)"
+    else:
+        why = f"capa: {fundo.get('motivo') or 'sem MV oficial'}"
+    gate("Fundo", True, why, blocking=False)
+    save_song(folder / "song.json", song)
     shutil.copy(folder / "song.json", pub / "song.json")
     # os áudios do vídeo são refeitos sempre que o áudio escolhido muda; antes, um áudio trocado
     # deixava o vídeo com o áudio velho e os tempos do novo (1.34)
