@@ -136,6 +136,40 @@
       if (mais) { e.preventDefault(); abrirFolha(mais.dataset.mais); }
     });
     const salvarPronto = import("/salvar.js");
+    // 2.18: o aviso "ficou pronta". O service worker mostra o aviso com o app fechado; a permissão é pedida no primeiro
+    // pedido, na folha, e o "Agora não" fica guardado (o celular só deixa pedir a permissão a partir de um toque)
+    const podeAvisar = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    if (podeAvisar) navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("sw:", e));
+    async function perguntarAviso() {
+      if (!podeAvisar || Notification.permission !== "default") return;
+      try { if (localStorage.getItem("avisoPerguntado")) return; } catch {}
+      const { chave } = await (await fetch("/api/avisos/chave")).json().catch(() => ({}));
+      if (!chave) return;
+      conteudo.dataset.slug = ""; conteudo.dataset.chave = chave;
+      conteudo.innerHTML = `<h3>Quer que eu te avise quando ficar pronta? 🔔</h3><p class="muted">Aparece um aviso no celular, mesmo com o app fechado.</p>
+        <button class="btn" data-acao="aviso-sim">Sim, me avisa 🔔</button><button class="btn soft" data-acao="aviso-nao">Agora não</button>`;
+      folha.hidden = false; abertaEm = Date.now();
+    }
+    const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+    async function inscrever(chave) {
+      if ((await Notification.requestPermission()) !== "granted") return false;
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(chave) }));
+      const r = await fetch("/api/avisos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+      return r.ok;
+    }
+    conteudo.addEventListener("click", async (e) => {
+      const aviso = e.target.closest("[data-acao^='aviso-']")?.dataset.acao;
+      if (aviso) {
+        try { localStorage.setItem("avisoPerguntado", "1"); } catch {}
+        fechar();
+        if (aviso === "aviso-sim") {
+          const ok = await inscrever(conteudo.dataset.chave).catch((err) => { console.warn("aviso:", err); return false; });
+          toast(ok ? "Combinado! Te aviso 🔔" : "Não deu pra ligar o aviso 😢");
+        }
+        return;
+      }
+    });
     conteudo.addEventListener("click", async (e) => {
       const acao = e.target.closest("[data-acao]")?.dataset.acao, slug = conteudo.dataset.slug, m = MUSICAS.find((x) => x.slug === slug);
       if (!acao || !m) return;
@@ -232,6 +266,7 @@
         $("q").value = ""; $("resultados").innerHTML = AJUDA;
         location.hash = "";
         toast("Pedido feito! Te aviso quando ficar pronta 🎤");
+        perguntarAviso().catch((err) => console.warn("aviso:", err));
       } catch (err) {
         console.warn("pedido não foi:", err);
         el.disabled = false;

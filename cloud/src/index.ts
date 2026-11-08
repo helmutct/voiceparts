@@ -1,9 +1,14 @@
+import { avisar } from "./aviso";
+
 interface Env {
   ASSETS: Fetcher;
   FILES: R2Bucket;
   DB: D1Database;
   APP_ACCESS_KEY: string;
   APP_UPLOAD_SECRET: string;
+  // 2.18: a chave VAPID do aviso "ficou pronta" (segredos do Worker; sem elas, o app só não avisa)
+  VAPID_PUBLIC?: string;
+  VAPID_PRIVATE_JWK?: string;
 }
 
 const COOKIE = "aos";
@@ -147,7 +152,13 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
       on conflict(slug) do update set titulo = excluded.titulo, artista = excluded.artista, itunes_id = excluded.itunes_id,
       situacao = excluded.situacao, atualizada = excluded.atualizada, capa = coalesce(excluded.capa, musicas.capa)`)
       .bind(slug, titulo, artista, itunes, situacao, now(), capa).run();
-    return Response.json({ ok: true });
+    // 2.18: ficou pronta: avisa os celulares inscritos
+    let avisos = null;
+    if (env.VAPID_PUBLIC && env.VAPID_PRIVATE_JWK) {
+      avisos = await avisar(env.DB, env.VAPID_PUBLIC, env.VAPID_PRIVATE_JWK);
+      if (avisos.falhas.length) console.error("aviso:", avisos.falhas.join(" | "));
+    }
+    return Response.json({ ok: true, avisos });
   }
   return notFound();
 }
@@ -161,6 +172,18 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
+  }
+  // 2.18: o aviso "ficou pronta": a chave pública para a inscrição, guardar a inscrição, e qual música ficou pronta
+  if (path === "/api/avisos/chave" && request.method === "GET") return Response.json({ chave: env.VAPID_PUBLIC ?? null });
+  if (path === "/api/avisos" && request.method === "POST") {
+    const endpoint = text((await body(request))?.endpoint, 1000);
+    if (!endpoint || !/^https:\/\//.test(endpoint)) return bad("inscrição inválida");
+    await env.DB.prepare("insert into avisos (endpoint, criado) values (?, ?) on conflict(endpoint) do nothing").bind(endpoint, now()).run();
+    return Response.json({ ok: true });
+  }
+  if (path === "/api/avisos/ultimo" && request.method === "GET") {
+    const m = await env.DB.prepare("select slug, titulo, artista from musicas order by atualizada desc limit 1").first();
+    return Response.json(m ?? {}, { headers: { "Cache-Control": "no-store" } });
   }
   // 2.11: ela tocou uma música (a lista mostra as cantadas por último primeiro)
   if (path === "/api/tocou" && request.method === "POST") {
