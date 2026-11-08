@@ -26,7 +26,7 @@ duv.forEach((i, k) => { const l = teste.lines[i]; l.duvidosa = true; l.words = l
 const comB = duv.filter((i) => teste.lines[i].alternativas).length;
 
 const page = await browser.newPage();
-await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+await page.setViewport((process.env.CELULAR === "android" ? { width: 412, height: 915, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true } : { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true }));
 await page.setCookie({ name: "aos", value: process.env.APP_ACCESS_KEY, domain: new URL(BASE).hostname, secure: true, httpOnly: true });
 page.on("pageerror", (e) => fails.push(`erro na página: ${e.message}`));
 let gravado = null;
@@ -41,7 +41,8 @@ page.on("request", (r) => {
 await page.goto(`${BASE}/conferir?musica=${SLUG}`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => window.conferir?.perguntas.length && document.querySelector("#pergunta [data-r]"), { timeout: 30000 });
 const ordem = await page.evaluate(() => window.conferir.perguntas.map((q) => q.tipo));
-check(ordem.length === 18 && ordem.slice(0, comB).every((t) => t === "ab"), `18 perguntas, as ${comB} com A/B primeiro (${ordem.slice(0, 6).join(", ")}…)`);
+const N = duv.length;
+check(N >= 10 && ordem.length === N && ordem.slice(0, comB).every((t) => t === "ab"), `${N} perguntas, as ${comB} com A/B primeiro (${ordem.slice(0, 6).join(", ")}…)`);
 const responder = async () => {
   const tipo = await page.evaluate(() => window.conferir.perguntas[window.conferir.k].tipo);
   const r = tipo === "ab" ? "A" : "certo";
@@ -65,8 +66,8 @@ await page.tap('[data-pausa="parar"]');
 await page.waitForFunction(() => window.conferir.fim, { timeout: 15000 }).catch(() => {});
 const fim = await page.$eval("#pergunta", (p) => p.innerText);
 const resolvidas = gravado ? gravado.lines.filter((l) => l.por_ela).length : 0;
-check(resolvidas === 6 && gravado.lines.filter((l) => l.duvidosa).length === 12, `parar guarda o que ela respondeu: ${resolvidas} conferidas, ${gravado?.lines.filter((l) => l.duvidosa).length} para depois`);
-check(fim.includes("Ainda tem 12 partinhas"), `fim: ${fim.replace(/\s+/g, " ").slice(0, 120)}`);
+check(resolvidas === 6 && gravado.lines.filter((l) => l.duvidosa).length === N - 6, `parar guarda o que ela respondeu: ${resolvidas} conferidas, ${gravado?.lines.filter((l) => l.duvidosa).length} para depois`);
+check(fim.includes(`Ainda tem ${N - 6} partinhas`), `fim: ${fim.replace(/\s+/g, " ").slice(0, 120)}`);
 
 // "Cantar assim mesmo" vai para o player; e a música toca sem responder nenhuma
 await page.goto(`${BASE}/conferir?musica=${SLUG}`, { waitUntil: "domcontentloaded" });

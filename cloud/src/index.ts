@@ -333,6 +333,19 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const r = await env.DB.prepare("update pedidos set estado = 'tirado', atualizado = ? where id = ? and estado in ('não dá', 'erro')").bind(now(), Number(tirar[1])).run();
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
   }
+  // 2.27: o Teste do papai: o resultado de cada passo do roteiro, por aparelho; e o que já foi marcado
+  if (path === "/api/teste-papai" && request.method === "POST") {
+    const b = await body(request);
+    const aparelho = text(b?.aparelho, 20), passo = text(b?.passo, 40), resultado = text(b?.resultado, 10);
+    if (!aparelho || !passo || !resultado || !["ok", "nao"].includes(resultado)) return bad("resultado incompleto");
+    await env.DB.prepare("insert into teste_papai (aparelho, passo, resultado, nota, criado) values (?, ?, ?, ?, ?)")
+      .bind(aparelho, passo, resultado, text(b!.nota, 1000), now()).run();
+    return Response.json({ ok: true });
+  }
+  if (path === "/api/teste-papai" && request.method === "GET") {
+    const { results } = await env.DB.prepare("select aparelho, passo, resultado, nota, criado from teste_papai order by id").all();
+    return Response.json({ resultados: results });
+  }
   // 2.24: o que ela fez no celular (as telas mandam; os ajustes a própria nuvem registra)
   if (path === "/api/eventos" && request.method === "POST") {
     const b = await body(request);
