@@ -35,6 +35,11 @@
       <span class="pill" id="atraso">sem ajuste</span>
     </section>
     <button class="btn soft" id="errada">✏️ A letra está errada</button>
+    <button class="btn soft" id="colar">📋 Colar a letra</button>
+    <section class="card" id="colar-caixa" hidden style="gap:10px"><h3>Cole a letra aqui</h3>
+      <p class="muted">De qualquer lugar: uma frase por linha. Eu acerto o tempo com a música.</p>
+      <textarea id="colar-texto" rows="8" style="width:100%;min-height:160px;padding:12px;border-radius:16px;background:var(--ink);color:var(--text);border:1px solid var(--line);font:inherit;font-size:16px" aria-label="A letra"></textarea>
+      <button class="btn" id="colar-ok">Usar esta letra</button></section>
     <section class="card" id="lista" hidden style="gap:10px"><h3>Qual frase?</h3><div id="frases"></div></section>
     <button class="btn soft" id="desfazer">↩️ Desfazer</button>
     <button class="btn soft" id="comeco">⏮️ Voltar ao começo</button>
@@ -89,6 +94,15 @@
       const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/desfazer`, { method: "POST" }).then((x) => x.json()).catch(() => ({}));
       if (!r.ok) return toast(r.motivo === "nada para desfazer" ? "Não tem nada pra desfazer 🙂" : "Não consegui desfazer agora 😢");
       await carregar(); toast("Desfeito! ↩️");
+    });
+    // 4.6: colar a letra (escrita por pessoas): o PC acerta o tempo com a voz e ainda confere que é desta música
+    $("colar").addEventListener("click", () => { $("colar-caixa").hidden = !$("colar-caixa").hidden; if (!$("colar-caixa").hidden) $("colar-texto").focus(); });
+    $("colar-ok").addEventListener("click", async () => {
+      const texto = $("colar-texto").value;
+      const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/colar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto }) })
+        .then(async (x) => ({ ok: x.ok, ...(await x.json()) })).catch(() => ({}));
+      if (!r.ok) return toast(r.erro ? "Cola a letra inteira, uma frase por linha 🙂" : "Não consegui agora 😢");
+      $("colar-caixa").hidden = true; A.colado = r; toast("Fica pronta em instantes ✨");
     });
     // 2.17: desfaz tudo: volta a versão do PC, antes de qualquer ajuste
     $("comeco").addEventListener("click", async () => {

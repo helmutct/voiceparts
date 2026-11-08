@@ -106,10 +106,17 @@ async function registrar(env: Env, tipo: string, slug: string, frase: number | n
 }
 
 // um pedido para o PC refazer o vídeo de uma música ajustada (2.20); um só esperando por música
-async function refazer(env: Env, slug: string, m: { titulo: string; artista: string; itunes_id: number | null; capa: string | null }): Promise<number | undefined> {
-  const aberto = await env.DB.prepare("select id from pedidos where tipo = 'ajuste' and slug = ? and estado = 'esperando'").bind(slug).first<{ id: number }>();
+async function refazer(env: Env, slug: string, m: { titulo: string; artista: string; itunes_id: number | null; capa: string | null }, tipo = "ajuste"): Promise<number | undefined> {
+  const aberto = await env.DB.prepare("select id from pedidos where tipo = ? and slug = ? and estado = 'esperando'").bind(tipo, slug).first<{ id: number }>();
   return aberto?.id ?? (await env.DB.prepare(`insert into pedidos (itunes_id, titulo, artista, slug, tipo, capa, criado, atualizado)
-    values (?, ?, ?, ?, 'ajuste', ?, ?, ?) returning id`).bind(m.itunes_id ?? 0, m.titulo, m.artista, slug, m.capa, now(), now()).first<{ id: number }>())?.id;
+    values (?, ?, ?, ?, ?, ?, ?, ?) returning id`).bind(m.itunes_id ?? 0, m.titulo, m.artista, slug, tipo, m.capa, now(), now()).first<{ id: number }>())?.id;
+}
+
+// 4.6: a letra colada: texto de gente (de qualquer lugar), com pelo menos 2 frases; o PC alinha na voz e ainda prova no áudio
+function letraColada(b: Record<string, unknown> | null): string | null {
+  const t = typeof b?.texto === "string" ? b.texto.replace(/\r/g, "").trim() : "";
+  const frases = t.split("\n").filter((x) => x.trim()).length;
+  return t && t.length <= 20000 && frases >= 2 ? t : null;
 }
 
 async function signal(env: Env): Promise<void> {
@@ -300,6 +307,30 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (s.lines.some((l) => l.duvidosa) || s.confirmar_letra) await env.DB.prepare("update musicas set situacao = 'quase pronta' where slug = ?").bind(slug).run();
     await registrar(env, "comeco", slug, null, { desfeitos: objects.length });
     return Response.json({ ok: true, pedido: await refazer(env, slug, m), desfeitos: objects.length });
+  }
+  // 4.6: colar a letra de uma música da biblioteca (nos Ajustes): o PC refaz com ela
+  const colar = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/colar$/);
+  if (colar && request.method === "POST") {
+    const slug = colar[1];
+    const m = await env.DB.prepare("select titulo, artista, itunes_id, capa from musicas where slug = ?").bind(slug)
+      .first<{ titulo: string; artista: string; itunes_id: number | null; capa: string | null }>();
+    if (!m) return notFound();
+    const texto = letraColada(await body(request));
+    if (!texto) return bad("letra vazia ou curta demais");
+    await env.FILES.put(`musicas/${slug}/letra_colada.txt`, texto, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
+    return Response.json({ ok: true, pedido: await refazer(env, slug, m, "colar") });
+  }
+  // 4.6: "Não achei a letra dessa 😢 — quer colar?": o pedido volta para a fila com a letra dela
+  const colarPedido = path.match(/^\/api\/pedidos\/(\d+)\/colar$/);
+  if (colarPedido && request.method === "POST") {
+    const texto = letraColada(await body(request));
+    if (!texto) return bad("letra vazia ou curta demais");
+    const id = Number(colarPedido[1]);
+    const r = await env.DB.prepare(`update pedidos set estado = 'esperando', tipo = 'colar', codigo = null, motivo = null, tentativas = 0, tentar_em = null,
+      atualizado = ? where id = ? and estado in ('não dá', 'erro')`).bind(now(), id).run();
+    if (!r.meta.changes) return notFound();
+    await env.FILES.put(`pedidos/${id}/letra_colada.txt`, texto, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
+    return Response.json({ ok: true, pedido: id });
   }
   // 2.11: ela tocou uma música (a lista mostra as cantadas por último primeiro)
   if (path === "/api/tocou" && request.method === "POST") {

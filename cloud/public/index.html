@@ -172,7 +172,20 @@
       return r.ok;
     }
     conteudo.addEventListener("click", async (e) => {
-      const nd = e.target.closest("[data-acao='procurar'], [data-acao='tirar']")?.dataset.acao;
+      const nd = e.target.closest("[data-acao='procurar'], [data-acao='tirar'], [data-acao='colar'], [data-acao='colar-ok']")?.dataset.acao;
+      // 4.6: "Não achei a letra dessa 😢 — quer colar?": a letra dela volta o pedido para a fila
+      if (nd === "colar") {
+        conteudo.innerHTML = `<h3>Cole a letra aqui</h3><p class="muted">De qualquer lugar: uma frase por linha. Eu acerto o tempo com a música.</p>
+          <textarea id="colar-texto" rows="8" style="width:100%;min-height:160px;padding:12px;border-radius:16px;background:var(--ink);color:var(--text);border:1px solid var(--line);font:inherit;font-size:16px" aria-label="A letra"></textarea>
+          <button class="btn" data-acao="colar-ok">Usar esta letra</button>`;
+        abertaEm = Date.now(); return;
+      }
+      if (nd === "colar-ok") {
+        const r = await fetch(`/api/pedidos/${conteudo.dataset.pedido}/colar`, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ texto: document.getElementById("colar-texto").value }) }).then(async (x) => ({ ok: x.ok, ...(await x.json()) })).catch(() => ({}));
+        if (!r.ok) return toast(r.erro ? "Cola a letra inteira, uma frase por linha 🙂" : "Não consegui agora 😢");
+        fechar(); toast("Valeu! Vou acertar o tempo da sua letra 🎤"); carregar(); return;
+      }
       if (nd === "procurar") { fechar(); location.hash = "#buscar"; $("q").value = conteudo.dataset.busca; procurar(conteudo.dataset.busca); return; }
       if (nd === "tirar") {
         fechar();
@@ -224,7 +237,8 @@
         const [frase, porque] = p.estado === "erro" ? NAO_DA.defeito : NAO_DA[p.codigo] || NAO_DA.outro;
         conteudo.dataset.slug = ""; conteudo.dataset.pedido = p.id; conteudo.dataset.busca = `${p.artista} ${p.titulo}`;
         conteudo.innerHTML = `<h3>${esc(frase)}</h3><p class="muted">${esc(porque)}</p>
-          <button class="btn" data-acao="procurar">🔍 Procurar outra</button><button class="btn soft" data-acao="tirar">Tirar da lista</button>`;
+          ${["sem_letra", "letra_errada"].includes(p.codigo) ? `<button class="btn" data-acao="colar">📋 Colar a letra</button>` : ""}
+          <button class="btn ${["sem_letra", "letra_errada"].includes(p.codigo) ? "soft" : ""}" data-acao="procurar">🔍 Procurar outra</button><button class="btn soft" data-acao="tirar">Tirar da lista</button>`;
         folha.hidden = false; abertaEm = Date.now();
         return;
       }

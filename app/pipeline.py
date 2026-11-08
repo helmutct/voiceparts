@@ -5,6 +5,7 @@ uso: uv run python -m app.pipeline "aespa Supernova" [--video]
 import argparse
 import hashlib
 import json
+import pathlib
 import re
 import sys
 import traceback
@@ -115,7 +116,7 @@ def provenance() -> dict:
             "banco_lrclib": config.LRCLIB_DB.name}
 
 
-def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = False) -> dict:
+def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = False, pasted: str | None = None) -> dict:
     t0 = time.time()
     rep = {"pedido": query, "verificacoes": {}, "etapas_s": {}, "versao": provenance()}
     box = {}
@@ -124,7 +125,7 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
     rep["memoria_comprometida_gb"] = {"inicio": round(resources.commit_used_gb(), 1)}
     try:
         resources.check()
-        _run(rep, query, video, itunes_id, box, redo)
+        _run(rep, query, video, itunes_id, box, redo, pasted)
     except Stop as e:
         rep["parou_em"] = str(e)
     except net.Unavailable as e:
@@ -154,7 +155,7 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
     return rep
 
 
-def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = False):
+def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = False, pasted: str | None = None):
     def gate(name, ok, detail, blocking=True):
         rep["verificacoes"][name] = {"passou": bool(ok), "detalhe": detail, "bloqueante": blocking}
         if blocking and not ok:
@@ -221,15 +222,24 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         # sem nada pelos outros nomes, o relatório continua com o motivo do nome principal
         info = other if ents else info
     rep["lrclib"] = info
+    # 4.6: a letra que ela colou (escrita por pessoas) vale acima da LRCLIB, agora e nos próximos refazeres
+    colada = folder / "letra_colada.txt"
+    if pasted:
+        colada.write_text(pathlib.Path(pasted).read_text(encoding="utf-8"), encoding="utf-8")
+    pasted_lines = [x.strip() for x in colada.read_text(encoding="utf-8").splitlines() if x.strip() and not lrclib.SECTION.match(x)] if colada.exists() else []
     # 4.4: nenhuma sincronizada: a letra sem tempo, se houver; os tempos virão do alinhamento na voz isolada
     plain = []
-    if not ents:
+    if pasted_lines:
+        ents, plain = [], [(0, pasted_lines)]
+        rep["lrclib"] = {**info, "colada": len(pasted_lines)}
+    if not ents and not plain:
         for a, n in [(artist, title)] + [(x, title) for x in aliases] + [(x, n) for n in other_titles for x in [artist, *aliases]]:
             plain = lrclib.plain_entries(a, n, duration)
             if plain:
                 break
         rep["lrclib"]["sem_tempo"] = len(plain)
     gate("Letra (existe)", len(ents) > 0 or len(plain) > 0,
+         f"a letra que ela colou ({len(pasted_lines)} frases; os tempos vêm do alinhamento)" if pasted_lines else
          f"{len(ents)} letras sincronizadas aproveitáveis" + (f"; {len(plain)} sem tempo (os tempos vêm do alinhamento)" if plain else ""))
     if plain:
         # a letra sem tempo mais comum (a que mais se parece com as outras)
@@ -360,7 +370,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # o vídeo dura o arquivo de áudio medido, não a duração arredondada do YouTube (que cortava o fim, 1.34)
     song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines, "versao": rep["versao"]["commit"],
             # 4.2: a nota da letra: as provas que ela teve (só humanas e do áudio)
-            "letra": {"lrclib": cons["ref_id"], "pessoas": cons["versions_kept"], **({"sem_tempo": True} if cons.get("so_maquina") else {}), "colorcodedlyrics": "confirma" if ccl_ok else "não confirma",
+            "letra": {"lrclib": cons["ref_id"], "pessoas": cons["versions_kept"], **({"sem_tempo": True} if cons.get("so_maquina") else {}),
+                      **({"colada": True} if pasted_lines else {}), "colorcodedlyrics": "confirma" if ccl_ok else "não confirma",
                       "audio_posicao": lk["posicao"], "ouvida_posicao": lk["ouvida_posicao"], "de": lk["de"],
                       **({"trocada_por": rep["letra_trocada"]["por"]} if "letra_trocada" in rep else {})}}
     # a letra só passou por regras ainda em teste, ou só a segunda fonte a confirmou (o áudio não a provou, 4.5):
@@ -464,8 +475,9 @@ def main():
     ap.add_argument("pedido"); ap.add_argument("--video", action="store_true")
     ap.add_argument("--itunes-id", type=int, help="a faixa exata escolhida no card 'É essa?'")
     ap.add_argument("--refazer", action="store_true", help="refazer com as mesmas fontes da última rodada")
+    ap.add_argument("--letra-colada", help="arquivo com a letra que ela colou no app (4.6)")
     a = ap.parse_args()
-    rep = run(a.pedido, a.video, a.itunes_id, a.refazer)
+    rep = run(a.pedido, a.video, a.itunes_id, a.refazer, a.letra_colada)
     for name, v in rep["verificacoes"].items():
         print(f"{'✅' if v['passou'] else '❌'} {name}: {v['detalhe']}")
     print(json.dumps({k: rep.get(k) for k in ("slug", "situacao", "parou_em", "indisponivel", "total_s", "etapas_s")}, ensure_ascii=False))

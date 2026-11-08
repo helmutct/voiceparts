@@ -56,7 +56,7 @@ HOLDOUT_D = [("sorteio coreano", q, t) for q, t in (
 LOTES = {"A": (HOLDOUT, "holdout.json"), "B": (HOLDOUT_B, "holdout_b.json"), "C": (HOLDOUT_C, "holdout_c.json"), "D": (HOLDOUT_D, "holdout_d.json")}
 
 
-def run_isolated(q: str, itunes_id: int | None = None, video: bool = False, on_line=None) -> dict:
+def run_isolated(q: str, itunes_id: int | None = None, video: bool = False, on_line=None, extra: list | None = None) -> dict:
     """uma música por processo: toda a memória (modelos, áudio) volta ao sistema entre elas.
     Com `itunes_id`, a faixa escolhida no card, o mesmo caminho do app (1.49). `on_line` recebe cada linha
     enquanto a música roda (as etapas, 2.4)"""
@@ -65,7 +65,7 @@ def run_isolated(q: str, itunes_id: int | None = None, video: bool = False, on_l
     exe, flags = sys.executable, 0
     if os.path.basename(exe).lower() == "pythonw.exe":
         exe, flags = os.path.join(os.path.dirname(exe), "python.exe"), subprocess.CREATE_NO_WINDOW
-    args = [exe, "-m", "app.pipeline", q] + (["--itunes-id", str(itunes_id)] if itunes_id else []) + (["--video"] if video else [])
+    args = [exe, "-m", "app.pipeline", q] + (["--itunes-id", str(itunes_id)] if itunes_id else []) + (["--video"] if video else []) + list(extra or [])
     # os erros vão para um arquivo: as barras de progresso enchem o pipe e travariam a leitura da saída
     with tempfile.TemporaryFile() as err:
         p = subprocess.Popen(args, cwd=config.ROOT, stdout=subprocess.PIPE, stderr=err, text=True, encoding="utf-8",

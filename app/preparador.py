@@ -185,6 +185,18 @@ def fetch_adjustments(slug: str) -> bool:
     return True
 
 
+def fetch_pasted(p: dict):
+    """4.6: a letra colada no app: da música (nos Ajustes) ou do pedido que não deu ("quer colar?")"""
+    path = f"musicas/{p['slug']}/letra_colada.txt" if p.get("slug") else f"pedidos/{p['id']}/letra_colada.txt"
+    r = requests.get(f"{BASE}/files/{path}", timeout=60, cookies={"aos": os.environ["APP_ACCESS_KEY"]},
+                     headers={"User-Agent": config.USER_AGENT, "Cache-Control": "no-cache"})
+    r.raise_for_status()
+    out = config.DATA / "tmp" / f"letra-colada-{p['id']}.txt"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(r.text, encoding="utf-8")
+    return out
+
+
 def prepare(p: dict) -> tuple[str, str | None]:
     stop = threading.Event()
     threading.Thread(target=_keep_signaling, args=(stop,), daemon=True).start()
@@ -198,9 +210,18 @@ def prepare(p: dict) -> tuple[str, str | None]:
             stop.set(); _awake(False)
             _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "esperando", "motivo": f"ajuste: {e}", "tentar_em_s": 120})
             return "esperando", str(e)
+    # 4.6: a letra que ela colou no app vai para o pipeline (que a guarda na pasta da música)
+    extra = {}
+    if p.get("tipo") == "colar":
+        try:
+            extra = {"extra": ["--letra-colada", str(fetch_pasted(p))]}
+        except requests.RequestException as e:
+            stop.set(); _awake(False)
+            _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "esperando", "motivo": f"letra colada: {e}", "tentar_em_s": 120})
+            return "esperando", str(e)
     try:
         rep = run_isolated(f"{p['artista']} {p['titulo']}", p["itunes_id"], video=True,
-                           on_line=lambda line: line.startswith("ETAPA ") and _stage(p, line[6:].strip()))
+                           on_line=lambda line: line.startswith("ETAPA ") and _stage(p, line[6:].strip()), **extra)
     finally:
         stop.set()
         _awake(False)

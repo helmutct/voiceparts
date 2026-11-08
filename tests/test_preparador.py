@@ -320,3 +320,13 @@ def test_eventos_do_celular_entram_no_historico(monkeypatch):
     assert posted[-1] == ("/api/pc/eventos/trazidos", {"ids": [7]})
     with history.connect() as db:
         assert [tuple(r) for r in db.execute("select tipo, slug, frase, versao from eventos")] == [("ab", "grupo-musica", 3, "abc; ajustada x")]
+
+
+def test_letra_colada_vai_para_o_pipeline(monkeypatch):
+    # 4.6: o pedido "colar" baixa a letra colada e passa ao pipeline
+    seen = []
+    monkeypatch.setattr(preparador, "fetch_pasted", lambda p: config.DATA / "tmp" / "x.txt")
+    monkeypatch.setattr(preparador, "run_isolated", lambda q, i, video, on_line=None, extra=None: seen.append(extra) or {"situacao": "não dá", "parou_em": "x"})
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: {})
+    preparador.prepare({**PEDIDO, "tipo": "colar"})
+    assert seen == [["--letra-colada", str(config.DATA / "tmp" / "x.txt")]]
