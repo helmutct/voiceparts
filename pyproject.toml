@@ -7,6 +7,7 @@ dependencies = [
     "audioread>=3.1.0",
     "hf-xet>=1.8.0",
     "korean-romanizer>=0.28.0",
+    "opencv-python-headless>=4.10,<5",
     "pillow>=13.0.0",
     "pystray>=0.19.5",
     "pyyaml>=6.0.3",

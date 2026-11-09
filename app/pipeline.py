@@ -15,7 +15,7 @@ import time
 
 from rapidfuzz import fuzz
 
-from . import ajustes, audit, ccl, config, fingerprint, grupo, history, lrclib, lyric_check, media_check, membros, mv, net, official, tema, resources, separate, separation_check, sync
+from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, mv, net, official, tema, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 from .song import save as save_song
@@ -300,6 +300,11 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             if imp["legenda"]:
                 _, criado = grupo.ensure(artist, imp["legenda"])
                 rep["grupo"] = {"perfil": grupo.slug(artist), "criado": criado}
+                # 3.4: a foto de quem ainda não tem (com todas, não pede nada à rede)
+                try:
+                    rep["grupo"]["fotos"] = fotos.fetch(artist)
+                except Exception as e:   # sem foto, o vídeo usa a inicial; nunca para a música
+                    rep["grupo"]["fotos"] = f"{type(e).__name__}: {e}"[:200]
         except (ccl.Unavailable, OSError, ValueError) as e:
             rep["membros_erro"] = str(e)
     done("letra", t)
