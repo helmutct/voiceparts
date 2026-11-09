@@ -407,6 +407,12 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             if v and not v["passou"] and resolved:
                 v["passou"] = True; v["detalhe"] += " — conferida por ela no celular"
 
+    # 3.6: quem canta cada frase e palavra, pelo post da 3.2 (depois dos ajustes dela, que podem mudar o texto)
+    for l in song["lines"]:
+        l.pop("singers", None); l.pop("wordSingers", None)
+    if ccl_ok and (folder / "membros.json").exists():
+        imp = json.loads((folder / "membros.json").read_text(encoding="utf-8"))
+        rep["membros"] = membros.attach(song["lines"], imp, grupo.load(artist))
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
     theme = tema.current()   # 5.2: o tema escolhido agora vale para este vídeo
     # 5.1: o fundo do vídeo é o MV quando ele contém a música inteira no mesmo tempo; senão, a capa. Sem YouTube

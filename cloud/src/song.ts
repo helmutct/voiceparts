@@ -31,6 +31,11 @@ export function problemas(song: any): string[] {
       && w.every((v: number, k: number) => k === 0 || v >= w[k - 1] - ROUNDING_S)))) out.push(`frase ${i}: palavra com tempo inválido`);
     if ("romWords" in l && !(Array.isArray(l.romWords) && l.romWords.length === n && l.romWords.every((r: unknown) => typeof r === "string" && r)))
       out.push(`frase ${i}: romWords precisa de uma romanização por palavra (${n})`);
+    // 3.6: quem canta. O número de palavras não é conferido aqui: um ajuste de texto pode mudá-lo, e o PC refaz quem
+    // canta depois de aplicar o ajuste (e confere tudo antes de gravar)
+    const ids = (x: unknown) => Array.isArray(x) && x.length > 0 && x.every((y) => typeof y === "string" && y);
+    if ("singers" in l && !ids(l.singers)) out.push(`frase ${i}: singers precisa ser uma lista de ids`);
+    if ("wordSingers" in l && !(Array.isArray(l.wordSingers) && l.wordSingers.every(ids))) out.push(`frase ${i}: wordSingers precisa ser uma lista de ids por palavra`);
   });
   return out;
 }

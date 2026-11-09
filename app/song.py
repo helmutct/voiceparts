@@ -9,7 +9,8 @@ Formato (tempos em segundos):
     duvidosa (acende a frase inteira, 1.44), alternativas (outros inícios da frase duvidosa, o "B" do "Me ajuda a
     conferir?", 2.17), romWords (uma romanização por palavra, 1.7), por_ela (ajustada no celular, 2.26), aprendida
     (resolvida pelo que ela respondeu nas outras frases, 2.25), dance_break (depois dela vem uma pausa de 8 s ou mais
-    em que ninguém canta: o vídeo mostra "DANCE BREAK", 5.5); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou
+    em que ninguém canta: o vídeo mostra "DANCE BREAK", 5.5), singers (quem canta, os ids do perfil do grupo na ordem em
+    que cantam, ou ["all"] para todos, 3.6), wordSingers (quando troca no meio da frase: uma lista de ids por palavra); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou
     [início, fim, fim da sustentação]
   as frases seguem o contrato de tempos da `sync.time_problems` (em ordem, dentro do áudio, sem tempo na letra)
 """
@@ -60,6 +61,11 @@ def problems(song: dict) -> list[str]:
                     out.append(f"frase {i}: palavra com tempo inválido {w}"); break
         if "romWords" in l and not (isinstance(l["romWords"], list) and len(l["romWords"]) == n and all(isinstance(r, str) and r for r in l["romWords"])):
             out.append(f"frase {i}: romWords precisa de uma romanização por palavra ({n})")
+        ids = lambda x: isinstance(x, list) and x and all(isinstance(y, str) and y for y in x)
+        if "singers" in l and not ids(l["singers"]):
+            out.append(f"frase {i}: singers precisa ser uma lista de ids")
+        if "wordSingers" in l and not (isinstance(l["wordSingers"], list) and len(l["wordSingers"]) == n and all(map(ids, l["wordSingers"]))):
+            out.append(f"frase {i}: wordSingers precisa de uma lista de ids por palavra ({n})")
         if "sungEnd" in l and not _num(l["sungEnd"]):
             out.append(f"frase {i}: sungEnd inválido")
         if "alternativas" in l and not (isinstance(l["alternativas"], list) and all(map(_num, l["alternativas"]))):

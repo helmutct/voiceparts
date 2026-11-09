@@ -39,3 +39,29 @@ def test_iniciais_viram_membros():
     assert [membros.initial_member(x, bts) for x in ("V", "JM", "JK", "RM", "J")] == ["V", "Jimin", "Jungkook", "RM", None]
     aespa = ["Karina", "Giselle", "Winter", "Ningning"]
     assert [membros.initial_member(x, aespa) for x in ("카", "닝", "윈", "지", "X")] == ["Karina", "Ningning", "Winter", None, None]
+
+
+def test_quem_canta_cada_frase_e_palavra(monkeypatch):
+    """3.6: as frases da letra (quebradas e pontuadas diferente do post) ganham quem canta"""
+    from app import song
+    monkeypatch.setattr(membros, "post_content", lambda post: POST)
+    imp = membros.import_post(1)
+    perfil = {"group": "aespa", "members": [{"id": n.lower(), "name": n, "aliases": [], "color": c} for n, c in membros.legend(POST).items()]}
+    lines = [{"text": t} for t in ("날 닮은 너 너 누구야? (Drop)", "Nova", "Bring the light of a dying star", "느껴 내 안에선 (ha)", "사건은 다가와 (oh)")]
+    r = membros.attach(lines, imp, perfil)
+    assert r["com_cantor"] == 5
+    assert lines[0]["singers"] == ["karina", "ningning"] and lines[0]["wordSingers"][-1] == ["ningning"]
+    assert lines[1]["singers"] == ["all"] and "wordSingers" not in lines[1]
+    assert lines[2]["singers"] == ["karina", "ningning"]
+    assert lines[4]["singers"] == ["winter"] and lines[4]["wordSingers"][-1] == ["all"]   # ad-lib de todos
+    # o contrato do song.json aceita, e recusa uma lista de palavras do tamanho errado
+    l = {"start": 1, "end": 2, "text": "a b", "rom": "a b", "hasHangul": False, "words": [None, None], "singers": ["karina"], "wordSingers": [["karina"]]}
+    assert any("wordSingers" in x for x in song.problems({"artist": "a", "title": "t", "duration": 10, "lines": [l]}))
+
+
+def test_frase_sem_palavra_casada_usa_o_trecho_do_mesmo_lugar():
+    imp = {"linhas": [{"trechos": [{"texto": "um dois", "quem": ["Isa"]}]}, {"trechos": [{"texto": "whoo woo woo", "quem": ["J"]}]},
+                      {"trechos": [{"texto": "tres quatro", "quem": ["Sumin"]}]}]}
+    lines = [{"text": "um dois"}, {"text": "Ooh-ooh-ooh"}, {"text": "tres quatro"}]
+    membros.attach(lines, imp)
+    assert [l["singers"] for l in lines] == [["isa"], ["j"], ["sumin"]]

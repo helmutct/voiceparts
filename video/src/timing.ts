@@ -18,6 +18,9 @@ export type Line = {
   duvidosa?: boolean;
   // 5.5: depois desta frase vem um dance break (o pipeline mediu que ninguém canta na pausa)
   dance_break?: boolean;
+  // 3.6: quem canta (ids do perfil do grupo; ["all"] = todos) e, quando troca no meio, quem canta cada palavra
+  singers?: string[];
+  wordSingers?: string[][];
 };
 
 // o destaque vem um pouco antes da voz: o olho lê antes de cantar

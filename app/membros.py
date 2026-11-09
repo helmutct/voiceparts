@@ -188,6 +188,75 @@ def importar(artist: str, title: str, aliases=()) -> dict | None:
     return import_post(post) if post else None
 
 
+ALL = "all"
+
+
+def _ids(quem: list[str], profile: dict | None) -> list[str]:
+    """os ids do perfil de quem canta um trecho ("todos" → all); nome fora do perfil fica como veio, minúsculo"""
+    if quem == ["todos"]:
+        return [ALL]
+    from . import grupo
+    out = []
+    for q in quem:
+        m = grupo.member(profile, q) if profile and q != "?" else None
+        out.append(m["id"] if m else grupo.slug(q) if q != "?" else "?")
+    return out
+
+
+def attach(lines: list[dict], imp: dict, profile: dict | None = None) -> dict:
+    """3.6: quem canta cada frase e cada palavra, casando as palavras do post com as da letra, em ordem (as duas
+    fontes quebram as linhas e pontuam diferente). Grava em cada frase `singers` (os ids do perfil, na ordem em que
+    cantam; ["all"] quando é todo mundo) e, quando troca no meio, `wordSingers` (uma lista de ids por palavra). Palavra
+    sem par no post fica com o cantor da vizinha da mesma frase. Devolve quanto casou."""
+    from difflib import SequenceMatcher
+
+    from .identity import key
+
+    post = []   # (palavra comparável, ids)
+    for l in imp["linhas"]:
+        for t in l["trechos"]:
+            ids = _ids(t["quem"], profile)
+            post += [(key(w), ids) for w in re.split(r"[\s\-‐]+", t["texto"]) if key(w)]
+    # casar por pedaços: "Ooh-ooh-ooh" é uma palavra na letra e três no post
+    nwords = sum(len(l["text"].split()) for l in lines)
+    pieces = [(n, key(x)) for n, w in enumerate(w for l in lines for w in l["text"].split()) for x in re.split(r"[\-‐]+", w) if key(x)]
+    got, at = {}, {}   # a palavra da letra → quem canta, e onde ela casou no post
+    sm = SequenceMatcher(None, [k for _, k in pieces], [k for k, _ in post], autojunk=False)
+    for blk in sm.get_matching_blocks():
+        for d in range(blk.size):
+            got.setdefault(pieces[blk.a + d][0], post[blk.b + d][1])
+            at.setdefault(pieces[blk.a + d][0], blk.b + d)
+    k = 0
+    filled = 0
+    for i, l in enumerate(lines):
+        n = len(l["text"].split())
+        per = [got.get(k + j) for j in range(n)]
+        for l_ in ("singers", "wordSingers"):
+            l.pop(l_, None)
+        if not any(per):
+            # frase sem nenhuma palavra casada (o site escreve "whoo woo" e a letra "Ooh-ooh"): o trecho do post entre
+            # as frases vizinhas que casaram, se for de um cantor só
+            before = max((at[x] for x in at if x < k), default=-1)
+            after = min((at[x] for x in at if x >= k + n), default=len(post))
+            gap = {tuple(ids) for _, ids in post[before + 1:after]}
+            if len(gap) == 1:
+                per = [list(next(iter(gap)))] * n
+        if any(per):
+            # sem par: o cantor da palavra anterior da frase, ou da próxima
+            for j in range(n):
+                if per[j] is None:
+                    per[j] = next((per[x] for x in range(j - 1, -1, -1) if per[x]), None) or next(per[x] for x in range(j + 1, n) if per[x])
+            order = []
+            for ids in per:
+                order += [x for x in ids if x not in order]
+            l["singers"] = [ALL] if order == [ALL] else [x for x in order if x != ALL] or [ALL]
+            if len({tuple(x) for x in per}) > 1:
+                l["wordSingers"] = per
+            filled += 1
+        k += n
+    return {"frases": len(lines), "com_cantor": filled, "palavras_casadas": round(len(got) / max(1, nwords), 3)}
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     r = importar(sys.argv[1], sys.argv[2])
