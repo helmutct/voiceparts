@@ -166,3 +166,34 @@ export function cantandoAdlib(lines: Line[], t: number): boolean {
   (l.words ?? []).forEach((x, k) => { if (x && x[0] <= t) w = k; });
   return w >= 0 && adlibs(l.text)[w];
 }
+
+// 3.9: o retrato grande: quando a mesma pessoa canta RETRATO_MIN_S ou mais seguidos (vãos de até RETRATO_VAO_S sem
+// ninguém não quebram), a foto dela aparece atrás da letra, do começo ao fim do trecho + RETRATO_SAI_S. Um retrato
+// nunca fica menos de RETRATO_TROCA_MIN_S: o próximo que viria antes disso espera
+export const RETRATO_MIN_S = 4, RETRATO_VAO_S = 1, RETRATO_SAI_S = 0.5, RETRATO_TROCA_MIN_S = 2.5;
+
+export function retratos(lines: Line[], ids: string[]): { id: string; de: number; ate: number }[] {
+  const fim = lines.length ? Math.max(...lines.map(lineEnd)) : 0;
+  const trechos: { id: string; de: number; ate: number }[] = [];
+  let cur: { id: string; de: number; ate: number } | undefined;
+  for (let t = 0; t <= fim + 0.01; t += 0.01) {   // a mesma varredura de 10 ms da conferência (check/retrato.mjs)
+    const q = cantando(lines, t) ?? [];
+    const so = q.length === 1 && q[0] !== "all" && ids.includes(q[0]) ? q[0] : undefined;
+    if (so && cur && cur.id === so && t - cur.ate <= RETRATO_VAO_S) cur.ate = t;
+    else if (so) { if (cur) trechos.push(cur); cur = { id: so, de: t, ate: t }; }
+    else if (q.length && cur) { trechos.push(cur); cur = undefined; }   // outra pessoa, ou todos: o trecho acaba
+  }
+  if (cur) trechos.push(cur);
+  const out: { id: string; de: number; ate: number }[] = [];
+  for (const x of trechos.filter((x) => x.ate - x.de >= RETRATO_MIN_S)) {
+    const r = { id: x.id, de: x.de, ate: x.ate + RETRATO_SAI_S }, ant = out.at(-1);
+    if (ant && r.de < ant.ate) {
+      // o anterior fica pelo menos RETRATO_TROCA_MIN_S; o novo entra depois disso
+      r.de = Math.max(r.de, ant.de + RETRATO_TROCA_MIN_S);
+      ant.ate = r.de;
+      if (r.ate - r.de < 1) continue;
+    }
+    out.push(r);
+  }
+  return out;
+}

@@ -145,3 +145,12 @@ def test_dance_break_only_where_nobody_sings(tmp_path):
     lines = [{"start": a, "end": a + 5} for a in (0, 15, 30, 40)]
     assert media_check.dance_breaks(lines, tmp_path / "v.flac") == [0]
     assert media_check.dance_breaks(lines[:1], tmp_path / "v.flac") == []
+
+
+def test_retrato_do_video_e_o_da_medida_do_fundo():
+    """3.9: a medida do fundo atrás da letra usa a mesma opacidade e o mesmo brilho do retrato do vídeo"""
+    import re
+    from app import config
+    src = (config.VIDEO / "src" / "Karaoke.tsx").read_text(encoding="utf-8")
+    assert float(re.search(r"RETRATO_ALFA = ([\d.]+)", src)[1]) == media_check.RETRATO_ALFA
+    assert float(re.search(r"RETRATO_BRILHO = ([\d.]+)", src)[1]) == media_check.RETRATO_BRILHO

@@ -1,7 +1,7 @@
 // 5.11: as fontes vêm do projeto (os pacotes @fontsource, importados em temas.ts e incluídos no pacote do vídeo),
 // não do Google Fonts no render
 import { measureText } from "@remotion/layout-utils";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AbsoluteFill, Audio, Img, OffthreadVideo, continueRender, delayRender, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 
 import { tema as acharTema, type Tema } from "./temas";
@@ -19,7 +19,7 @@ const fontsReady = (song: Song, T: Tema) => typeof document === "undefined" ? Pr
 const familias = (...f: string[]) => f.map((x) => `"${x}"`).join(", ");
 
 import { Escalacao, corDe, type Membro } from "./Escalacao";
-import { adlibs, cantando, currentLine, danceBreak, showTime, wordProgress, type Line } from "./timing";
+import { adlibs, cantando, currentLine, danceBreak, retratos, showTime, wordProgress, type Line } from "./timing";
 
 // 5.11: a troca de frase, em 0,27 s: a atual sai subindo na primeira metade, e a próxima sobe para o lugar na segunda
 // (as duas juntas se sobrepunham e embaralhavam o texto)
@@ -106,6 +106,10 @@ function fitScale(text: string, fontFamily: string, base: number, fontWeight: st
 // frase longa: no máximo 2 linhas, diminuindo a fonte até caber (medindo a largura real)
 // 3.8: a cor de quem canta: um membro, a cor dele; dois ou mais (dueto, "todos"), um degradê com as cores deles
 export const TODOS = "#ffd166";
+// 3.9: o retrato grande: 22% de opacidade, entrando e saindo em 0,3 s
+const RETRATO_ALFA = 0.22, RETRATO_FADE_S = 0.3;
+// escurecido: o retrato não pode clarear o fundo atrás da letra a ponto de a cor do membro deixar de se ler (3.5)
+const RETRATO_BRILHO = 0.45;
 function corQuem(ids: string[] | undefined, cor: Record<string, string>, T: Tema): string {
   const c = (ids ?? []).includes("all") ? Object.values(cor) : (ids ?? []).map((x) => cor[x]).filter(Boolean);
   return !c.length ? T.cheio : c.length === 1 ? c[0] : `linear-gradient(90deg, ${c.join(", ")})`;
@@ -181,6 +185,9 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl, tem
   }, [handle, song, liberado, T]);
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+  // 3.9: os trechos longos de uma pessoa só, calculados uma vez por música
+  const fotos = useMemo(() => (song?.members ?? []).filter((m) => m.photo), [song]);
+  const trechos = useMemo(() => (song && fotos.length ? retratos(song.lines, fotos.map((m) => m.id)) : []), [song, fotos]);
   if (!song || !ready) return null;
   const t = frame / fps - (song.lyrics_offset ?? 0);
   const i = currentLine(song.lines, t);
@@ -207,6 +214,19 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl, tem
       {/* fundo sempre escuro, seja qual for a capa: a letra precisa ser legível. O MV já vem a 40% do brilho: escurece
           mais só atrás da letra (0,6 deixa 99,5% dos pontos do Fancy no fundo de referência das cores, 3.5) e aparece em cima e embaixo */}
       <AbsoluteFill style={{ background: veu(T, !!backgroundVideoUrl) }} />
+      {/* 3.9: o retrato grande de quem canta um trecho longo, suave, atrás da letra; entra e sai em RETRATO_FADE_S */}
+      {(() => {
+        const r = trechos.find((x) => t >= x.de - RETRATO_FADE_S && t < x.ate + RETRATO_FADE_S);
+        const m = r && fotos.find((x) => x.id === r.id);
+        if (!r || !m) return null;
+        const a = Math.max(0, Math.min(1, (t - r.de + RETRATO_FADE_S) / RETRATO_FADE_S, (r.ate + RETRATO_FADE_S - t) / RETRATO_FADE_S));
+        const pasta = backgroundUrl.slice(0, backgroundUrl.lastIndexOf("/"));
+        return (
+          <Img data-check="retrato" data-membro={m.id} data-alfa={a.toFixed(2)} src={/^(data:|https?:|\/)/.test(m.photo!) ? m.photo! : `${pasta}/${m.photo}`}
+            style={{ position: "absolute", left: 140, top: 560, width: 800, height: 800, borderRadius: "50%", objectFit: "cover", opacity: RETRATO_ALFA * a, filter: `brightness(${RETRATO_BRILHO})`,
+              WebkitMaskImage: "radial-gradient(circle, #000 45%, transparent 70%)", maskImage: "radial-gradient(circle, #000 45%, transparent 70%)" }} />
+        );
+      })()}
       {/* 3.8: uma luz suave na cor de quem canta, atrás da letra */}
       {(() => {
         const q = song.members?.length ? cantando(song.lines, t) : undefined;

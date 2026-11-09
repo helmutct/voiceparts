@@ -221,16 +221,21 @@ def same_audio(got, right, wrong) -> tuple[bool, str]:
 
 # 3.8: a área atrás da letra no vídeo (x 70–900, y 740–1100 de 1080×1920)
 LETRA_BOX = (70, 740, 900, 1100)
+# 3.9: o retrato grande atrás da letra (RETRATO_ALFA e RETRATO_BRILHO do Karaoke.tsx; tests/test_media_check.py confere)
+RETRATO_ALFA, RETRATO_BRILHO = 0.22, 0.45
 
 
-def lyric_background(fundo_jpg, veil_rgb, alpha: float) -> str:
+def lyric_background(fundo_jpg, veil_rgb, alpha: float, retrato: bool = False) -> str:
     """o fundo atrás da letra, como fica no vídeo (a capa desfocada com o véu do tema por cima): o ponto 95% mais claro,
-    em #rrggbb, para as cores dos membros serem clareadas contra ele (3.5, 3.8)"""
+    em #rrggbb, para as cores dos membros serem clareadas contra ele (3.5, 3.8). Com o retrato grande (3.9), o pior
+    caso: um retrato branco por cima, com a opacidade e o brilho dele"""
     import numpy as np
     from PIL import Image
 
     px = np.asarray(Image.open(fundo_jpg).convert("RGB").crop(LETRA_BOX), dtype=float) / 255
     px = alpha * np.array(veil_rgb) / 255 + (1 - alpha) * px
+    if retrato:
+        px = (1 - RETRATO_ALFA) * px + RETRATO_ALFA * RETRATO_BRILHO
     lin = np.where(px <= 0.03928, px / 12.92, ((px + 0.055) / 1.055) ** 2.4)
     lum = lin @ np.array([0.2126, 0.7152, 0.0722])
     y = float(np.percentile(lum, 95))

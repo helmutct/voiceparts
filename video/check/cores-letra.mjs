@@ -80,7 +80,12 @@ check(ads === nAd, `${song.title}: o ad-lib vai para a linha menor, na cor de qu
 
 // o contraste do membro mais escuro: a cor dele contra o fundo de verdade, sem a letra, onde a letra fica
 if (escuro) {
-  await page.evaluate(() => document.querySelectorAll("[data-check]").forEach((e) => { if (e.dataset.check !== "escalacao") e.style.visibility = "hidden"; }));
+  // num instante em que o retrato dele aparece (3.9), que clareia o fundo atrás da letra
+  for (const l of L.filter((x) => x.singers?.length === 1 && x.singers[0] === escuro)) {
+    await page.evaluate((f) => window.__measure(f), Math.round((l.start + 0.6 + off) * FPS));
+    if (await page.$(`[data-check="retrato"][data-membro="${escuro}"]`)) { console.log(`   (medido em ${(l.start + 0.6).toFixed(1)} s, com o retrato)`); break; }
+  }
+  await page.evaluate(() => document.querySelectorAll("[data-check]").forEach((e) => { if (!["escalacao", "retrato"].includes(e.dataset.check)) e.style.visibility = "hidden"; }));
   const png = await page.screenshot({ clip: { x: 70, y: 740, width: 830, height: 360 }, encoding: "base64" });
   const lum = await page.evaluate(async (b64) => {
     const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
