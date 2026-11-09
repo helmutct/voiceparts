@@ -197,3 +197,30 @@ export function retratos(lines: Line[], ids: string[]): { id: string; de: number
   }
   return out;
 }
+
+// 3.14: o "Seja um membro": as partes em que só o membro escolhido canta (as palavras dele sozinho, juntas quando
+// seguidas por menos de 0,3 s; o mesmo de app/seja.py), e as entradas: a parte que vem depois de SUA_VEZ_S ou mais sem ele
+export const SUA_VEZ_S = 2;
+export function partesDe(lines: Line[], membro: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (const l of lines) {
+    const ws = l.text.split(/\s+/).filter(Boolean);
+    const so = ws.map((_, k) => { const q = l.wordSingers?.[k] ?? l.singers ?? []; return q.length === 1 && q[0] === membro; });
+    if (!so.some(Boolean)) continue;
+    const tempos = l.words ?? ws.map(() => null);
+    if (so.every(Boolean) && !tempos.some(Boolean)) { out.push([l.start, lineEnd(l)]); continue; }
+    tempos.forEach((w, k) => { if (so[k] && w) out.push([w[0], w[w.length - 1]]); });
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  const juntas: [number, number][] = [];
+  for (const [a, b] of out) {
+    const u = juntas[juntas.length - 1];
+    if (u && a - u[1] < 0.3) u[1] = Math.max(u[1], b);
+    else juntas.push([a, b]);
+  }
+  return juntas;
+}
+export function entradas(lines: Line[], membro: string): number[] {
+  const p = partesDe(lines, membro);
+  return p.filter((x, k) => k === 0 || x[0] - p[k - 1][1] >= SUA_VEZ_S).map((x) => x[0]);
+}

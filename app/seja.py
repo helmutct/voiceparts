@@ -10,7 +10,7 @@ Cada áudio feito é conferido com as três medidas da 0.23:
   próprio instrumental (o vazamento dele, guardado por música), fica abaixo de −60 dB;
 - as outras vozes perdem só o fade: fora das partes dele, o som muda (mais de 3 dB) só por perto dos cortes.
 
-uso: uv run python -m app.seja <pasta da música> <membro> [--fade 0.02]
+uso: uv run python -m app.seja <pasta da música> <membro> [--fade 0.02] [--video]   (--video: o vídeo do modo, 3.14)
 """
 import json
 import shutil
@@ -185,6 +185,19 @@ def check(folder: Path, out: Path, original: Path, parts, fade: float = FADE_S) 
             "passou": e < ESTALO_MAX_DB and f < FANTASMA_MAX_DB and longe < 0.5}
 
 
+def render(folder: Path, membro: str) -> Path:
+    """3.14: o vídeo do modo, com o áudio sem a voz do membro e o visual dela no lugar dele (video-seja-<membro>.mp4)"""
+    import subprocess
+
+    from . import tema
+
+    out = folder.resolve() / f"video-seja-{membro}.mp4"   # o render roda dentro de video/
+    props = json.dumps({"folder": f"musicas/{folder.name}", "audio": f"seja-{membro}", "tema": tema.current(), "seja": membro})
+    subprocess.run(["npx", "remotion", "render", "src/index.ts", "KaraokeCelular", str(out), "--codec=h264", "--hardware-acceleration=if-possible",
+                    "--color-space=bt709", f"--props={props}"], cwd=config.VIDEO, check=True, capture_output=True, shell=True)   # o npx é um .cmd
+    return out
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     folder, membro = Path(sys.argv[1]), sys.argv[2]
@@ -193,7 +206,9 @@ def main():
     pub = config.VIDEO / "public" / "musicas" / folder.name
     out = pub / f"seja-{membro}.m4a" if fade == FADE_S else config.TMP / f"seja-{membro}-fade{fade}.m4a"
     parts = make(folder, song, membro, out, fade)
-    print(json.dumps({"saida": str(out), **check(folder, out, pub / "original.m4a", parts, fade)}, ensure_ascii=False))
+    print(json.dumps({"saida": str(out), **check(folder, out, pub / "original.m4a", parts, fade)}, ensure_ascii=False), flush=True)
+    if "--video" in sys.argv and fade == FADE_S:
+        print(json.dumps({"video": str(render(folder, membro))}, ensure_ascii=False))
 
 
 if __name__ == "__main__":
