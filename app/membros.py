@@ -175,7 +175,10 @@ def import_post(post_id: int) -> dict:
     content = post_content(post_id)
     colors = legend(content)
     blocks = block_html(content)
-    hangul = next((v for k, v in blocks.items() if k.lower() in ("hangul", "korean")), "")
+    # a letra cantada com as cores: o Hangul; música sem Hangul (toda em inglês), o primeiro bloco que não é tradução nem
+    # créditos ("English")
+    hangul = next((v for k, v in blocks.items() if k.lower() in ("hangul", "korean")), None) or next(
+        (v for k, v in blocks.items() if not any(n in k.lower() for n in ccl.NOT_LYRICS) and k.lower() != "romanization"), "")
     credits = next((v for k, v in blocks.items() if k.lower() == "credits"), "")
     lines = [line_singers(l, colors) for l in colored_lines(hangul)]
     return {"post": post_id, "legenda": colors, "linhas": lines,

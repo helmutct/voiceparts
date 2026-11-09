@@ -130,6 +130,17 @@ async function signal(env: Env): Promise<void> {
 const GRAVACAO_TIPOS = ["microfone", "camera", "video"];
 const GRAVACAO_MAX = 95 * 1024 * 1024;
 
+// 3.10: o perfil de cada grupo, copiado pelo PC (grupos/<grupo>.json no R2, as fotos em grupos/<grupo>/<id>.png). A tela
+// do grupo troca a cor, a foto e a bias aqui; o PC traz a mudança e usa no próximo vídeo
+const FOTO_MAX = 15 * 1024 * 1024;
+type Perfil = { group: string; bias?: string; editado?: string; members: { id: string; name: string; color: string; photo?: string; foto_nova?: string }[] };
+async function perfil(env: Env, slug: string): Promise<Perfil | null> {
+  const o = await env.FILES.get(`grupos/${slug}.json`);
+  return o ? (await o.json()) as Perfil : null;
+}
+const gravarPerfil = (env: Env, slug: string, p: Perfil) =>
+  env.FILES.put(`grupos/${slug}.json`, JSON.stringify(p), { httpMetadata: { contentType: "application/json" } });
+
 // 8.1: os vídeos de uma música (o que a limpeza tira da nuvem) e depois de quantos dias
 const VIDEOS = ["video-karaoke.mp4", "video-comvoz.mp4"];
 const LIMPAR_DIAS = 30;
@@ -195,6 +206,31 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
   }
   // 5.2: o tema escolhido, para o próximo vídeo
   if (path === "/api/pc/tema" && request.method === "GET") return Response.json({ tema: await temaAtual(env) });
+  // 3.10: os grupos mudados na tela do grupo (o PC compara o "editado" com o dele)
+  if (path === "/api/pc/grupos" && request.method === "GET") {
+    const l = await env.FILES.list({ prefix: "grupos/", limit: 1000 });
+    const grupos = [];
+    for (const o of l.objects.filter((x) => /^grupos\/[^/]+\.json$/.test(x.key))) {
+      const p = await perfil(env, o.key.slice(7, -5));
+      if (p?.editado) grupos.push({ slug: o.key.slice(7, -5), editado: p.editado });
+    }
+    return Response.json({ grupos });
+  }
+  // 3.10: a foto nova já recortada pelo PC: sai do "foto_nova" e vira a foto do membro
+  const fotoPronta = path.match(/^\/api\/pc\/grupos\/([a-z0-9-]+)\/membros\/([a-z0-9-]+)\/foto-pronta$/);
+  if (fotoPronta && request.method === "POST") {
+    const p = await perfil(env, fotoPronta[1]);
+    const m = p?.members.find((x) => x.id === fotoPronta[2]);
+    if (!p || !m) return notFound();
+    const b = await body(request);
+    if (m.foto_nova && m.foto_nova === b?.foto_nova) {   // outra foto escolhida enquanto o PC recortava: essa fica para a próxima vez
+      await env.FILES.delete(m.foto_nova);
+      delete m.foto_nova;
+    }
+    m.photo = text(b?.photo, 200) ?? m.photo;
+    await gravarPerfil(env, fotoPronta[1], p);
+    return Response.json({ ok: true });
+  }
   if (path === "/api/pc/marcas" && request.method === "GET") {
     const { results } = await env.DB.prepare("select * from marcas where trazida = 0 order by id limit 100").all();
     return Response.json({ marcas: results });
@@ -411,6 +447,47 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (tirar && request.method === "POST") {
     const r = await env.DB.prepare("update pedidos set estado = 'tirado', atualizado = ? where id = ? and estado in ('não dá', 'erro')").bind(now(), Number(tirar[1])).run();
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
+  }
+  // 3.10: a tela do grupo: os membros (na ordem do perfil), a cor, a foto e a bias
+  const grupo = path.match(/^\/api\/grupos\/([a-z0-9-]+)$/);
+  if (grupo && request.method === "GET") {
+    const p = await perfil(env, grupo[1]);
+    return p ? Response.json(p) : notFound();
+  }
+  if (grupo && request.method === "PUT") {
+    const p = await perfil(env, grupo[1]);
+    if (!p) return notFound();
+    const b = await body(request);
+    for (const [id, c] of Object.entries((b?.cores ?? {}) as Record<string, unknown>)) {
+      const m = p.members.find((x) => x.id === id);
+      if (!m || typeof c !== "string" || !/^#[0-9a-f]{6}$/i.test(c)) return bad("cor inválida");
+      m.color = c.toLowerCase();
+    }
+    if (b && "bias" in b) {
+      if (b.bias === null) delete p.bias;
+      else if (typeof b.bias === "string" && p.members.some((x) => x.id === b.bias)) p.bias = b.bias;
+      else return bad("bias não é um membro");
+    }
+    p.editado = now();
+    await gravarPerfil(env, grupo[1], p);
+    return Response.json(p);
+  }
+  const fotoMembro = path.match(/^\/api\/grupos\/([a-z0-9-]+)\/membros\/([a-z0-9-]+)\/foto$/);
+  if (fotoMembro && request.method === "POST") {
+    const p = await perfil(env, fotoMembro[1]);
+    const m = p?.members.find((x) => x.id === fotoMembro[2]);
+    if (!p || !m) return notFound();
+    const formato = (request.headers.get("Content-Type") ?? "").split(";")[0].trim();
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(formato)) return bad("não é uma foto");
+    if (Number(request.headers.get("Content-Length") ?? 0) > FOTO_MAX) return Response.json({ erro: "grande demais" }, { status: 413 });
+    const chave = `grupos/${fotoMembro[1]}/${m.id}-nova-${Date.now()}.${formato.split("/")[1]}`;
+    const obj = await env.FILES.put(chave, request.body, { httpMetadata: { contentType: formato } });
+    if (!obj || obj.size === 0) { await env.FILES.delete(chave); return bad("foto vazia"); }
+    if (m.foto_nova) await env.FILES.delete(m.foto_nova);
+    m.foto_nova = chave;
+    p.editado = now();
+    await gravarPerfil(env, fotoMembro[1], p);
+    return Response.json(p);
   }
   // 5.2: o tema do vídeo: a prévia mostra na hora, e o PC usa no próximo vídeo
   if (path === "/api/tema" && request.method === "GET") return Response.json({ tema: await temaAtual(env), temas: TEMAS });

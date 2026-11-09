@@ -9,19 +9,35 @@ import { Karaoke, type Song } from "../src/Karaoke";
 import { TEMAS } from "../src/temas";
 
 export const FPS = 30;
+
+// 3.10: o nome do perfil do grupo, igual ao do PC (grupo.slug)
+export const grupoSlug = (nome: string) => nome.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
+type Perfil = { editado?: string; members: { id: string; color: string; photo?: string; foto_nova?: string }[] };
+// a cor e a foto trocadas na tela do grupo valem na prévia na hora (o vídeo, no próximo que o PC fizer)
+export function comGrupo(song: Song, perfil?: Perfil | null): Song {
+  if (!perfil || !song.members?.length) return song;
+  const por = new Map(perfil.members.map((m) => [m.id, m]));
+  return { ...song, members: song.members.map((m) => {
+    const p = por.get(m.id);
+    if (!p) return m;
+    const photo = p.foto_nova ? `/files/${p.foto_nova}` : p.photo ? `/files/grupos/${p.photo}?v=${encodeURIComponent(p.editado ?? "")}` : m.photo;
+    return { ...m, color: p.color, photo };
+  }) };
+}
 type Opts = { song: Song; audioUrl: string; backgroundUrl: string; tema?: string };
 
 function montar(el: HTMLElement, opts: Opts) {
   const ref = createRef<PlayerRef>();
   let trocar: (s: Song) => void = () => {};
+  let perfil: Perfil | null = null, ultima = opts.song;
   let trocarTema: (t: string) => void = () => {};
   // o tema de agora fica guardado fora do React: a resposta da nuvem pode chegar antes do primeiro desenho
   let atual = opts.tema;
   const mudarTema = (t: string) => { atual = t; trocarTema(t); };
   const App = () => {
-    const [song, setSong] = useState(opts.song);
+    const [song, setSong] = useState(() => comGrupo(opts.song, perfil));
     const [tema, setTema] = useState(() => atual);
-    trocar = setSong;
+    trocar = (s) => { ultima = s; setSong(comGrupo(s, perfil)); };
     trocarTema = setTema;
     return (
       <Player ref={ref} component={Karaoke} inputProps={{ song, audioUrl: opts.audioUrl, backgroundUrl: opts.backgroundUrl, tema }}
@@ -34,6 +50,8 @@ function montar(el: HTMLElement, opts: Opts) {
   // trocar o tema (p.tema) muda a prévia na hora, e a escolha dela vale mais que a resposta que chegar depois
   let escolhido = opts.tema !== undefined;
   if (!escolhido) fetch("/api/tema", { cache: "no-store" }).then((r) => r.json()).then((d) => { if (!escolhido && d.tema) mudarTema(d.tema); }).catch(() => {});
+  if (opts.song.members?.length) fetch(`/api/grupos/${grupoSlug(opts.song.artist)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+    .then((p) => { if (p) { perfil = p; trocar(ultima); } }).catch(() => {});
   return { atualizar: (s: Song) => trocar(s), tema: (t: string) => { escolhido = true; mudarTema(t); }, player: () => ref.current, FPS };
 }
 

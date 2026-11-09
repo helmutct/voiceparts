@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* 3.10: a tela do grupo: os membros, na ordem do grupo; trocar a cor, trocar a foto e marcar a bias. É
+       personalização: muda a prévia na hora e os próximos vídeos do grupo */
+    #membros { display: flex; flex-direction: column; gap: 10px; }
+    .membro { display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; align-items: center; }
+    .foto { width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--c); background: var(--c) center / cover no-repeat;
+      display: grid; place-items: center; font: 900 30px Nunito, sans-serif; color: #fff; position: relative; cursor: pointer; }
+    .foto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .nome { font-weight: 900; font-size: 19px; color: var(--c); min-width: 0; }
+    .acoes { display: flex; gap: 8px; align-items: center; }
+    .cor { width: 48px; height: 48px; border: 0; padding: 0; border-radius: 14px; background: none; cursor: pointer; }
+    .bias { width: 48px; height: 48px; border-radius: 14px; border: 2px solid var(--line, #3b305f); background: transparent; font-size: 24px; color: var(--muted); cursor: pointer; }
+    .bias[aria-pressed="true"] { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top"><a class="back" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+      <div style="min-width:0"><div class="brand">O GRUPO</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <p class="muted" id="nota">Toca na foto para trocar, na cor para mudar, e na ★ para marcar a sua bias. Os próximos vídeos do grupo saem assim.</p>
+    <section class="card" style="gap:12px"><div id="membros"></div></section>
+    <p class="muted" id="vazio" hidden>Esse grupo ainda não tem os membros. Eles chegam com a próxima música dele. ✨</p>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const nome = new URLSearchParams(location.search).get("nome") ?? "";
+    // o mesmo nome de arquivo do PC (grupo.slug)
+    const slug = nome.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 3200); };
+    const G = (window.grupo = { perfil: null });
+    $("titulo").textContent = nome;
+    const foto = (m) => m.foto_nova ? `/files/${m.foto_nova}` : m.photo ? `/files/grupos/${m.photo}?v=${encodeURIComponent(G.perfil.editado ?? "")}` : "";
+
+    function desenhar() {
+      const p = G.perfil;
+      $("membros").innerHTML = p.members.map((m) => `
+        <div class="membro" data-membro="${esc(m.id)}" style="--c:${esc(m.color)}">
+          <label class="foto" style="background-image:${foto(m) ? `url('${esc(foto(m))}')` : "none"}" aria-label="Trocar a foto de ${esc(m.name)}">
+            ${foto(m) ? "" : esc(m.name[0] ?? "")}<input type="file" accept="image/*" data-foto="${esc(m.id)}"></label>
+          <div class="nome">${esc(m.name)}</div>
+          <div class="acoes">
+            <input class="cor" type="color" value="${esc(m.color)}" data-cor="${esc(m.id)}" aria-label="Cor de ${esc(m.name)}">
+            <button class="bias" data-bias="${esc(m.id)}" aria-pressed="${p.bias === m.id}" aria-label="${esc(m.name)} é a minha bias">★</button>
+          </div>
+        </div>`).join("");
+    }
+    async function salvar(corpo, ok) {
+      try {
+        const r = await fetch(`/api/grupos/${slug}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+        if (!r.ok) throw new Error(r.status);
+        G.perfil = await r.json(); desenhar(); toast(ok);
+      } catch { toast(navigator.onLine ? "Não consegui salvar agora 😢 — tenta de novo" : "Sem internet 📶"); }
+    }
+    $("membros").addEventListener("change", async (e) => {
+      const c = e.target.closest("[data-cor]"), f = e.target.closest("[data-foto]");
+      if (c) salvar({ cores: { [c.dataset.cor]: c.value } }, "Cor trocada 🎨 — os próximos vídeos saem assim");
+      if (f && f.files[0]) {
+        try {
+          const r = await fetch(`/api/grupos/${slug}/membros/${encodeURIComponent(f.dataset.foto)}/foto`, { method: "POST", headers: { "Content-Type": f.files[0].type || "image/jpeg" }, body: f.files[0] });
+          if (r.status === 413) { toast("Essa foto é grande demais 😅"); return; }
+          if (!r.ok) throw new Error(r.status);
+          G.perfil = await r.json(); desenhar(); toast("Foto trocada 📸 — o computador recorta no rosto");
+        } catch { toast(navigator.onLine ? "Não consegui mandar a foto 😢 — tenta de novo" : "Sem internet 📶"); }
+      }
+    });
+    $("membros").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-bias]");
+      if (b) salvar({ bias: G.perfil.bias === b.dataset.bias ? null : b.dataset.bias }, G.perfil.bias === b.dataset.bias ? "Bias desmarcada" : "Bias marcada ★");
+    });
+    fetch(`/api/grupos/${slug}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((p) => {
+      if (!p) { $("vazio").hidden = false; $("nota").hidden = true; return; }
+      G.perfil = p; desenhar();
+    }).catch(() => toast("Sem internet 📶"));
+  </script>
+</body>
+</html>

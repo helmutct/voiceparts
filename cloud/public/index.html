@@ -24,7 +24,7 @@
     <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
     <a class="search" href="#buscar" style="text-decoration:none"><span aria-hidden="true">🔍</span><span style="min-height:44px;display:flex;align-items:center">Buscar música ou colar link</span></a>
     <section id="preparando" hidden style="display:flex;flex-direction:column;gap:10px"><h2>Preparando</h2><div id="lista-pedidos" class="strip"></div></section>
-    <section style="display:flex;flex-direction:column;gap:10px"><h2>Minhas músicas</h2><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
+    <section style="display:flex;flex-direction:column;gap:10px"><h2>Minhas músicas</h2><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div><a id="ver-grupo" class="muted" hidden style="font-weight:800">👥 Ver o grupo ›</a><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
     <p id="pc" class="muted"></p>
     <p id="espaco" class="muted" hidden></p>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
@@ -110,6 +110,8 @@
       const grupos = [...new Set(MUSICAS.map((m) => m.artista))].sort((a, b) => a.localeCompare(b));
       if (FILTRO !== "Todas" && !grupos.includes(FILTRO)) FILTRO = "Todas";
       document.getElementById("grupos").hidden = grupos.length < 2;
+      const ver = document.getElementById("ver-grupo");
+      ver.hidden = FILTRO === "Todas"; if (!ver.hidden) ver.href = verGrupo(FILTRO);
       document.getElementById("grupos").innerHTML = ["Todas", ...grupos].map((g) => `<button class="chip" data-grupo="${esc(g)}" aria-pressed="${g === FILTRO}">${
         g === "Todas" ? "" : `<i style="background:hsl(${hue(g)} 70% 55%)"></i>`}${esc(g)}</button>`).join("");
       document.getElementById("musicas").innerHTML = MUSICAS.filter((m) => FILTRO === "Todas" || m.artista === FILTRO).map((m) => {
@@ -123,8 +125,11 @@
     }
     document.getElementById("grupos").addEventListener("click", (e) => {
       const b = e.target.closest("[data-grupo]");
+      // 3.10: tocar de novo no grupo escolhido abre a tela do grupo
+      if (b && b.dataset.grupo !== "Todas" && b.dataset.grupo === FILTRO) { location.href = verGrupo(FILTRO); return; }
       if (b) { FILTRO = b.dataset.grupo; desenharMusicas(); }
     });
+    const verGrupo = (g) => `/grupo?nome=${encodeURIComponent(g)}`;
     // segurar uma capa (ou o "⋯"): Salvar vídeo e Apagar, com a confirmação na própria folha
     const folha = document.getElementById("folha"), conteudo = document.getElementById("folha-conteudo");
     const fechar = () => { folha.hidden = true; };

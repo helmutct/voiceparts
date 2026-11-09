@@ -65,3 +65,13 @@ def test_frase_sem_palavra_casada_usa_o_trecho_do_mesmo_lugar():
     lines = [{"text": "um dois"}, {"text": "Ooh-ooh-ooh"}, {"text": "tres quatro"}]
     membros.attach(lines, imp)
     assert [l["singers"] for l in lines] == [["isa"], ["j"], ["sumin"]]
+
+
+def test_musica_em_ingles_usa_o_bloco_cantado(monkeypatch):
+    """a Perfect Night (LE SSERAFIM) só tem o bloco "English": ele é a letra cantada, com as cores"""
+    post = POST.split('<p class="has-very-light-gray-color">Romanization')[0] + """<p class="has-very-light-gray-color">English</p>
+<p><span style="color: #0075db">Me and my girlies</span><br>Party</p>
+<p class="has-very-light-gray-color">Translation</p><p><span style="color: #f75eb5">Eu e minhas amigas</span></p>"""
+    monkeypatch.setattr(membros, "post_content", lambda p: post)
+    r = membros.import_post(1)
+    assert [_quem(l) for l in r["linhas"]] == [[("Me and my girlies", "Karina", False)], [("Party", "todos", False)]]

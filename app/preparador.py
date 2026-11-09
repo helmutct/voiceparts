@@ -15,7 +15,7 @@ from pathlib import Path
 
 import requests
 
-from . import config, history, limpeza, lrclib_diario, motivo, tema, ytdlp
+from . import config, grupo, history, limpeza, lrclib_diario, motivo, tema, ytdlp
 from .holdout import python_exe, run_isolated
 from .song import load as load_song
 
@@ -73,8 +73,78 @@ def _size_online(path: str) -> int:
     return int(r.headers.get("Content-Length", 0))
 
 
+TYPES = {".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".m4a": "audio/mp4"}
+
+
 def _type(path: str) -> str:
-    return "application/json" if path.endswith(".json") else "video/mp4"
+    return TYPES.get(Path(path).suffix.lower(), "video/mp4")
+
+
+def _get_file(path: str) -> requests.Response:
+    """um arquivo da nuvem (/files/…), com a chave do app"""
+    r = requests.get(f"{BASE}/files/{path}", timeout=120, cookies={"aos": os.environ["APP_ACCESS_KEY"]}, headers={"User-Agent": config.USER_AGENT})
+    r.raise_for_status()
+    return r
+
+
+def send_group(group: str) -> bool:
+    """3.10: o perfil do grupo e as fotos vão para a nuvem, para a tela do grupo, se ela ainda não tem. Depois disso, a
+    nuvem é a dona do que a tela muda (cor, foto, bias), e o PC traz (`bring_groups`). True se enviou"""
+    profile = grupo.load(group)
+    if not profile:
+        return False
+    slug = grupo.slug(group)
+    r = requests.head(f"{BASE}/files/grupos/{slug}.json", timeout=60, cookies={"aos": os.environ["APP_ACCESS_KEY"]}, headers={"User-Agent": config.USER_AGENT})
+    if r.status_code == 200:
+        return False
+    for m in profile["members"]:
+        if m.get("photo") and (grupo.folder() / m["photo"]).exists():
+            with open(grupo.folder() / m["photo"], "rb") as fh:
+                _put(f"grupos/{m['photo']}", fh)
+    _put(f"grupos/{slug}.json", json.dumps(profile, ensure_ascii=False).encode("utf-8"))
+    return True
+
+
+def bring_groups() -> list[str]:
+    """3.10: o que mudou na tela do grupo (cor, bias, foto nova) vem para o perfil do PC e vale no próximo vídeo. A foto
+    nova é recortada aqui (redonda, no rosto), volta para a nuvem e vira a foto do membro"""
+    from io import BytesIO
+
+    from PIL import Image
+
+    from . import fotos
+
+    r = requests.get(f"{BASE}/api/pc/grupos", headers=_headers(), timeout=60)
+    r.raise_for_status()
+    changed = []
+    for g in r.json().get("grupos") or []:
+        cloud = _get_file(f"grupos/{g['slug']}.json").json()
+        local = grupo.load(cloud["group"])
+        if not local or local.get("editado") == g["editado"]:
+            continue
+        by_id = {m["id"]: m for m in cloud["members"]}
+        for m in local["members"]:
+            c = by_id.get(m["id"])
+            if not c:
+                continue
+            m["color"] = c["color"]
+            if c.get("foto_nova"):
+                foto, _ = fotos.round_crop(Image.open(BytesIO(_get_file(c["foto_nova"]).content)))
+                pasta = grupo.folder() / g["slug"]; pasta.mkdir(parents=True, exist_ok=True)
+                foto.save(pasta / f"{m['id']}.png")
+                m["photo"], m["photo_fonte"] = f"{g['slug']}/{m['id']}.png", "escolhida no app"
+                with open(pasta / f"{m['id']}.png", "rb") as fh:
+                    _put(f"grupos/{m['photo']}", fh)
+                _post(f"/api/pc/grupos/{g['slug']}/membros/{m['id']}/foto-pronta", {"foto_nova": c["foto_nova"], "photo": m["photo"]})
+        if cloud.get("bias"):
+            local["bias"] = cloud["bias"]
+        else:
+            local.pop("bias", None)
+        local["editado"] = g["editado"]
+        grupo.save(local)
+        changed.append(g["slug"])
+        print(f"grupo {cloud['group']}: a mudança da tela do grupo vale no próximo vídeo", flush=True)
+    return changed
 
 
 def files_to_send(folder) -> list:
@@ -125,6 +195,8 @@ def send(folder) -> dict:
         if where(folder).exists():
             with open(where(folder), "rb") as fh:
                 _put(f"musicas/{folder.name}/{name}", fh)
+    # 3.10: o perfil do grupo, para a tela do grupo (só na primeira vez)
+    send_group(song["artist"])
     # 3.7: as fotos da escalação, para a prévia dos ajustes (2.20)
     for f in sorted((config.VIDEO / "public" / "musicas" / folder.name).glob("membro-*.png")):
         with open(f, "rb") as fh:
@@ -397,6 +469,7 @@ def loop(stop: threading.Event) -> None:
             bring_marks()
             bring_events()
             bring_theme()
+            bring_groups()
             make_covers()
             # 8.1: uma vez por semana, os WAV das músicas paradas e os vídeos já salvos na galeria
             if (r := limpeza.run(BASE, _post)) is not None:
