@@ -87,6 +87,9 @@ def render_key(pub, audio: str, theme: str = "classico") -> dict:
     key = {"song": h((pub / "song.json").read_bytes()), "audio": h((pub / f"{audio}.m4a").read_bytes()), "code": h(code), "tema": theme}
     if (pub / "fundo.mp4").exists():   # 5.1: o MV de fundo também define o vídeo
         key["fundo"] = h((pub / "fundo.mp4").read_bytes())
+    fotos_ = sorted(pub.glob("membro-*.png"))   # 3.7: as fotos da escalação
+    if fotos_:
+        key["fotos"] = h(b"".join(f.name.encode() + f.read_bytes() for f in fotos_))
     return key
 
 
@@ -410,10 +413,23 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # 3.6: quem canta cada frase e palavra, pelo post da 3.2 (depois dos ajustes dela, que podem mudar o texto)
     for l in song["lines"]:
         l.pop("singers", None); l.pop("wordSingers", None)
+    song.pop("members", None)
+    pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
+    for f in pub.glob("membro-*.png"):
+        f.unlink()
     if ccl_ok and (folder / "membros.json").exists():
         imp = json.loads((folder / "membros.json").read_text(encoding="utf-8"))
-        rep["membros"] = membros.attach(song["lines"], imp, grupo.load(artist))
-    pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
+        perfil = grupo.load(artist)
+        rep["membros"] = membros.attach(song["lines"], imp, perfil)
+        # 3.7: a escalação do vídeo: os membros na ordem do perfil, com a foto ao lado do song.json
+        if perfil and rep["membros"]["com_cantor"]:
+            song["members"] = []
+            for m in perfil["members"]:
+                item = {"id": m["id"], "name": m["name"], "color": m["color"]}
+                if m.get("photo") and (grupo.folder() / m["photo"]).exists():
+                    shutil.copy(grupo.folder() / m["photo"], pub / f"membro-{m['id']}.png")
+                    item["photo"] = f"membro-{m['id']}.png"
+                song["members"].append(item)
     theme = tema.current()   # 5.2: o tema escolhido agora vale para este vídeo
     # 5.1: o fundo do vídeo é o MV quando ele contém a música inteira no mesmo tempo; senão, a capa. Sem YouTube
     # agora, fica a capa e a decisão é refeita da próxima vez (não segura a música)

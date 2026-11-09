@@ -125,6 +125,10 @@ def send(folder) -> dict:
         if where(folder).exists():
             with open(where(folder), "rb") as fh:
                 _put(f"musicas/{folder.name}/{name}", fh)
+    # 3.7: as fotos da escalação, para a prévia dos ajustes (2.20)
+    for f in sorted((config.VIDEO / "public" / "musicas" / folder.name).glob("membro-*.png")):
+        with open(f, "rb") as fh:
+            _put(f"musicas/{folder.name}/{f.name}", fh)
     m = rep["musica"]
     _post("/api/pc/musica", {"slug": folder.name, "titulo": m["title"], "artista": m["artist"],
                              "itunes_id": m.get("itunes_id"), "situacao": rep["situacao"]})

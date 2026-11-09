@@ -10,7 +10,7 @@ import { tema as acharTema, type Tema } from "./temas";
 // fonte de reserva, a fonte não diminuía o bastante e a frase ia para 3 linhas (1.27). As fontes vêm em pedaços por
 // faixa de caracteres (o Hangul em mais de 100): carregar os pedaços de todos os caracteres desta música
 const fontsReady = (song: Song, T: Tema) => typeof document === "undefined" ? Promise.resolve() : Promise.all([
-  document.fonts.load(`${T.rom.peso} 72px "${T.rom.familia}"`, song.lines.map((l) => l.rom).join(" ") + song.title + song.artist + " ★"),
+  document.fonts.load(`${T.rom.peso} 72px "${T.rom.familia}"`, song.lines.map((l) => l.rom).join(" ") + song.title + song.artist + " ★" + (song.members ?? []).map((m) => m.name.toUpperCase()).join("")),
   document.fonts.load(`400 48px "${T.hangul}"`, song.lines.map((l) => l.text).join(" ") || "가"),
   document.fonts.load(`${T.rom.peso} 48px "${T.rom.familia}"`, song.lines.map((l) => l.text).join(" ")),
   // a reserva de todos os temas: o que a fonte do tema não tem (ex.: "é" na Jua) vem da Nunito, não do sistema
@@ -18,6 +18,7 @@ const fontsReady = (song: Song, T: Tema) => typeof document === "undefined" ? Pr
 ]);
 const familias = (...f: string[]) => f.map((x) => `"${x}"`).join(", ");
 
+import { Escalacao, type Membro } from "./Escalacao";
 import { currentLine, danceBreak, showTime, wordProgress, type Line } from "./timing";
 
 // 5.11: a troca de frase, em 0,27 s: a atual sai subindo na primeira metade, e a próxima sobe para o lugar na segunda
@@ -26,7 +27,8 @@ const TROCA_S = 0.27;
 const SOBE_PX = 46;
 
 // lyrics_offset (2.8): positivo atrasa a letra; a posição da letra é a do áudio menos ele
-export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number; fundo?: "mv" | "capa" };
+// members (3.7): os membros do grupo na ordem do perfil, com a foto na mesma pasta do fundo
+export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number; fundo?: "mv" | "capa"; members?: Membro[] };
 // os endereços vêm de fora: no render, arquivos locais; no celular, o R2
 export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string; backgroundVideoUrl?: string; tema?: string };
 
@@ -167,6 +169,8 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl, tem
         {song.title.toUpperCase()} · {song.artist.toUpperCase()}
       </div>
       <div style={{ position: "absolute", top: 310, left: 70, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 26, letterSpacing: 6, color: T.cheio }}>VOICEPARTS ON STAGE</div>
+      {/* 3.7: a escalação; as fotos ficam na pasta do fundo (no render, no player e na prévia) */}
+      {song.members?.length ? <Escalacao membros={song.members} lines={song.lines} t={t} pasta={backgroundUrl.slice(0, backgroundUrl.lastIndexOf("/"))} T={T} /> : null}
 
       {saindo && (
         <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left", opacity: Math.max(0, 1 - 2 * k), transform: `translateY(${-SOBE_PX * 1.5 * k}px)` }}>

@@ -130,3 +130,16 @@ export function lineProgress(l: Line, t: number): number {
   const p = wordProgress(l, t);
   return p.length ? p.reduce((a, b) => a + b, 0) / p.length : 0;
 }
+
+// 3.7: quem está cantando em `t` (ids do perfil; "all" = todos), pela palavra que começou por último na frase que está
+// sendo cantada (do início dela ao fim do canto). Entre frases, ninguém. Sem a marcação de membros (3.6), undefined
+export function cantando(lines: Line[], t: number): string[] | undefined {
+  if (!lines.some((l) => l.singers)) return undefined;
+  let i = -1;
+  for (let k = 0; k < lines.length && lines[k].start <= t; k++) i = k;
+  const l = lines[i];
+  if (!l || t > lineEnd(l) || !l.singers) return [];
+  let w = -1;
+  (l.words ?? []).forEach((x, k) => { if (x && x[0] <= t) w = k; });
+  return (w >= 0 && l.wordSingers?.[w]) || l.singers;
+}
