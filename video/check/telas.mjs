@@ -1,4 +1,5 @@
-// Conferência das telas do app (2.3): cada página, no Chrome sem janela, em tamanho de iPhone e de Android.
+// Conferência das telas do app (2.3): cada página, no Chrome sem janela, em tamanho de iPhone, de Android e de computador
+// (o computador entrou em 09/11/2026: é onde o papai testa e onde se canta melhor).
 // Reprova: erro na página; rolagem para o lado; texto de leitura ou de botão menor que 16 px (o mínimo que se lê sem
 // zoom, e abaixo dele o iPhone dá zoom nos campos); qualquer texto menor que 12 px; área de toque menor que 44 px
 // (o mínimo da Apple). Com o cookie do link secreto (APP_ACCESS_KEY no ambiente), abre as páginas protegidas.
@@ -11,6 +12,7 @@ import puppeteer from "puppeteer-core";
 const PHONES = [
   { name: "iphone", width: 390, height: 844, deviceScaleFactor: 3 },
   { name: "android", width: 412, height: 915, deviceScaleFactor: 2.625 },
+  { name: "computador", width: 1366, height: 768, deviceScaleFactor: 1, mouse: true },
 ];
 const READ_MIN_PX = 16, ANY_MIN_PX = 12, TOUCH_MIN_PX = 44;
 
@@ -51,7 +53,8 @@ for (const target of args) {
   const url = /^https?:/.test(target) ? target : pathToFileURL(target).href;
   for (const phone of PHONES) {
     const page = await browser.newPage();
-    await page.setViewport({ ...phone, isMobile: true, hasTouch: true });
+    const { name, mouse, ...tela } = phone;
+    await page.setViewport({ ...tela, isMobile: !mouse, hasTouch: !mouse });
     if (process.env.APP_ACCESS_KEY && url.startsWith("https://")) {
       await page.setCookie({ name: "aos", value: process.env.APP_ACCESS_KEY, domain: new URL(url).hostname, secure: true, httpOnly: true });
     }

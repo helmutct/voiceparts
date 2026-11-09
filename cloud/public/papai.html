@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>Para o papai · VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* O que falta do papai, numa página só (revisão de 09/11/2026): no computador, o que nada substitui, como uso de
+       verdade; no celular, uma vez só, no fim do app, e só se ela for usar no celular. O resto já foi provado sozinho
+       (Chrome sem janela, medidas, a bandeja de verdade); ele não precisa julgar vozes nem detalhes de áudio */
+    .passo { gap: 10px; }
+    .passo ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+    .passo li, .passo p { font-size: 16px; }
+    .confere { color: var(--gold); font-weight: 800; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    textarea { width: 100%; min-height: 56px; padding: 10px 12px; border-radius: 14px; background: var(--ink); color: var(--text); border: 1px solid var(--line); font: inherit; font-size: 16px; }
+    .feito { font-weight: 900; }
+    .feito.ok { color: var(--ok); } .feito.nao { color: var(--danger); }
+    h2 { margin: 8px 0 0; font-size: 20px; }
+    details > summary { cursor: pointer; font-weight: 900; font-size: 18px; list-style: none; }
+    details > summary::before { content: "▸ "; } details[open] > summary::before { content: "▾ "; }
+    .progresso { font-weight: 900; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div><div class="brand">PARA O PAPAI</div><h1>O que falta testar</h1></div>
+    <p class="muted">Quase tudo já foi testado sozinho. Aqui fica só o que precisa de alguém usando de verdade. Marque cada passo; se algo não deu certo, escreva em poucas palavras o que aconteceu: vira uma task.</p>
+
+    <h2>💻 No computador, agora <span class="progresso" id="prog-pc"></span></h2>
+    <p class="muted">O app é o mesmo no navegador do computador. Uns 20 minutos, quase todos esperando a música ficar pronta.</p>
+    <div id="pc" style="display:flex;flex-direction:column;gap:14px"></div>
+
+    <details id="celular">
+      <summary>📱 No celular: fica para o fim <span class="progresso" id="prog-cel"></span></summary>
+      <p class="muted" style="margin-top:8px">Uma vez só, quando o app estiver pronto (depois da fase 7), e só se ela for usar o app no celular. É o que só existe lá: o ícone, o aviso, a galeria e o fone Bluetooth.</p>
+      <div class="chips" role="group" aria-label="Qual celular" style="margin:8px 0"><button class="chip" data-aparelho="iPhone" aria-pressed="true">iPhone</button><button class="chip" data-aparelho="Android" aria-pressed="false">Android</button></div>
+      <div id="cel" style="display:flex;flex-direction:column;gap:14px"></div>
+    </details>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 2500); };
+    // [id, título, como fazer, o que conferir]
+    const PC = [
+      ["pc-abrir", "Abrir o app no computador", ["Perto do relógio, ache o ícone do VOICEPARTS ON STAGE. Se não aparecer, clique na setinha ^ ao lado dos ícones.", "Botão direito nele → \"Abrir o app\"."],
+        "Abre no navegador \"Oi, Voiceparts! O que vamos cantar?\", com as músicas dela."],
+      ["pc-pedir", "Pedir uma música nova", ["Em \"Buscar música ou colar link\", procure uma música de grupo que ainda não está na lista e toque em \"Quero cantar!\".", "Quando o app perguntar \"Quer que eu te avise quando ficar pronta? 🔔\", toque em \"Sim\" e permita no navegador.", "Feche a aba (o navegador fica aberto) e espere uns 8 a 10 minutos."],
+        "Chega o aviso \"… ficou pronta! 🎤\" no canto da tela, e a música aparece no começo da lista."],
+      ["pc-cantar", "Cantar a música inteira", ["Abra a música nova e toque no play, com o som do computador.", "No meio, ligue e desligue \"🎧 Voz guia\"."],
+        "A letra acende junto com a voz, a foto de quem canta acende, e nada trava nem pula. Com a voz guia, a voz baixinha ajuda sem atrapalhar."],
+      ["pc-ajustar", "Arrumar uma frase", ["No meio de uma frase, toque em \"🤔 Tá estranho\" e depois em \"Arrumar agora?\".", "Clique junto com os 4 bipes; depois uma vez em cada palavra, no ritmo do cantor; \"Ficou bom!\".", "Para voltar como era: ⋯ → \"↩️ Desfazer\"."],
+        "Os cliques respondem na hora, a prévia mostra as palavras no lugar, e alguns minutos depois o vídeo novo sai com a frase certa."],
+      ["pc-seja", "Seja um membro", ["Abra a Perfect Night (LE SSERAFIM), toque em \"⭐ Seja um membro\" e em \"▶ Cantar\" na Kazuha."],
+        "Antes de cada parte dela aparece \"SUA VEZ! 🎤\", e nessas partes ninguém canta (é a sua vez); no resto, a música continua normal."],
+      ["pc-cover", "Gravar um cover", ["Com fone de ouvido e o microfone do computador: no fim de uma música, \"🎤 Gravar meu cover\" → \"🎤 Só a voz\".", "Cante um trecho (a sua voz serve) e pare.", "Espere o cover ficar pronto em \"🎬 Seus covers\" (alguns minutos) e ouça."],
+        "A sua voz aparece junto com a música, no tempo, com um pouco de eco e num volume bom."],
+    ];
+    const CEL = [
+      ["cel-abrir", "Abrir no celular", ["No computador: botão direito no ícone perto do relógio → \"Mostrar o QR code do link secreto\".", "Aponte a câmera do celular para o QR code e abra o link."],
+        "Abre o app no celular, com as músicas dela."],
+      ["cel-icone", "Instalar o ícone", ["iPhone: Compartilhar → \"Adicionar à Tela de Início\". Android: ⋮ → \"Instalar app\".", "Feche tudo e abra pelo ícone."],
+        "Abre direto nas músicas, em tela cheia, sem pedir nada."],
+      ["cel-aviso", "Aviso com o app fechado", ["Peça uma música nova, aceite o aviso 🔔 e feche o app."],
+        "Chega o aviso no celular, e tocar nele abre a música. (No iPhone, só com o app aberto pelo ícone.)"],
+      ["cel-galeria", "Salvar na galeria", ["No player, \"📲 Salvar\" (iPhone: \"Salvar vídeo\")."],
+        "O vídeo aparece na galeria e toca lá, com som."],
+      ["cel-bluetooth", "Fone Bluetooth", ["Toque uma música com um fone Bluetooth."],
+        "A letra continua junto com a voz; se não, ⋯ → \"A letra está atrasada / adiantada\" resolve."],
+    ];
+    let aparelho = "iPhone", feitos = [];
+    const ultimo = (ap, id) => feitos.filter((f) => f.aparelho === ap && f.passo === id).pop();
+    const passo = (ap) => ([id, titulo, como, confere], k) => {
+      const u = ultimo(ap, id);
+      return `<section class="card passo" data-passo="${id}" data-ap="${esc(ap)}"><h3>${k + 1}. ${esc(titulo)}</h3><ol>${como.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>
+        <p class="confere">Confere: ${esc(confere)}</p>
+        ${u ? `<p class="feito ${u.resultado}">${u.resultado === "ok" ? "✅ Deu certo" : "❌ Não deu"}${u.nota ? ` — ${esc(u.nota)}` : ""}</p>` : ""}
+        <textarea placeholder="O que aconteceu (se não deu certo)" aria-label="Nota do passo ${k + 1}"></textarea>
+        <div class="two"><button class="btn" data-resultado="ok">✅ Deu certo</button><button class="btn soft" data-resultado="nao">❌ Não deu</button></div></section>`;
+    };
+    const prog = (lista, ap) => `${lista.filter(([id]) => ultimo(ap, id)).length} de ${lista.length}`;
+    function desenhar() {
+      document.querySelectorAll("[data-aparelho]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.aparelho === aparelho)));
+      $("pc").innerHTML = PC.map(passo("computador")).join("");
+      $("cel").innerHTML = CEL.map(passo(aparelho)).join("");
+      $("prog-pc").textContent = `(${prog(PC, "computador")})`;
+      $("prog-cel").textContent = `(${aparelho}: ${prog(CEL, aparelho)})`;
+    }
+    document.querySelector("#celular .chips").addEventListener("click", (e) => { const b = e.target.closest("[data-aparelho]"); if (b) { aparelho = b.dataset.aparelho; desenhar(); } });
+    document.querySelector("main").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-resultado]"); if (!b) return;
+      const sec = b.closest("[data-passo]"), nota = sec.querySelector("textarea").value.trim();
+      const reg = { aparelho: sec.dataset.ap, passo: sec.dataset.passo, resultado: b.dataset.resultado, nota };
+      const r = await fetch("/api/teste-papai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(reg) }).catch(() => null);
+      if (!r?.ok) return toast("Não consegui guardar agora 😢");
+      feitos.push(reg); desenhar(); toast("Guardado ✅");
+    });
+    fetch("/api/teste-papai", { cache: "no-store" }).then((r) => r.json()).then((d) => { feitos = d.resultados || []; desenhar(); }).catch(desenhar);
+    desenhar();
+  </script>
+</body>
+</html>

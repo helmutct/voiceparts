@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 const [BASE, PRONTA, QUASE] = process.argv.slice(2);
 const provas = [
   ["2.3/2.5/2.7/2.11/2.17 telas", ["telas.mjs", `${BASE}/`, `${BASE}/#buscar`, `${BASE}/video?musica=${PRONTA}`, `${BASE}/ajustes?musica=${PRONTA}`,
-    `${BASE}/ajustar?musica=${PRONTA}&frase=2`, `${BASE}/conferir?musica=${QUASE}`, `${BASE}/roteiro`], false],
+    `${BASE}/ajustar?musica=${PRONTA}&frase=2`, `${BASE}/conferir?musica=${QUASE}`, `${BASE}/papai`], false],
   ["2.12 erros amigáveis", ["erros.mjs", BASE], true],
   ["2.6 estados", ["estados.mjs", BASE], true],
   ["2.7 player", ["player.mjs", BASE, PRONTA], false],

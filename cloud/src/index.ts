@@ -567,7 +567,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     } while (cursor);
     return Response.json({ usado, arquivos, limite: LIMITE_R2 });
   }
-  // 2.27: o Teste do papai: o resultado de cada passo do roteiro, por aparelho; e o que já foi marcado
+  // o Teste do papai (página /papai): o resultado de cada passo, por aparelho (computador, iPhone, Android); e o que já foi marcado
   if (path === "/api/teste-papai" && request.method === "POST") {
     const b = await body(request);
     const aparelho = text(b?.aparelho, 20), passo = text(b?.passo, 40), resultado = text(b?.resultado, 10);
