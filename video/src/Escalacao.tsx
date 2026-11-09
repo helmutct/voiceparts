@@ -6,7 +6,7 @@ import { measureText } from "@remotion/layout-utils";
 import { Img } from "remotion";
 
 import { legivel } from "./cores";
-import { cantando, type Line } from "./timing";
+import { cantando, cantandoAdlib, type Line } from "./timing";
 import type { Tema } from "./temas";
 
 export type Membro = { id: string; name: string; color: string; photo?: string };
@@ -15,12 +15,16 @@ export const TROCA_S = 0.18;
 const TOPO = 420, LARGURA = 830, VAO = 14, MAX = 116;
 
 // o quanto cada membro está aceso em `t` (0 a 1): a fração do último TROCA_S em que ele cantava, o que dá a troca suave
+// a cor de cada membro como aparece no vídeo (3.5)
+export const corDe = (membros: Membro[], fundo?: string) => Object.fromEntries(membros.map((m) => [m.id, legivel(m.color, fundo)]));
+
 export function luz(lines: Line[], membros: Membro[], t: number): Record<string, number> {
   const out: Record<string, number> = Object.fromEntries(membros.map((m) => [m.id, 0]));
   const N = 6;
   for (let k = 0; k < N; k++) {
-    const quem = cantando(lines, t - (TROCA_S * k) / (N - 1)) ?? [];
-    for (const m of membros) if (quem.includes("all") || quem.includes(m.id)) out[m.id] += 1 / N;
+    const tk = t - (TROCA_S * k) / (N - 1);
+    const quem = cantando(lines, tk) ?? [], peso = cantandoAdlib(lines, tk) ? 0.5 : 1;   // 3.8: ad-lib acende pela metade
+    for (const m of membros) if (quem.includes("all") || quem.includes(m.id)) out[m.id] += peso / N;
   }
   return out;
 }
@@ -33,17 +37,17 @@ function tamanhoNome(nome: string, lado: number, T: Tema): number {
   return size;
 }
 
-export const Escalacao = ({ membros, lines, t, pasta, T }: { membros: Membro[]; lines: Line[]; t: number; pasta: string; T: Tema }) => {
+export const Escalacao = ({ membros, lines, t, pasta, T, fundo }: { membros: Membro[]; lines: Line[]; t: number; pasta: string; T: Tema; fundo?: string }) => {
   const lado = Math.min(MAX, Math.floor((LARGURA - VAO * (membros.length - 1)) / membros.length / 1.1));
   const acesa = luz(lines, membros, t);
   return (
     <div data-check="escalacao" style={{ position: "absolute", top: TOPO, left: 70, width: LARGURA, display: "flex", justifyContent: "center", gap: VAO }}>
       {membros.map((m) => {
-        const a = acesa[m.id], cor = legivel(m.color);
+        const a = acesa[m.id], cor = legivel(m.color, fundo);
         return (
           <div key={m.id} data-membro={m.id} data-luz={a.toFixed(2)} style={{ width: lado, display: "flex", flexDirection: "column", alignItems: "center",
-            opacity: 0.4 + 0.6 * a, filter: `grayscale(${0.85 * (1 - a)})`, transform: `scale(${1 + 0.2 * a})`, transformOrigin: "center top" }}>
-            <div style={{ position: "relative", width: lado, height: lado, borderRadius: "50%", border: `${Math.max(3, Math.round(lado / 22))}px solid ${cor}`,
+            opacity: 0.4 + 0.6 * a, filter: `grayscale(${0.85 * (1 - a)})` }}>
+            <div style={{ position: "relative", width: lado, height: lado, transform: `scale(${1 + 0.2 * a})`, transformOrigin: "center bottom", borderRadius: "50%", border: `${Math.max(3, Math.round(lado / 22))}px solid ${cor}`,
               boxShadow: a > 0 ? `0 0 ${Math.round(24 * a)}px ${cor}` : "none", overflow: "hidden", background: m.color, boxSizing: "border-box" }}>
               {m.photo ? <Img src={/^(data:|https?:|\/)/.test(m.photo) ? m.photo : `${pasta}/${m.photo}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: lado * 0.45,

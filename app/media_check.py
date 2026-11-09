@@ -217,3 +217,22 @@ def same_audio(got, right, wrong) -> tuple[bool, str]:
     first = beats_shifted(g, r)
     ok = first and c > cw and abs(lag) <= MAX_LAG_S and dur <= 0.2
     return ok, f"correlação {c:.2f} (com a outra faixa {cw:.2f}; {'vence' if first else 'não vence'} o áudio deslocado), atraso {lag * 1000:+.0f} ms, duração ±{dur:.2f}s"
+
+
+# 3.8: a área atrás da letra no vídeo (x 70–900, y 740–1100 de 1080×1920)
+LETRA_BOX = (70, 740, 900, 1100)
+
+
+def lyric_background(fundo_jpg, veil_rgb, alpha: float) -> str:
+    """o fundo atrás da letra, como fica no vídeo (a capa desfocada com o véu do tema por cima): o ponto 95% mais claro,
+    em #rrggbb, para as cores dos membros serem clareadas contra ele (3.5, 3.8)"""
+    import numpy as np
+    from PIL import Image
+
+    px = np.asarray(Image.open(fundo_jpg).convert("RGB").crop(LETRA_BOX), dtype=float) / 255
+    px = alpha * np.array(veil_rgb) / 255 + (1 - alpha) * px
+    lin = np.where(px <= 0.03928, px / 12.92, ((px + 0.055) / 1.055) ** 2.4)
+    lum = lin @ np.array([0.2126, 0.7152, 0.0722])
+    y = float(np.percentile(lum, 95))
+    v = 12.92 * y if y <= 0.0031308 else 1.055 * y ** (1 / 2.4) - 0.055
+    return "#" + f"{round(v * 255):02x}" * 3

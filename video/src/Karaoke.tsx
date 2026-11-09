@@ -18,8 +18,8 @@ const fontsReady = (song: Song, T: Tema) => typeof document === "undefined" ? Pr
 ]);
 const familias = (...f: string[]) => f.map((x) => `"${x}"`).join(", ");
 
-import { Escalacao, type Membro } from "./Escalacao";
-import { currentLine, danceBreak, showTime, wordProgress, type Line } from "./timing";
+import { Escalacao, corDe, type Membro } from "./Escalacao";
+import { adlibs, cantando, currentLine, danceBreak, showTime, wordProgress, type Line } from "./timing";
 
 // 5.11: a troca de frase, em 0,27 s: a atual sai subindo na primeira metade, e a próxima sobe para o lugar na segunda
 // (as duas juntas se sobrepunham e embaralhavam o texto)
@@ -28,7 +28,8 @@ const SOBE_PX = 46;
 
 // lyrics_offset (2.8): positivo atrasa a letra; a posição da letra é a do áudio menos ele
 // members (3.7): os membros do grupo na ordem do perfil, com a foto na mesma pasta do fundo
-export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number; fundo?: "mv" | "capa"; members?: Membro[] };
+// fundo_letra (3.8): o fundo medido atrás da letra; as cores dos membros são clareadas contra ele
+export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number; fundo?: "mv" | "capa"; members?: Membro[]; fundo_letra?: string };
 // os endereços vêm de fora: no render, arquivos locais; no celular, o R2
 export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string; backgroundVideoUrl?: string; tema?: string };
 
@@ -43,7 +44,7 @@ const pieces = (word: string) => word.split(/(?<=-)/);
 
 // cada palavra enche no tempo em que é cantada (timing.ts), então uma frase
 // quebrada em duas linhas enche na ordem de leitura e no ritmo do cantor
-const FillText = ({ text, progress, size, font, weight, role, T }: { text: string; progress: number[]; size: number; font: string; weight: string; role: string; T: Tema }) => {
+const FillText = ({ text, progress, size, font, weight, role, T, cores }: { text: string; progress: number[]; size: number; font: string; weight: string; role: string; T: Tema; cores?: string[] }) => {
   // 5.11: a palavra que está sendo cantada sobe um pouquinho
   const sobe = Math.round(size * 0.08);
   const words = text.split(/\s+/).filter(Boolean);
@@ -66,7 +67,7 @@ const FillText = ({ text, progress, size, font, weight, role, T }: { text: strin
             <span key={`${k}-${j}`} style={{ position: "relative", display: "inline-block", marginRight: j === parts.length - 1 ? `${GAP_EM}em` : 0,
               transform: p > 0 && p < 1 ? `translateY(-${sobe}px)` : undefined }}>
               <span style={{ color: T.texto }}>{part}</span>
-              <span style={{ position: "absolute", inset: 0, color: T.cheio, clipPath: `inset(0 ${100 - pp * 100}% 0 0)`, textShadow: T.brilho ?? "none" }}>
+              <span data-cor={cores?.[k] ?? T.cheio} style={{ position: "absolute", inset: 0, clipPath: `inset(0 ${100 - pp * 100}% 0 0)`, ...pinta(cores?.[k] ?? T.cheio, T) }}>
                 {part}
               </span>
             </span>
@@ -103,18 +104,61 @@ function fitScale(text: string, fontFamily: string, base: number, fontWeight: st
 
 // uma frase na tela: a romanização e, embaixo, o Hangul
 // frase longa: no máximo 2 linhas, diminuindo a fonte até caber (medindo a largura real)
-const Frase = ({ l, progress, T }: { l: Line; progress: number[]; T: Tema }) => (
-  <>
-    <FillText role="rom" text={l.rom} progress={progress} size={Math.round(72 * fitScale(l.rom, T.rom.familia, 72, T.rom.peso))}
-      font={familias(T.rom.familia, "Nunito")} weight={T.rom.peso} T={T} />
-    {l.hasHangul && (
-      <div style={{ marginTop: 14 }}>
-        <FillText role="hangul" text={l.text} progress={progress} size={Math.round(48 * fitScale(l.text, T.hangul, 48, "400"))}
-          font={familias(T.hangul, T.rom.familia, "Nunito")} weight="400" T={T} />
-      </div>
-    )}
-  </>
-);
+// 3.8: a cor de quem canta: um membro, a cor dele; dois ou mais (dueto, "todos"), um degradê com as cores deles
+export const TODOS = "#ffd166";
+function corQuem(ids: string[] | undefined, cor: Record<string, string>, T: Tema): string {
+  const c = (ids ?? []).includes("all") ? Object.values(cor) : (ids ?? []).map((x) => cor[x]).filter(Boolean);
+  return !c.length ? T.cheio : c.length === 1 ? c[0] : `linear-gradient(90deg, ${c.join(", ")})`;
+}
+// a palavra cantada: cor lisa, ou o degradê recortado no texto
+const pinta = (c: string, T: Tema): React.CSSProperties => c.startsWith("linear-gradient")
+  ? { color: "transparent", backgroundImage: c, WebkitBackgroundClip: "text", backgroundClip: "text", textShadow: "none" }
+  : { color: c, textShadow: c === T.cheio ? T.brilho ?? "none" : "none" };
+
+// "● NOME" na cor de quem canta, acima da frase; todos: "TODOS", dourado
+const Quem = ({ ids, membros, cor, T, size, role }: { ids?: string[]; membros: Membro[]; cor: Record<string, string>; T: Tema; size: number; role: string }) => {
+  if (!ids?.length || !membros.length) return null;
+  const todos = ids.includes("all");
+  return (
+    <div data-check={role} style={{ fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: size, letterSpacing: 2, marginBottom: 8, textShadow: outline }}>
+      {todos ? <span style={{ color: TODOS, textShadow: `0 0 14px ${TODOS}, ${outline}` }}>★ TODOS</span>
+        : ids.map((x) => membros.find((m) => m.id === x)).filter(Boolean).map((m) => (
+          <span key={m!.id} style={{ color: cor[m!.id], marginRight: 18 }}>● {m!.name.toUpperCase()}</span>))}
+    </div>
+  );
+};
+
+const Frase = ({ l, progress, T, membros, fundo }: { l: Line; progress: number[]; T: Tema; membros: Membro[]; fundo?: string }) => {
+  const cor = corDe(membros, fundo);
+  const ws = l.text.split(/\s+/).filter(Boolean);
+  const romWs = l.rom.split(/\s+/).filter(Boolean);
+  const ad = membros.length ? adlibs(l.text) : ws.map(() => false);
+  const cores = membros.length ? ws.map((_, k) => corQuem(l.wordSingers?.[k] ?? l.singers, cor, T)) : undefined;
+  // o ad-lib vai para uma linha menor embaixo (a romanização só se tiver uma palavra para cada palavra)
+  const sep = ad.some(Boolean) && romWs.length === ws.length;
+  const pega = <X,>(xs: X[], adlib: boolean) => xs.filter((_, k) => !sep || ad[k] === adlib);
+  const rom = pega(romWs, false).join(" "), han = pega(ws, false).join(" ");
+  const quem = l.singers?.includes("all") ? ["all"] : (l.singers ?? []).filter((x) => !sep || ws.some((_, j) => !ad[j] && (l.wordSingers?.[j] ?? l.singers)?.includes(x)));
+  return (
+    <>
+      <Quem ids={quem} membros={membros} cor={cor} T={T} size={30} role="quem" />
+      <FillText role="rom" text={rom} progress={pega(progress, false)} size={Math.round(72 * fitScale(rom, T.rom.familia, 72, T.rom.peso))}
+        font={familias(T.rom.familia, "Nunito")} weight={T.rom.peso} T={T} cores={cores && pega(cores, false)} />
+      {l.hasHangul && (
+        <div style={{ marginTop: 14 }}>
+          <FillText role="hangul" text={han} progress={pega(progress, false)} size={Math.round(48 * fitScale(han, T.hangul, 48, "400"))}
+            font={familias(T.hangul, T.rom.familia, "Nunito")} weight="400" T={T} cores={cores && pega(cores, false)} />
+        </div>
+      )}
+      {sep && (
+        <div style={{ marginTop: 12, opacity: 0.9 }}>
+          <FillText role="adlib" text={pega(romWs, true).join(" ")} progress={pega(progress, true)} size={36}
+            font={familias(T.rom.familia, "Nunito")} weight={T.rom.peso} T={T} cores={cores && pega(cores, true)} />
+        </div>
+      )}
+    </>
+  );
+};
 
 // o véu (o brilho do tema), de cima para baixo; com o MV, mais claro em cima e embaixo, onde ele aparece (5.1)
 const veu = (T: Tema, mv: boolean) => {
@@ -163,6 +207,13 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl, tem
       {/* fundo sempre escuro, seja qual for a capa: a letra precisa ser legível. O MV já vem a 40% do brilho: escurece
           mais só atrás da letra (0,6 deixa 99,5% dos pontos do Fancy no fundo de referência das cores, 3.5) e aparece em cima e embaixo */}
       <AbsoluteFill style={{ background: veu(T, !!backgroundVideoUrl) }} />
+      {/* 3.8: uma luz suave na cor de quem canta, atrás da letra */}
+      {(() => {
+        const q = song.members?.length ? cantando(song.lines, t) : undefined;
+        if (!q?.length) return null;
+        const cor = corDe(song.members!, song.fundo_letra), c = q.includes("all") ? TODOS : cor[q[0]];
+        return c ? <AbsoluteFill data-check="luz" data-cor={c} style={{ background: `radial-gradient(ellipse 70% 30% at 40% 50%, ${c}33, transparent 70%)` }} /> : null;
+      })()}
       <Audio src={audioUrl} />
 
       <div style={{ position: "absolute", top: 260, left: 70, right: 180, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 34, letterSpacing: 4, opacity: 0.85 }}>
@@ -170,18 +221,22 @@ export const Karaoke = ({ song, audioUrl, backgroundUrl, backgroundVideoUrl, tem
       </div>
       <div style={{ position: "absolute", top: 310, left: 70, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 26, letterSpacing: 6, color: T.cheio }}>VOICEPARTS ON STAGE</div>
       {/* 3.7: a escalação; as fotos ficam na pasta do fundo (no render, no player e na prévia) */}
-      {song.members?.length ? <Escalacao membros={song.members} lines={song.lines} t={t} pasta={backgroundUrl.slice(0, backgroundUrl.lastIndexOf("/"))} T={T} /> : null}
+      {song.members?.length ? <Escalacao membros={song.members} lines={song.lines} t={t} pasta={backgroundUrl.slice(0, backgroundUrl.lastIndexOf("/"))} T={T} fundo={song.fundo_letra} /> : null}
 
       {saindo && (
         <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left", opacity: Math.max(0, 1 - 2 * k), transform: `translateY(${-SOBE_PX * 1.5 * k}px)` }}>
-          <Frase l={saindo} progress={wordProgress(saindo, t)} T={T} />
+          <Frase l={saindo} progress={wordProgress(saindo, t)} T={T} membros={song.members ?? []} fundo={song.fundo_letra} />
         </div>
       )}
       <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left",
         opacity: intro ? 0.4 : saindo ? Math.max(0, 2 * k - 1) : 1, transform: saindo ? `translateY(${SOBE_PX * (1 - k)}px)` : undefined }}>
-        {line && <Frase l={line} progress={progress} T={T} />}
+        {line && <Frase l={line} progress={progress} T={T} membros={song.members ?? []} fundo={song.fundo_letra} />}
         {next && (
-          <div data-check="next" style={{ marginTop: 56, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 46, opacity: 0.5, textShadow: outline }}>{next.rom}</div>
+          <div style={{ marginTop: 56, opacity: 0.5 }}>
+            {/* 3.8: a próxima frase já mostra quem vai cantar */}
+            <Quem ids={next.singers?.includes("all") ? ["all"] : next.singers} membros={song.members ?? []} cor={corDe(song.members ?? [], song.fundo_letra)} T={T} size={24} role="quem-next" />
+            <div data-check="next" style={{ fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 46, textShadow: outline }}>{next.rom}</div>
+          </div>
         )}
       </div>
 

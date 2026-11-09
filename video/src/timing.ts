@@ -143,3 +143,26 @@ export function cantando(lines: Line[], t: number): string[] | undefined {
   (l.words ?? []).forEach((x, k) => { if (x && x[0] <= t) w = k; });
   return (w >= 0 && l.wordSingers?.[w]) || l.singers;
 }
+
+// 3.8: as palavras de um ad-lib, entre parênteses no meio da frase ("너 누구야 (Drop)"); a frase inteira entre
+// parênteses não é ad-lib separado, é a frase
+export function adlibs(text: string): boolean[] {
+  let dentro = false;
+  const out = text.split(/\s+/).filter(Boolean).map((w) => {
+    const abre = w.startsWith("(") || dentro;
+    dentro = abre && !/\)[,.!?]*$/.test(w);
+    return abre;
+  });
+  return out.every(Boolean) ? out.map(() => false) : out;
+}
+
+// quem canta em `t` e se é um ad-lib (a escalação acende pela metade, 3.8)
+export function cantandoAdlib(lines: Line[], t: number): boolean {
+  let i = -1;
+  for (let k = 0; k < lines.length && lines[k].start <= t; k++) i = k;
+  const l = lines[i];
+  if (!l || t > lineEnd(l)) return false;
+  let w = -1;
+  (l.words ?? []).forEach((x, k) => { if (x && x[0] <= t) w = k; });
+  return w >= 0 && adlibs(l.text)[w];
+}
