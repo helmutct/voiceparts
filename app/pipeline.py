@@ -15,7 +15,7 @@ import time
 
 from rapidfuzz import fuzz
 
-from . import ajustes, audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, membros, mv, net, official, tema, resources, separate, separation_check, sync
+from . import ajustes, audit, ccl, config, fingerprint, grupo, history, lrclib, lyric_check, media_check, membros, mv, net, official, tema, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 from .song import save as save_song
@@ -294,7 +294,12 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # 3.2: quem canta cada trecho, pelo post que confirmou a letra (a 3.6 casa com as frases); falhar aqui não para a música
     if ccl_ok:
         try:
-            (folder / "membros.json").write_text(json.dumps(membros.import_post(pid), ensure_ascii=False, indent=1), encoding="utf-8")
+            imp = membros.import_post(pid)
+            (folder / "membros.json").write_text(json.dumps(imp, ensure_ascii=False, indent=1), encoding="utf-8")
+            # 3.3: grupo sem perfil ganha um pela legenda; com perfil, valem as cores dele
+            if imp["legenda"]:
+                _, criado = grupo.ensure(artist, imp["legenda"])
+                rep["grupo"] = {"perfil": grupo.slug(artist), "criado": criado}
         except (ccl.Unavailable, OSError, ValueError) as e:
             rep["membros_erro"] = str(e)
     done("letra", t)

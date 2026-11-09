@@ -105,3 +105,36 @@ def member(profile: dict, name: str) -> dict | None:
         if k in {key(m["id"]), key(m["name"]), *(key(a) for a in m.get("aliases", []))}:
             return m
     return None
+
+
+def from_legend(group: str, legend: dict[str, str]) -> dict:
+    """o perfil de um grupo novo, pela legenda do colorcodedlyrics (3.3): os membros na ordem da legenda (a do site
+    segue a oficial), com a cor do site; a foto vem depois (3.4)"""
+    members, used = [], set()
+    for name, color in legend.items():
+        mid = slug(name)
+        while mid in used:
+            mid += "-2"
+        used.add(mid)
+        members.append({"id": mid, "name": name, "aliases": [], "color": color.lower()})
+    return {"group": group, "members": members}
+
+
+def ensure(group: str, legend: dict[str, str]) -> tuple[dict, bool]:
+    """o perfil do grupo, criado pela legenda se ainda não existe (3.3); com perfil, valem as cores do perfil, não as
+    do site. Devolve (perfil, criado agora)"""
+    profile = load(group)
+    if profile:
+        return profile, False
+    profile = from_legend(group, legend)
+    save(profile)
+    return profile, True
+
+
+def colors_for(profile: dict, legend: dict[str, str]) -> dict[str, str]:
+    """a cor de cada nome da legenda do site, pelo perfil (o membro achado por qualquer jeito de escrever o nome)"""
+    out = {}
+    for name, color in legend.items():
+        m = member(profile, name)
+        out[name] = m["color"] if m else color
+    return out

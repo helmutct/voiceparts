@@ -45,3 +45,15 @@ def test_perfil_estragado_nao_e_gravado(estrago, motivo):
 
 def test_nome_do_arquivo():
     assert grupo.slug("LE SSERAFIM") == "le-sserafim" and grupo.slug("(G)I-DLE") == "g-i-dle"
+
+
+def test_grupo_novo_ganha_perfil_pela_legenda(tmp_path, monkeypatch):
+    monkeypatch.setattr(grupo.config, "DATA", tmp_path)
+    legenda = {"Karina": "#0075DB", "Giselle": "#ffab81", "Winter": "#f75eb5", "Ningning": "#43b809"}
+    p, criado = grupo.ensure("aespa", legenda)
+    assert criado and [m["id"] for m in p["members"]] == ["karina", "giselle", "winter", "ningning"]
+    assert grupo.load("aespa")["members"][0]["color"] == "#0075db"
+    # com perfil, valem as cores do perfil (ela trocou a da Winter), não as do site
+    p["members"][2]["color"] = "#00ffcc"; grupo.save(p)
+    p2, criado2 = grupo.ensure("aespa", legenda)
+    assert not criado2 and grupo.colors_for(p2, legenda)["Winter"] == "#00ffcc"
