@@ -18,7 +18,9 @@ test("cor que já se lê não muda", () => {
 
 test("as cores dos membros de verdade ficam todas legíveis", () => {
   // aespa (0.18), Stray Kids e NewJeans: algumas escuras
-  for (const cor of ["#0075db", "#ffab81", "#f75eb5", "#43b809", "#a64d79", "#3ece2b", "#5067f3", "#bb71ff", "#e1fa44", "#fa231c", "#047d98", "#f771e5", "#3a2a6a"]) {
+  for (const cor of ["#0075db", "#ffab81", "#f75eb5", "#43b809", "#a64d79", "#3ece2b", "#5067f3", "#bb71ff", "#e1fa44", "#fa231c", "#047d98", "#f771e5", "#3a2a6a",
+    // LE SSERAFIM, NewJeans e STAYC (3.2, 09/11/2026)
+    "#d16ea3", "#d4f6ff", "#008c62", "#014ea6", "#e60014", "#5d83f5", "#eb5ea4", "#f7f55e", "#7cde68", "#975aed", "#de0000", "#ca85ff", "#70acff", "#00ff51", "#ff00bb", "#8800ff"]) {
     assert.ok(contraste(legivel(cor), FUNDO_LETRA) >= CONTRASTE_MIN, `${cor} → ${legivel(cor)}`);
   }
 });
