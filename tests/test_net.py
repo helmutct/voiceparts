@@ -144,3 +144,10 @@ def test_youtube_lento_e_indisponivel(monkeypatch):
     monkeypatch.setattr(net.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(subprocess.TimeoutExpired("yt-dlp", 300)))
     with pytest.raises(net.Unavailable, match="demorou"):
         net.run("YouTube", ["yt-dlp"])
+
+
+def test_programa_que_some_vira_indisponivel(monkeypatch):
+    """um programa que não está lá (FileNotFoundError) é tentado de novo e vira Unavailable, nunca erro da música"""
+    monkeypatch.setattr(net.time, "sleep", lambda s: None)
+    with pytest.raises(net.Unavailable, match="não encontrado"):
+        net.run("YouTube", ["programa-que-nao-existe-123", "--x"])

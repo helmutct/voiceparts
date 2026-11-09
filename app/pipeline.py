@@ -420,19 +420,20 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
     for f in pub.glob("membro-*.png"):
         f.unlink()
+    perfil = grupo.load(artist)
     if ccl_ok and (folder / "membros.json").exists():
         imp = json.loads((folder / "membros.json").read_text(encoding="utf-8"))
-        perfil = grupo.load(artist)
         rep["membros"] = membros.attach(song["lines"], imp, perfil)
-        # 3.7: a escalação do vídeo: os membros na ordem do perfil, com a foto ao lado do song.json
-        if perfil and rep["membros"]["com_cantor"]:
-            song["members"] = []
-            for m in perfil["members"]:
-                item = {"id": m["id"], "name": m["name"], "color": m["color"]}
-                if m.get("photo") and (grupo.folder() / m["photo"]).exists():
-                    shutil.copy(grupo.folder() / m["photo"], pub / f"membro-{m['id']}.png")
-                    item["photo"] = f"membro-{m['id']}.png"
-                song["members"].append(item)
+    # 3.7: a escalação do vídeo: os membros na ordem do perfil, com a foto ao lado do song.json; vale também para o que
+    # ela marcou à mão (3.11) ou no jogo (3.12), numa música sem os dados do colorcodedlyrics
+    if perfil and any(l.get("singers") for l in song["lines"]):
+        song["members"] = []
+        for m in perfil["members"]:
+            item = {"id": m["id"], "name": m["name"], "color": m["color"]}
+            if m.get("photo") and (grupo.folder() / m["photo"]).exists():
+                shutil.copy(grupo.folder() / m["photo"], pub / f"membro-{m['id']}.png")
+                item["photo"] = f"membro-{m['id']}.png"
+            song["members"].append(item)
     theme = tema.current()   # 5.2: o tema escolhido agora vale para este vídeo
     # 5.1: o fundo do vídeo é o MV quando ele contém a música inteira no mesmo tempo; senão, a capa. Sem YouTube
     # agora, fica a capa e a decisão é refeita da próxima vez (não segura a música)

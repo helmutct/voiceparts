@@ -94,7 +94,7 @@ export async function buscar(pedido) {
   // ainda nada e veio de um link: o canal costuma ser o artista
   if (!found.length && link?.autor) found = songs(await itunes("search", { term: `${link.autor} ${term}`, entity: "song", limit: "25" }));
   const seen = new Set();
-  const canal = link ? norm(link.autor.replace(/\s*-\s*topic$/i, "").replace(/vevo$/i, "").replace(/official/gi, "")) : "";
+  const canal = link ? norm(link.autor.replace(/\s*-\s*topic$/i, "").replace(/vevo$/i, "").replace(/\bofficial\b/gi, "")) : "";
   const ranked = found.map((f, i) => ({ f, s: score(f, q, canal), i })).sort((a, b) => b.s - a.s || a.i - b.i)
     .filter(({ f }) => !seen.has(f.trackId) && seen.add(f.trackId)).slice(0, 12);
   return {

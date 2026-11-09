@@ -105,3 +105,13 @@ def test_as_regras_pegam_um_plano_errado():
     assert any(x.startswith("1.4: estado") for x in p)
     assert "1.5: depende de 1.6, que vem depois no plano" in p
     assert "1.6: o título agenda algo com ela" in p
+
+
+def test_codigo_sem_bytes_de_controle():
+    """um \x00 escrito por engano como o byte de verdade (09/11/2026) quebra o arquivo sem aviso"""
+    import pathlib
+    raiz = pathlib.Path(__file__).parent.parent
+    ruins = [str(f.relative_to(raiz)) for pasta in ("app", "cloud/src", "cloud/public", "video/src", "video/player", "video/check")
+             for f in (raiz / pasta).rglob("*") if f.suffix in (".py", ".ts", ".tsx", ".js", ".mjs", ".html", ".css")
+             and any(ord(c) < 9 or ord(c) == 127 for c in f.read_text(encoding="utf-8", errors="replace"))]
+    assert not ruins, ruins

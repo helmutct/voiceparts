@@ -48,6 +48,7 @@
       <p class="muted" id="tema-nota">Muda aqui na hora. Os próximos vídeos saem com ele.</p>
     </section>
     <button class="btn soft" id="quem" hidden>🎤 Quem canta?</button>
+    <a class="btn soft" id="jogo" hidden style="text-align:center;text-decoration:none">🎮 Adivinha quem canta!</a>
     <section class="card" id="quem-lista" hidden style="gap:10px"><h3>Toca na frase para escolher quem canta</h3><div id="quem-frases"></div></section>
     <button class="btn soft" id="errada">✏️ A letra está errada</button>
     <button class="btn soft" id="colar">📋 Colar a letra</button>
@@ -78,6 +79,11 @@
       $("titulo").textContent = `${A.song.title} · ${A.song.artist}`;
       $("atraso").textContent = fmt(A.song.lyrics_offset ?? 0);
       $("quem").hidden = !A.song.members?.length;
+      // 3.12: música sem os membros, de um grupo que tem perfil: o jogo marca quem canta
+      if (!A.song.members?.length) {
+        const g = A.song.artist.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
+        fetch(`/api/grupos/${g}`, { cache: "no-store" }).then((r) => { $("jogo").hidden = !r.ok; $("jogo").href = `/jogo?musica=${encodeURIComponent(slug)}`; }).catch(() => {});
+      } else $("jogo").hidden = true;
       if (!$("quem-lista").hidden) desenharQuem();
       // a prévia com a voz do cantor, para ver a letra acendendo junto com ela
       if (!previa) previa = Previa.montar($("previa"), { song: A.song, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });

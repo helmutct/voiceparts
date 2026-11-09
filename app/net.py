@@ -57,6 +57,10 @@ def run(service: str, args: list[str], tries: int = 3, timeout: int = 300) -> su
                 raise Blocked(f"{service} pediu para confirmar que não é um robô")
         except subprocess.TimeoutExpired:
             last = "demorou demais"
+        except FileNotFoundError:
+            # o programa sumiu por um instante (09/11/2026, na bandeja, uma música deu erro inteira por isso): tenta de
+            # novo e, se continuar, a música fica sem o que dependia dele, nunca "erro"
+            last = f"{args[0]} não encontrado"
         if attempt + 1 < tries:
             time.sleep(5 * (attempt + 1))
     raise Unavailable(f"{service} indisponível ({last})")
