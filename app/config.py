@@ -1,5 +1,6 @@
 """Caminhos e constantes do preparador."""
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -40,3 +41,8 @@ for tool in ("ffmpeg/bin", "deno", "chromaprint"):
     p = _LOCAL / tool
     if p.exists() and str(p) not in os.environ.get("PATH", ""):
         os.environ["PATH"] = f"{p}{os.pathsep}{os.environ.get('PATH', '')}"
+# os programas do próprio ambiente (o yt-dlp): o `uv run` põe a pasta no PATH, mas a bandeja ligada pela tarefa agendada
+# não, e a música nova parava em "yt-dlp não encontrado" (09/11/2026)
+_SCRIPTS = Path(sys.prefix) / ("Scripts" if os.name == "nt" else "bin")
+if _SCRIPTS.exists() and str(_SCRIPTS) not in os.environ.get("PATH", "").split(os.pathsep):
+    os.environ["PATH"] = f"{_SCRIPTS}{os.pathsep}{os.environ.get('PATH', '')}"
