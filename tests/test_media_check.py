@@ -154,3 +154,19 @@ def test_retrato_do_video_e_o_da_medida_do_fundo():
     src = (config.VIDEO / "src" / "Karaoke.tsx").read_text(encoding="utf-8")
     assert float(re.search(r"RETRATO_ALFA = ([\d.]+)", src)[1]) == media_check.RETRATO_ALFA
     assert float(re.search(r"RETRATO_BRILHO = ([\d.]+)", src)[1]) == media_check.RETRATO_BRILHO
+
+
+def test_fundo_atras_da_letra_com_mv_usa_os_quadros(tmp_path):
+    """com o MV, o fundo medido é o dos quadros (o 95% mais claro), igual ao de uma imagem do mesmo quadro"""
+    import subprocess
+    from PIL import Image
+    from app import tema
+    mp4, jpg = tmp_path / "f.mp4", tmp_path / "f.png"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x808080:s=540x960:d=7", "-pix_fmt", "yuv420p", str(mp4)], check=True)
+    Image.new("RGB", (1080, 1920), (128, 128, 128)).save(jpg)
+    cor, a = tema.veil("classico", mv=True)
+    assert a == 0.6 and tema.veil("classico")[1] == 0.72
+    mv, img = media_check.lyric_background_mv(mp4, cor, a, retrato=True), media_check.lyric_background(jpg, cor, a, retrato=True)
+    assert abs(int(mv[1:3], 16) - int(img[1:3], 16)) <= 2
+    # o retrato clareia o fundo
+    assert media_check.lyric_background_mv(mp4, cor, a) < mv

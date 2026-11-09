@@ -233,6 +233,9 @@ def attach(lines: list[dict], imp: dict, profile: dict | None = None) -> dict:
     filled = 0
     for i, l in enumerate(lines):
         n = len(l["text"].split())
+        if l.get("quem_por_ela") and l.get("singers"):   # 3.11: escolhido por ela nos Ajustes: fica
+            k += n; filled += 1
+            continue
         per = [got.get(k + j) for j in range(n)]
         for l_ in ("singers", "wordSingers"):
             l.pop(l_, None)

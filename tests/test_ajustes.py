@@ -51,3 +51,19 @@ def test_letra_confirmada_por_ela_continua_confirmada():
     assert "confirmar_letra" not in out
     out, _ = ajustes.merge(nova, {**dela, "confirmar_letra": True})
     assert out["confirmar_letra"] is True
+
+
+def test_quem_canta_escolhido_por_ela_fica_na_versao_nova():
+    """3.11: a escolha dela de quem canta numa frase vai para a frase nova do mesmo tempo, e o pipeline não recalcula"""
+    from app import membros
+    new = _song([_line(1.0, 3.0, "a b"), _line(3.0, 5.0, "c d")])
+    for l in new["lines"]:
+        l["singers"] = ["karina"]
+    hers = _song([_line(1.1, 3.0, "a b"), _line(3.0, 5.0, "c d")])
+    hers["lines"][1].update(singers=["winter", "ningning"], quem_por_ela=True)
+    out, info = ajustes.merge(new, hers)
+    assert out["lines"][1]["singers"] == ["winter", "ningning"] and out["lines"][1]["quem_por_ela"] and not info["inteira"]
+    assert out["lines"][0]["singers"] == ["karina"]
+    imp = {"linhas": [{"trechos": [{"texto": "a b c d", "quem": ["Karina"]}]}]}
+    membros.attach(out["lines"], imp)
+    assert out["lines"][1]["singers"] == ["winter", "ningning"] and out["lines"][0]["singers"] == ["karina"]

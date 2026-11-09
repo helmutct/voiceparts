@@ -225,19 +225,43 @@ LETRA_BOX = (70, 740, 900, 1100)
 RETRATO_ALFA, RETRATO_BRILHO = 0.22, 0.45
 
 
-def lyric_background(fundo_jpg, veil_rgb, alpha: float, retrato: bool = False) -> str:
-    """o fundo atrás da letra, como fica no vídeo (a capa desfocada com o véu do tema por cima): o ponto 95% mais claro,
-    em #rrggbb, para as cores dos membros serem clareadas contra ele (3.5, 3.8). Com o retrato grande (3.9), o pior
-    caso: um retrato branco por cima, com a opacidade e o brilho dele"""
+def _lyric_lum(img, veil_rgb, alpha: float, retrato: bool) -> float:
+    """a luminância do ponto 95% mais claro atrás da letra, numa imagem de 1080×1920 (ou proporcional)"""
     import numpy as np
-    from PIL import Image
 
-    px = np.asarray(Image.open(fundo_jpg).convert("RGB").crop(LETRA_BOX), dtype=float) / 255
+    k = img.width / 1080
+    px = np.asarray(img.convert("RGB").crop(tuple(round(v * k) for v in LETRA_BOX)), dtype=float) / 255
     px = alpha * np.array(veil_rgb) / 255 + (1 - alpha) * px
     if retrato:
         px = (1 - RETRATO_ALFA) * px + RETRATO_ALFA * RETRATO_BRILHO
     lin = np.where(px <= 0.03928, px / 12.92, ((px + 0.055) / 1.055) ** 2.4)
-    lum = lin @ np.array([0.2126, 0.7152, 0.0722])
-    y = float(np.percentile(lum, 95))
+    return float(np.percentile(lin @ np.array([0.2126, 0.7152, 0.0722]), 95))
+
+
+def _hex_gray(y: float) -> str:
     v = 12.92 * y if y <= 0.0031308 else 1.055 * y ** (1 / 2.4) - 0.055
     return "#" + f"{round(v * 255):02x}" * 3
+
+
+def lyric_background_mv(fundo_mp4, veil_rgb, alpha: float, retrato: bool = False) -> str:
+    """o mesmo, com o MV de fundo: um quadro a cada 3 s, e o quadro 95% mais claro (um clarão de um quadro não decide)"""
+    import tempfile
+    from pathlib import Path
+
+    import numpy as np
+    from PIL import Image
+
+    from . import config
+    with tempfile.TemporaryDirectory(dir=config.TMP) as d:
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(fundo_mp4), "-vf", "fps=1/3,scale=540:960", f"{d}/q%04d.png"], check=True)
+        lums = [_lyric_lum(Image.open(f), veil_rgb, alpha, retrato) for f in sorted(Path(d).glob("*.png"))]
+    return _hex_gray(float(np.percentile(lums, 95)))
+
+
+def lyric_background(fundo_jpg, veil_rgb, alpha: float, retrato: bool = False) -> str:
+    """o fundo atrás da letra, como fica no vídeo (a capa desfocada com o véu do tema por cima): o ponto 95% mais claro,
+    em #rrggbb, para as cores dos membros serem clareadas contra ele (3.5, 3.8). Com o retrato grande (3.9), o pior
+    caso: um retrato branco por cima, com a opacidade e o brilho dele"""
+    from PIL import Image
+
+    return _hex_gray(_lyric_lum(Image.open(fundo_jpg), veil_rgb, alpha, retrato))

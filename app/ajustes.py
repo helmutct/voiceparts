@@ -30,6 +30,15 @@ def merge(new: dict, hers: dict) -> tuple[dict, dict]:
             out["lines"][best[0]] = dict(line); used.add(best[0]); kept += 1
         else:
             lost += 1
+    # 3.11: quem canta, escolhido por ela numa frase: vai para a frase nova do mesmo tempo (o resto da frase é do PC)
+    for line in (l for l in hers.get("lines", []) if l.get("quem_por_ela") and not l.get("por_ela")):
+        best = max(((i, _overlap(line, l)) for i, l in enumerate(out["lines"])), key=lambda t: t[1], default=(None, 0))
+        if best[0] is not None and best[1] >= 0.5:
+            o = out["lines"][best[0]]
+            o["singers"], o["quem_por_ela"] = list(line["singers"]), True
+            o.pop("wordSingers", None)
+        else:
+            lost += 1
     # "É essa a letra?" respondido (2.17): a confirmação dela vale também na versão nova
     if "ajustada_em" in hers and not hers.get("confirmar_letra"):
         out.pop("confirmar_letra", None)

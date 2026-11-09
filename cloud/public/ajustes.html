@@ -17,6 +17,14 @@
     .pill { align-self: center; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--gold); font-weight: 900; font-size: 16px; font-variant-numeric: tabular-nums; }
     #frases { display: flex; flex-direction: column; gap: 8px; }
     #frases button { text-align: left; }
+    /* 3.11: quem canta: as frases com quem canta, e as fotos dos membros para escolher */
+    #quem-frases { display: flex; flex-direction: column; gap: 8px; }
+    #quem-frases .btn { text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+    #quem-frases .btn small { font-size: 13px; font-weight: 900; letter-spacing: .04em; }
+    .membros { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; padding: 6px 0; }
+    .membros button { width: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; color: var(--text); font: 800 13px Nunito, sans-serif; cursor: pointer; }
+    .membros i { width: 60px; height: 60px; border-radius: 50%; border: 4px solid var(--c); background: var(--c) center / cover no-repeat; opacity: .45; filter: grayscale(.8); }
+    .membros button[aria-pressed="true"] i { opacity: 1; filter: none; box-shadow: 0 0 14px var(--c); }
   </style>
 </head>
 <body>
@@ -39,6 +47,8 @@
       <div class="chips" id="temas" role="group" aria-label="Tema do vídeo"></div>
       <p class="muted" id="tema-nota">Muda aqui na hora. Os próximos vídeos saem com ele.</p>
     </section>
+    <button class="btn soft" id="quem" hidden>🎤 Quem canta?</button>
+    <section class="card" id="quem-lista" hidden style="gap:10px"><h3>Toca na frase para escolher quem canta</h3><div id="quem-frases"></div></section>
     <button class="btn soft" id="errada">✏️ A letra está errada</button>
     <button class="btn soft" id="colar">📋 Colar a letra</button>
     <section class="card" id="colar-caixa" hidden style="gap:10px"><h3>Cole a letra aqui</h3>
@@ -67,6 +77,8 @@
       A.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
       $("titulo").textContent = `${A.song.title} · ${A.song.artist}`;
       $("atraso").textContent = fmt(A.song.lyrics_offset ?? 0);
+      $("quem").hidden = !A.song.members?.length;
+      if (!$("quem-lista").hidden) desenharQuem();
       // a prévia com a voz do cantor, para ver a letra acendendo junto com ela
       if (!previa) previa = Previa.montar($("previa"), { song: A.song, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });
       else previa.atualizar(A.song);
@@ -113,6 +125,40 @@
     $("errada").addEventListener("click", () => {
       $("lista").hidden = !$("lista").hidden;
       $("frases").innerHTML = A.song.lines.map((l, i) => `<a class="btn soft" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${i}">${esc(l.rom)}</a>`).join("");
+    });
+    // 3.11: quem canta: tocar numa frase abre as fotos; dá para escolher mais de um, ou todos. Muda a prévia na hora e
+    // salva (com o Desfazer e o Voltar ao começo de sempre); o PC não recalcula essa frase (quem_por_ela)
+    const membro = (id) => (A.song.members ?? []).find((m) => m.id === id);
+    const nomes = (l) => (l.singers ?? []).includes("all") ? "★ TODOS" : (l.singers ?? []).map((id) => `● ${(membro(id)?.name ?? id).toUpperCase()}`).join("  ") || "ninguém marcado";
+    const corDe = (l) => (l.singers?.length === 1 && membro(l.singers[0])?.color) || "var(--muted)";
+    let aberta = -1;
+    function desenharQuem() {
+      $("quem-frases").innerHTML = A.song.lines.map((l, i) => `
+        <button class="btn soft" data-quem-frase="${i}"><small style="color:${esc(corDe(l))}">${esc(nomes(l))}</small>${esc(l.rom)}</button>
+        ${i === aberta ? `<div class="membros" data-escolha="${i}">${(A.song.members ?? []).map((m) => `
+          <button data-membro="${esc(m.id)}" aria-pressed="${(l.singers ?? []).includes(m.id)}" style="--c:${esc(m.color)}">
+            <i style="background-image:${m.photo ? `url('${esc(`${base}/${m.photo}`)}')` : "none"}"></i>${esc(m.name)}</button>`).join("")}
+          <button data-membro="all" aria-pressed="${(l.singers ?? []).includes("all")}" style="--c:#ffd166"><i></i>Todos</button></div>` : ""}`).join("");
+    }
+    $("quem").addEventListener("click", () => { $("quem-lista").hidden = !$("quem-lista").hidden; desenharQuem(); });
+    $("quem-frases").addEventListener("click", (e) => {
+      const f = e.target.closest("[data-quem-frase]"), m = e.target.closest("[data-membro]");
+      if (f) {
+        aberta = aberta === +f.dataset.quemFrase ? -1 : +f.dataset.quemFrase; desenharQuem();
+        // a prévia vai para a frase, para ver quem acende
+        previa?.player()?.seekTo(Math.round((A.song.lines[aberta]?.start ?? 0) * Previa.FPS));
+        return;
+      }
+      if (!m) return;
+      const i = +m.closest("[data-escolha]").dataset.escolha, l = A.song.lines[i], id = m.dataset.membro;
+      let quem = id === "all" ? ["all"] : (l.singers ?? []).filter((x) => x !== "all");
+      if (id !== "all") quem = quem.includes(id) ? quem.filter((x) => x !== id) : [...quem, id];
+      if (!quem.length) return;   // alguém canta: tirar o último não vale
+      const lines = A.song.lines.map((x, k) => (k === i ? { ...x, singers: quem, quem_por_ela: true } : x));
+      delete lines[i].wordSingers;
+      A.song = { ...A.song, lines };
+      desenharQuem(); previa.atualizar(A.song);
+      clearTimeout(timer); timer = setTimeout(salvar, 1000);
     });
     $("desfazer").addEventListener("click", async () => {
       clearTimeout(timer);

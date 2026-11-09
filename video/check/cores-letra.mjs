@@ -36,7 +36,8 @@ const fails = [];
 const check = (ok, what) => { console.log(`${ok ? "ok " : "FALHOU"} ${what}`); if (!ok) fails.push(what); };
 const page = await browser.newPage();
 await page.setViewport({ width: 1080, height: 1920 });
-const bg = fundoJpg ? `data:image/jpeg;base64,${readFileSync(fundoJpg).toString("base64")}` : undefined;
+const fundoImg = fundoJpg?.endsWith(".mp4") ? undefined : fundoJpg;
+const bg = fundoImg ? `data:image/jpeg;base64,${readFileSync(fundoImg).toString("base64")}` : undefined;
 await page.setContent(`<html><head><style>${fontes}</style></head><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};${bg ? `window.__BG=${JSON.stringify(bg)}` : ""}</script><script>${bundle}</script></body></html>`, { waitUntil: "load" });
 await page.waitForFunction(() => window.__measure, { timeout: 30000 });
 let palavras = 0, etiquetas = 0, ads = 0, n = 0, nAd = 0;
@@ -78,8 +79,32 @@ check(palavras === n, `${song.title}: a letra enche na cor de quem canta em ${pa
 check(etiquetas === n, `${song.title}: a etiqueta mostra quem canta em ${etiquetas} de ${n}`);
 check(ads === nAd, `${song.title}: o ad-lib vai para a linha menor, na cor de quem faz, em ${ads} de ${nAd}`);
 
-// o contraste do membro mais escuro: a cor dele contra o fundo de verdade, sem a letra, onde a letra fica
-if (escuro) {
+// com o MV de fundo (fundo.mp4): a conta direta nos quadros reais (um a cada 3 s), atrás da letra, com o véu do MV do
+// tema e o retrato (3.9) no pior caso: a cor do membro mais escuro, como o vídeo pinta, contra o ponto 95% mais claro
+if (escuro && fundoJpg?.endsWith(".mp4")) {
+  const { execFileSync } = await import("node:child_process");
+  const temas = readFileSync("src/temas.ts", "utf-8"), karaoke = readFileSync("src/Karaoke.tsx", "utf-8");
+  const t = temas.match(/^  classico: \{[\s\S]*?veu: \{ cor: "(\d+),(\d+),(\d+)", capa: \[[\d.]+, [\d.]+, [\d.]+\], mv: \[[\d.]+, ([\d.]+)/m);
+  const veil = [+t[1], +t[2], +t[3]].map((x) => x / 255), a = +t[4];
+  const ra = +karaoke.match(/RETRATO_ALFA = ([\d.]+)/)[1], rb = +karaoke.match(/RETRATO_BRILHO = ([\d.]+)/)[1];
+  const W = 166, H = 72;
+  const cru = execFileSync("ffmpeg", ["-loglevel", "error", "-i", fundoJpg, "-vf", `fps=1/3,scale=1080:1920,crop=830:360:70:740,scale=${W}:${H}`, "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], { maxBuffer: 1 << 27 });
+  const ch = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const lumCor = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => ch(parseInt(hex.slice(i, i + 2), 16) / 255)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const c = cor[escuro], lc = lumCor(c), rs = [];
+  for (let k = 0; (k + 1) * W * H * 3 <= cru.length; k++) {
+    const ls = [];
+    for (let x = k * W * H * 3; x < (k + 1) * W * H * 3; x += 3) {
+      const px = [0, 1, 2].map((j) => (1 - ra) * (a * veil[j] + (1 - a) * cru[x + j] / 255) + ra * rb);
+      ls.push(0.2126 * ch(px[0]) + 0.7152 * ch(px[1]) + 0.0722 * ch(px[2]));
+    }
+    ls.sort((p, q) => p - q);
+    rs.push((lc + 0.05) / (ls[Math.floor(ls.length * 0.95)] + 0.05));
+  }
+  rs.sort((p, q) => p - q);
+  const m = song.members.find((x) => x.id === escuro), p5 = rs[Math.floor(rs.length * 0.05)];
+  check(p5 >= 4.5, `${song.title}: ${m.name} (${m.color} → ${c}) contra o MV atrás da letra, com o retrato: ${p5.toFixed(2)}:1 em 95% dos ${rs.length} quadros (o pior: ${rs[0].toFixed(2)}:1)`);
+} else if (escuro) {
   // num instante em que o retrato dele aparece (3.9), que clareia o fundo atrás da letra
   for (const l of L.filter((x) => x.singers?.length === 1 && x.singers[0] === escuro)) {
     await page.evaluate((f) => window.__measure(f), Math.round((l.start + 0.6 + off) * FPS));

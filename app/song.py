@@ -12,7 +12,8 @@ Formato (tempos em segundos):
     conferir?", 2.17), romWords (uma romanização por palavra, 1.7), por_ela (ajustada no celular, 2.26), aprendida
     (resolvida pelo que ela respondeu nas outras frases, 2.25), dance_break (depois dela vem uma pausa de 8 s ou mais
     em que ninguém canta: o vídeo mostra "DANCE BREAK", 5.5), singers (quem canta, os ids do perfil do grupo na ordem em
-    que cantam, ou ["all"] para todos, 3.6), wordSingers (quando troca no meio da frase: uma lista de ids por palavra); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou
+    que cantam, ou ["all"] para todos, 3.6), wordSingers (quando troca no meio da frase: uma lista de ids por palavra), quem_por_ela (quem canta foi escolhido por ela
+    nos Ajustes, 3.11: o pipeline não recalcula); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou
     [início, fim, fim da sustentação]
   as frases seguem o contrato de tempos da `sync.time_problems` (em ordem, dentro do áudio, sem tempo na letra)
 """

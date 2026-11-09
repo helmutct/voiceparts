@@ -261,7 +261,9 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
                      "lrclib_referencia": cons["ref_id"]}
     try:
         pid = old_src.get("colorcodedlyrics_post")
-        if not redo:
+        # refazer usa o post da última vez; sem post guardado (o site estava fora do ar, ou ainda não tinha a música),
+        # busca de novo: senão, uma música feita com o site fora do ar nunca ganharia membros (09/11/2026)
+        if not redo or not pid:
             for n in [title, *other_titles]:
                 pid = pid or ccl.find_post(artist, n, aliases)
         b = ccl.blocks(pid) if pid else {}
@@ -412,7 +414,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
 
     # 3.6: quem canta cada frase e palavra, pelo post da 3.2 (depois dos ajustes dela, que podem mudar o texto)
     for l in song["lines"]:
-        l.pop("singers", None); l.pop("wordSingers", None)
+        if not l.get("quem_por_ela"):   # 3.11: o que ela escolheu fica
+            l.pop("singers", None); l.pop("wordSingers", None)
     song.pop("members", None)
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
     for f in pub.glob("membro-*.png"):
@@ -465,9 +468,15 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         ffmpeg("-i", str(folder / "capa.jpg"), "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=40,eq=brightness=-0.35:saturation=1.2",
                "-q:v", "3", str(pub / "fundo.jpg"))
         made.write_text(json.dumps(recipe), encoding="utf-8")
-    # 3.8: com a capa de fundo, o quanto ela clareia atrás da letra (com o véu do tema): as cores dos membros são
-    # clareadas contra isso; com o MV, vale a referência da 3.5 (o véu do MV foi medido contra ela)
-    letra_bg = None if song.get("fundo") == "mv" or not song.get("members") else media_check.lyric_background(pub / "fundo.jpg", *tema.veil(theme), retrato=any(m.get("photo") for m in song["members"]))
+    # 3.8: o quanto o fundo clareia atrás da letra (a capa, ou os quadros do MV, com o véu do tema e o retrato da 3.9):
+    # as cores dos membros são clareadas contra isso. Antes, com o MV valia a referência fixa da 3.5, medida só no Fancy e
+    # sem o retrato: com o retrato por cima, uma cor no limite caía para ~3,5:1 nos MVs (revisão de 09/11/2026)
+    if not song.get("members"):
+        letra_bg = None
+    elif song.get("fundo") == "mv":
+        letra_bg = media_check.lyric_background_mv(pub / "fundo.mp4", *tema.veil(theme, mv=True), retrato=any(m.get("photo") for m in song["members"]))
+    else:
+        letra_bg = media_check.lyric_background(pub / "fundo.jpg", *tema.veil(theme), retrato=any(m.get("photo") for m in song["members"]))
     if song.get("fundo_letra") != letra_bg:
         song.pop("fundo_letra", None)
         if letra_bg:
