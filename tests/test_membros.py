@@ -28,6 +28,14 @@ def test_regras_da_0_18(monkeypatch):
     assert _quem(l[0]) == [("날 닮은 너 너 누구야", "Karina", False), ("(Drop)", "Ningning", True)]   # duas pessoas, com ad-lib
     assert _quem(l[1]) == [("Nova", "todos", False)]                                                 # sem cor: todos
     assert l[2]["juntos"] == ["카", "닝"] and l[2]["texto"] == "Bring the light of a dying star"     # cantando juntos
+    assert _quem(l[2]) == [("Bring the light of a dying star", "Karina+Ningning", False)]             # as iniciais viram os membros
     assert _quem(l[3]) == [("느껴 내 안에선", "Karina", False), ("(Ha)", "Ningning", True)]          # cores aninhadas
     assert _quem(l[4]) == [("사건은 다가와", "Winter", False), ("(oh)", "todos", True)]               # ad-lib sem cor: todos
     assert r["creditos"] == ["Lyrics: Karina, Kenzie", "Composition: Dem Jointz"]
+
+
+def test_iniciais_viram_membros():
+    bts = ["RM", "Jin", "SUGA", "j-hope", "Jimin", "V", "Jungkook"]
+    assert [membros.initial_member(x, bts) for x in ("V", "JM", "JK", "RM", "J")] == ["V", "Jimin", "Jungkook", "RM", None]
+    aespa = ["Karina", "Giselle", "Winter", "Ningning"]
+    assert [membros.initial_member(x, aespa) for x in ("카", "닝", "윈", "지", "X")] == ["Karina", "Ningning", "Winter", None, None]

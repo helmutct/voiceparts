@@ -15,7 +15,7 @@ import time
 
 from rapidfuzz import fuzz
 
-from . import ajustes, audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, mv, net, official, tema, resources, separate, separation_check, sync
+from . import ajustes, audit, ccl, config, fingerprint, history, lrclib, lyric_check, media_check, membros, mv, net, official, tema, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 from .song import save as save_song
@@ -291,6 +291,12 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # outra música (bloqueia); em 1º, confirma. A prova pelo áudio vem depois da sincronia (1.40)
     gate("Letra (não contradiz)", duel is None or duel["posicao"] == 1, detail)
     ccl_ok, ccl_detail = duel is not None and duel["posicao"] == 1, detail
+    # 3.2: quem canta cada trecho, pelo post que confirmou a letra (a 3.6 casa com as frases); falhar aqui não para a música
+    if ccl_ok:
+        try:
+            (folder / "membros.json").write_text(json.dumps(membros.import_post(pid), ensure_ascii=False, indent=1), encoding="utf-8")
+        except (ccl.Unavailable, OSError, ValueError) as e:
+            rep["membros_erro"] = str(e)
     done("letra", t)
 
     # 3) voz isolada

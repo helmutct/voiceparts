@@ -121,6 +121,34 @@ def block_html(content: str) -> dict[str, str]:
 INITIALS = re.compile(r"^\s*\[([^\]]+)\]\s*")
 
 
+def initial_member(ini: str, names) -> str | None:
+    """o membro de uma inicial ("카" → Karina, "닝" → Ningning, "JM" → Jimin, "V" → V): o nome igual, ou o que começa
+    pela inicial (o Hangul pela romanização) e tem as outras letras dela em ordem; None se nenhum ou mais de um"""
+    from korean_romanizer.romanizer import Romanizer
+
+    ini = nfc(ini).strip()
+    low = lambda x: re.sub(r"[^0-9a-z]", "", x.lower())
+    exact = [n for n in names if low(n) == low(ini) or nfc(n) == ini]
+    if exact:
+        return exact[0]
+    if re.search(r"[가-힣]", ini):
+        rom = low(Romanizer(ini).romanize())
+        hits = [n for n in names if rom and low(n).startswith(rom)]
+    else:
+        def fits(n):
+            n, i = low(n), low(ini)
+            if not i or not n.startswith(i[0]):
+                return False
+            pos = 1
+            for ch in i[1:]:
+                pos = n.find(ch, pos) + 1
+                if not pos:
+                    return False
+            return True
+        hits = [n for n in names if fits(n)]
+    return hits[0] if len(hits) == 1 else None
+
+
 def line_singers(line: list[tuple[str, str | None]], colors: dict[str, str]) -> dict:
     """uma linha do bloco em Hangul: os trechos com quem canta cada um ("todos" sem cor) e as iniciais de quem canta junto"""
     by_color = {}
@@ -129,15 +157,18 @@ def line_singers(line: list[tuple[str, str | None]], colors: dict[str, str]) -> 
     text = "".join(t for t, _ in line)
     m = INITIALS.match(text)
     iniciais = [x.strip() for x in m.group(1).split("/")] if m else []
+    # quem canta junto, pelas iniciais; texto sem cor nessa linha é deles, não de todos
+    juntos = [initial_member(x, colors) for x in iniciais]
+    juntos = juntos if juntos and all(juntos) else []
     parts, skip = [], len(m.group(0)) if m else 0
     for t, c in line:
         if skip:
             cut = min(skip, len(t)); t, skip = t[cut:], skip - cut
         if not t.strip():
             continue
-        quem = by_color.get(c, ["?"]) if c else ["todos"]
+        quem = by_color.get(c, ["?"]) if c else (juntos or ["todos"])
         parts.append({"texto": t.strip(), "quem": quem, "cor": c, "adlib": bool(re.fullmatch(r"\(.*\)", t.strip()))})
-    return {"texto": re.sub(r"\s+", " ", text[len(m.group(0)):] if m else text).strip(), "trechos": parts, "juntos": iniciais}
+    return {"texto": re.sub(r"\s+", " ", text[len(m.group(0)):] if m else text).strip(), "trechos": parts, "juntos": iniciais, "juntos_membros": juntos}
 
 
 def import_post(post_id: int) -> dict:
