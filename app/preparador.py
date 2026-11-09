@@ -275,7 +275,40 @@ def fetch_pasted(p: dict):
     return out
 
 
+def make_member_mode(p: dict) -> tuple[str, str | None]:
+    """3.17: o "Seja um membro": o áudio sem a voz do membro (conferido: estalo, a voz some, as outras ficam) e o vídeo
+    do modo, num processo à parte (a separação usa a GPU); o vídeo vai para a nuvem ao lado dos outros"""
+    slug, membro = p["slug"], p["tipo"].split(":", 1)[1]
+    folder = config.SONGS / slug
+    if not (folder / "vocals.flac").exists() or not (folder / "song.json").exists():
+        return "erro", "a música não está pronta neste computador"
+    _stage(p, "vídeo")
+    exe, flags = python_exe()
+    r = subprocess.run([exe, "-m", "app.seja", str(folder), membro, "--video"], capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", creationflags=flags, cwd=config.ROOT)
+    linhas = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
+    conf = next((x for x in linhas if "passou" in x), None)
+    if r.returncode or not conf:
+        return "erro", (r.stderr.strip().splitlines() or ["o modo não saiu"])[-1][:300]
+    if not conf["passou"]:
+        return "erro", f"o áudio do modo não passou: estalo {conf['estalo_db']} dB, sobra da voz {conf['fantasma_db']} dB"
+    video = folder / f"video-seja-{membro}.mp4"
+    with open(video, "rb") as fh:
+        _put(f"musicas/{slug}/{video.name}", fh)
+    if _size_online(f"musicas/{slug}/{video.name}") != video.stat().st_size:
+        return "erro", "o vídeo do modo não chegou inteiro"
+    return "pronta", None
+
+
 def prepare(p: dict) -> tuple[str, str | None]:
+    if str(p.get("tipo") or "").startswith("seja:") and p.get("slug"):
+        _awake(True)
+        try:
+            estado, motivo = make_member_mode(p)
+        finally:
+            _awake(False)
+        _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": estado, "slug": p["slug"], "motivo": motivo})
+        return estado, motivo
     stop = threading.Event()
     threading.Thread(target=_keep_signaling, args=(stop,), daemon=True).start()
     _awake(True)

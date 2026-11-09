@@ -62,7 +62,7 @@
       <div class="times"><span id="agora">0:00</span><span id="total">0:00</span></div>
       <div class="prow"><button class="pp" id="pp" aria-label="Tocar"></button></div>
       <div class="togs"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button><button class="tog" data-salvar>📲 Salvar</button>
-        <button class="tog" id="estranho" style="grid-column:1 / -1">🤔 Tá estranho</button></div>
+        <button class="tog" id="estranho">🤔 Tá estranho</button><a class="tog" id="seja" href="#" style="text-align:center;text-decoration:none">⭐ Seja um membro</a></div>
       <div class="treino"><div class="vel" role="group" aria-label="Velocidade"><button data-vel="1" aria-pressed="true">100%</button><button data-vel="0.9" aria-pressed="false">90%</button><button data-vel="0.75" aria-pressed="false">75%</button></div>
         <button class="tog" id="trecho" aria-pressed="false">🔁 Repetir trecho</button></div>
     </div>
@@ -84,8 +84,11 @@
     // 2.9: a voz guia é outro vídeo (o instrumental com ~20% da voz); o celular toca sempre um arquivo só
     const arquivo = (guia) => `/files/musicas/${slug}/${guia ? "video-comvoz" : "video-karaoke"}.mp4`;
     let guia = q.get("v") === "comvoz";
+    // 3.17: o vídeo do "Seja um membro" (v=seja-<membro>): sem a voz guia, que é outro vídeo
+    const seja = /^seja-[a-z0-9-]+$/.test(q.get("v") ?? "") ? q.get("v") : null;
     try { if (!q.has("v")) guia = localStorage.getItem("vozGuia") === "1"; } catch {}
-    v.src = arquivo(guia);
+    v.src = seja ? `/files/musicas/${slug}/video-${seja}.mp4` : arquivo(guia);
+    if (seja) $("guia").hidden = true;
     $("guia").setAttribute("aria-pressed", String(guia));
     // 2.17: música quase pronta: o convite aparece só no fim, depois de cantar (nunca antes)
     $("conferir-ir").href = `/conferir?musica=${encodeURIComponent(slug)}`;
@@ -96,6 +99,7 @@
     $("mais").href = `/ajustes?musica=${encodeURIComponent(slug)}`;
     // 7.1: gravar o cover desta música
     $("cover").href = `/gravar?musica=${encodeURIComponent(slug)}`;
+    $("seja").href = `/seja?musica=${encodeURIComponent(slug)}`;
     // o nome da música, do song.json que já está na nuvem
     fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => {
       if (!s) return;

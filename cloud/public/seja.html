@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* 3.17: "Seja um membro": ela escolhe o membro (a bias já vem marcada), o PC faz o vídeo sem a voz dele, e ela canta
+       no lugar dele */
+    #membros { display: flex; flex-direction: column; gap: 10px; }
+    .membro { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; }
+    .membro i { width: 64px; height: 64px; border-radius: 50%; border: 4px solid var(--c); background: var(--c) center / cover no-repeat;
+      display: grid; place-items: center; font: 900 26px Nunito, sans-serif; color: #fff; font-style: normal; }
+    .membro b { font-size: 18px; color: var(--c); min-width: 0; }
+    .membro small { display: block; color: var(--gold); font-weight: 900; }
+    .membro .btn { padding: 10px 14px; min-height: 0; font-size: 15px; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+      <div style="min-width:0"><div class="brand">⭐ SEJA UM MEMBRO</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <p class="muted" id="ajuda">Escolhe um membro: a voz dele some só nas partes dele, e é a sua vez de cantar. ✨</p>
+    <section class="card" style="gap:12px"><div id="membros"></div></section>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const slug = new URLSearchParams(location.search).get("musica");
+    const base = `/files/musicas/${encodeURIComponent(slug)}`;
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 3200); };
+    const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
+    $("voltar").href = `/video?musica=${encodeURIComponent(slug)}`;
+    const S = (window.seja = { song: null, bias: null, prontos: {}, fazendo: new Set() });
+
+    function desenhar() {
+      const ms = [...S.song.members].sort((a, b) => (b.id === S.bias) - (a.id === S.bias));   // a bias primeiro
+      $("membros").innerHTML = ms.map((m) => `
+        <div class="membro" data-membro="${esc(m.id)}" style="--c:${esc(m.color)}">
+          <i style="background-image:${m.photo ? `url('${esc(`${base}/${m.photo}`)}')` : "none"}">${m.photo ? "" : esc(m.name[0] ?? "")}</i>
+          <b>${esc(m.name)}${m.id === S.bias ? "<small>★ sua bias</small>" : ""}</b>
+          ${S.prontos[m.id] ? `<a class="btn" data-cantar href="/video?musica=${encodeURIComponent(slug)}&v=seja-${encodeURIComponent(m.id)}">▶ Cantar</a>`
+            : S.fazendo.has(m.id) ? `<span class="muted" data-fazendo>Fazendo… ✨</span>`
+            : `<button class="btn soft" data-fazer="${esc(m.id)}">Fazer o vídeo</button>`}
+        </div>`).join("");
+    }
+    async function carregar() {
+      S.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
+      $("titulo").textContent = `${S.song.title} · ${S.song.artist}`;
+      if (!S.song.members?.length) { $("ajuda").textContent = "Essa música ainda não sabe quem canta cada parte. Dá para marcar nos Ajustes (🎮 Adivinha quem canta!)."; return; }
+      const [perfil, lista] = await Promise.all([
+        fetch(`/api/grupos/${grupoSlug(S.song.artist)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch("/api/musicas", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ pedidos: [] })),
+      ]);
+      S.bias = perfil?.bias ?? null;
+      for (const p of lista.pedidos ?? []) if (p.tipo?.startsWith("seja:") && p.titulo === S.song.title && ["esperando", "preparando"].includes(p.estado)) S.fazendo.add(p.tipo.slice(5));
+      await Promise.all(S.song.members.map(async (m) => {
+        S.prontos[m.id] = (await fetch(`${base}/video-seja-${encodeURIComponent(m.id)}.mp4`, { method: "HEAD", cache: "no-store" }).catch(() => ({}))).ok;
+      }));
+      desenhar();
+    }
+    $("membros").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-fazer]");
+      if (!b) return;
+      try {
+        const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/seja`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ membro: b.dataset.fazer }) });
+        if (!r.ok) throw new Error(r.status);
+        S.fazendo.add(b.dataset.fazer); desenhar();
+        toast("Fica pronto em instantes ✨ — volta aqui pra cantar");
+      } catch { toast(navigator.onLine ? "Não consegui pedir agora 😢" : "Sem internet 📶"); }
+    });
+    S.pronto = carregar();
+  </script>
+</body>
+</html>

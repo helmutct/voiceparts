@@ -545,6 +545,18 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (!m.limpa) return Response.json({ ok: true, pronta: true });
     return Response.json({ ok: true, pedido: await refazer(env, trazer[1], m, "refazer") });
   }
+  // 3.17: o "Seja um membro": ela escolhe o membro; o PC faz o áudio sem a voz dele e o vídeo do modo
+  const seja = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/seja$/);
+  if (seja && request.method === "POST") {
+    const membro = text((await body(request))?.membro, 60);
+    const m = await env.DB.prepare("select titulo, artista, itunes_id, capa from musicas where slug = ?").bind(seja[1])
+      .first<{ titulo: string; artista: string; itunes_id: number | null; capa: string | null }>();
+    const s = await env.FILES.get(`musicas/${seja[1]}/song.json`);
+    if (!m || !s) return notFound();
+    const song = (await s.json()) as { members?: { id: string }[] };
+    if (!membro || !song.members?.some((x) => x.id === membro)) return bad("não é um membro desta música");
+    return Response.json({ ok: true, pedido: await refazer(env, seja[1], m, `seja:${membro}`) });
+  }
   // 8.1: quanto da nuvem grátis (10 GB do R2) está em uso
   if (path === "/api/espaco" && request.method === "GET") {
     let usado = 0, arquivos = 0, cursor: string | undefined;
