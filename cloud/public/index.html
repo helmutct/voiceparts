@@ -52,15 +52,17 @@
       defeito: ["Essa está difícil 😢 — já avisei o papai", "Deu um problema do meu lado. O papai vai olhar."],
       outro: ["Essa ainda não deu certo 😢", "Dá pra procurar outra versão da música."],
     };
-    // 2.6: o tempo que falta, pela fração da etapa (~8 min por música, medido na 2.2)
-    const falta = (p) => `Ficando pronta… ~${Math.max(1, Math.round(8 * (1 - (p.progresso || 0))))} min`;
+    // 2.6: o tempo que falta, pela fração da etapa e pelo total medido de cada tipo de pedido (09/11/2026, neste PC):
+    // música nova ~18 min (baixar, separar a voz, acertar o tempo, dois vídeos), refazer uma já baixada ~10, "Seja um membro" ~7
+    const total = (p) => (String(p.tipo || "").startsWith("seja:") ? 7 : ["ajuste", "refazer"].includes(p.tipo) ? 10 : 18);
+    const falta = (p) => `Ficando pronta… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
     const ESTADO = {
       // 2.21: uma tentativa que voltou para a fila (serviço fora do ar) continua "Ficando pronta" para ela
-      esperando: (pc, p) => (!pc ? OFF : p.tentativas ? "Ficando pronta… ~8 min" : "Na fila… já começa"),
+      esperando: (pc, p) => (!pc ? OFF : p.tentativas ? falta(p) : "Na fila… já começa"),
       preparando: (pc, p) => (pc ? falta(p) : OFF),
       // 2.23: cada "não dá" com a frase do motivo (o código vem do PC; nunca o texto técnico)
       "não dá": (pc, p) => (NAO_DA[p.codigo] || NAO_DA.outro)[0],
-      "tentar depois": (pc) => (pc ? "Ficando pronta… ~8 min" : OFF),
+      "tentar depois": (pc, p) => (pc ? falta(p) : OFF),
       erro: () => "Essa está difícil 😢 — já avisei o papai",
     };
     // sem internet (ou a nuvem não respondeu): a última lista fica na tela, com o aviso

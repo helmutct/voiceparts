@@ -32,10 +32,11 @@ SIGNAL_S = 30
 IDLE_S = 30
 CAN_SING = ("pronta", "quase pronta")
 # o que o app mostra enquanto prepara: a etapa que vem depois da que acabou, e quanto do tempo já passou
-# (as frações saem das rodadas da AKMU e da Gyubin com vídeo, 07/11/2026: ~8 min, quase 2/3 no vídeo)
-STAGES = {"início": ("Baixando a música…", 0.0), "áudio": ("Procurando a letra…", 0.05), "letra": ("Tirando a voz da música…", 0.06),
-          "separação": ("Acertando o tempo da letra…", 0.13), "sincronia": ("Conferindo a letra na tela…", 0.23),
-          "tela": ("Fazendo o vídeo…", 0.4), "vídeo": ("Quase lá…", 0.97)}
+# (as frações saem de uma música nova com vídeo, medida etapa por etapa em 09/11/2026: baixar 0,5 min, letra 0,6,
+# separar a voz 2,1, sincronia 2,1, tela 1,8, os dois vídeos ~7: ~14 min; as de 07/11 eram de músicas já baixadas)
+STAGES = {"início": ("Baixando a música…", 0.0), "áudio": ("Procurando a letra…", 0.03), "letra": ("Tirando a voz da música…", 0.08),
+          "separação": ("Acertando o tempo da letra…", 0.23), "sincronia": ("Conferindo a letra na tela…", 0.38),
+          "tela": ("Fazendo o vídeo…", 0.5), "vídeo": ("Quase lá…", 0.97)}
 # 1.54: ~13 músicas novas seguidas em ~1 hora fizeram o YouTube pedir "não sou um robô"; com 5 min entre as que
 # pedem algo a ele, são 12 por hora. Música já preparada não pede nada e não espera
 YOUTUBE_GAP_S = 5 * 60
