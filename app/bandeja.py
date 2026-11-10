@@ -92,6 +92,8 @@ def main():
                         pystray.MenuItem("Sair", quit_))
     def ready(icon):
         icon.visible = True
+        # o "já avisei o papai" do app passa a ser verdade: uma música que não deu aparece aqui
+        preparador.AVISO_PAPAI = lambda texto: icon.notify(texto, "VOICEPARTS ON STAGE")
         print(f"ícone perto do relógio (processo {os.getpid()}, {os.path.basename(sys.executable)})", flush=True)
 
     pystray.Icon("voiceparts-on-stage", _image(), "VOICEPARTS ON STAGE", menu).run(setup=ready)

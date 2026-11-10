@@ -52,3 +52,12 @@ def test_temporarios_e_modelos_ficam_na_pasta_do_projeto():
     assert os.environ["TEMP"].lower().startswith(root) and os.environ["TMP"].lower().startswith(root)
     assert os.environ["HF_HOME"].lower().startswith(root)
     assert tempfile.gettempdir().lower().startswith(root)
+
+
+def test_render_que_cai_e_do_computador_naquele_momento():
+    """09/11/2026: o navegador do render caiu no quadro 4316 e a música virou "erro" para sempre; é falha do momento"""
+    import subprocess
+    caiu = subprocess.CalledProcessError(1, ["npx", "remotion", "render"], stderr=b"The browser crashed while rendering frame 4316, retrying\nError: Protocol error (Page.bringToFront): Session closed.")
+    assert resources.out_of_memory(caiu)
+    defeito = subprocess.CalledProcessError(1, ["npx", "remotion", "render"], stderr=b"TypeError: Cannot read properties of undefined (reading 'lines')")
+    assert not resources.out_of_memory(defeito)

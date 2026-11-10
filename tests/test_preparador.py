@@ -364,3 +364,18 @@ def test_gravacao_vira_cover_na_nuvem_ou_volta_com_o_motivo(monkeypatch, tmp_pat
     assert put == [("gravacoes/grupo-musica/1-video-cover.mp4", b"cover")]
     assert posted == [("/api/pc/gravacoes/7/montada", {"cover": "gravacoes/grupo-musica/1-video-cover.mp4"}),
                       ("/api/pc/gravacoes/8/montada", {"erro": "a música não está pronta neste computador"})]
+
+
+def test_erro_de_verdade_avisa_o_papai(monkeypatch):
+    """o app diz "já avisei o papai": uma música que dá erro chama o aviso da bandeja"""
+    avisos, posts = [], []
+    monkeypatch.setattr(preparador, "AVISO_PAPAI", avisos.append)
+    monkeypatch.setattr(preparador, "_post_until_sent", lambda path, body: posts.append(body))
+    monkeypatch.setattr(preparador, "_stage", lambda *a: None)
+    monkeypatch.setattr(preparador, "_awake", lambda on: None)
+    monkeypatch.setattr(preparador, "_keep_signaling", lambda stop: None)
+    monkeypatch.setattr(preparador, "run_isolated", lambda *a, **k: {"situacao": "erro", "erro": {"tipo": "TypeError", "detalhe": "x"}, "slug": "a-b"})
+    monkeypatch.setattr(preparador, "_remember", lambda *a: None)
+    estado, _ = preparador.prepare({"id": 9, "artista": "Grupo", "titulo": "Música", "itunes_id": 1, "tipo": "musica"})
+    assert estado == "erro" and posts[-1]["estado"] == "erro"
+    assert len(avisos) == 1 and avisos[0].startswith("Grupo — Música: não deu")

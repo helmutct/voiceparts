@@ -59,6 +59,15 @@ def check() -> None:
         raise net.Unavailable("sem folga no computador: " + "; ".join(bad))
 
 
+# o navegador do render (Remotion) que cai no meio, quase sempre por falta de memória (09/11/2026: a "Bring Me to Life"
+# caiu no quadro 4316, e o mesmo render passou de novo logo depois)
+RENDER_CAIU = ("browser crashed", "target closed", "session closed", "while setting up the headless browser", "enomem", "out of memory")
+
+
 def out_of_memory(e: BaseException) -> bool:
-    """falha de memória ou da placa: é do computador naquele momento, não da música nem um defeito do programa"""
-    return isinstance(e, MemoryError) or type(e).__name__ in ("AcceleratorError", "OutOfMemoryError") or "CUDA error" in str(e)
+    """falha de memória ou da placa, ou o render que caiu no meio: é do computador naquele momento, não da música nem um
+    defeito do programa (a música volta para a fila e tenta de novo sozinha)"""
+    saida = getattr(e, "stderr", None) or b""
+    texto = (str(e) + (saida.decode("utf-8", "replace") if isinstance(saida, bytes) else str(saida))).lower()
+    return (isinstance(e, MemoryError) or type(e).__name__ in ("AcceleratorError", "OutOfMemoryError") or "cuda error" in texto
+            or any(x in texto for x in RENDER_CAIU))

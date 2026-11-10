@@ -308,6 +308,8 @@ def prepare(p: dict) -> tuple[str, str | None]:
             estado, motivo = make_member_mode(p)
         finally:
             _awake(False)
+        if estado == "erro":
+            _avisar_papai(p, motivo)
         _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": estado, "slug": p["slug"], "motivo": motivo})
         return estado, motivo
     stop = threading.Event()
@@ -367,6 +369,8 @@ def prepare(p: dict) -> tuple[str, str | None]:
             estado, motivo = "erro", f"envio: {e}"
             _remember(p, rep, "envio", motivo)
     body = {"estado": estado, "slug": slug, "motivo": motivo}
+    if estado == "erro":
+        _avisar_papai(p, motivo)
     if estado == "não dá":
         # 2.23: o motivo em linguagem dela (o app mostra a frase e a saída)
         body["codigo"] = motivo_code(rep)
@@ -375,6 +379,21 @@ def prepare(p: dict) -> tuple[str, str | None]:
 
 
 motivo_code = motivo.code
+
+
+# o aviso ao papai de verdade (09/11/2026: o app dizia "já avisei o papai" e ninguém avisava): a bandeja liga aqui o
+# aviso do ícone perto do relógio; sem bandeja (linha de comando), só o registro
+AVISO_PAPAI = None
+
+
+def _avisar_papai(p: dict, motivo: str | None) -> None:
+    texto = f"{p.get('artista')} — {p.get('titulo')}: não deu ({(motivo or 'sem motivo')[:120]}). Veja a /papai."
+    print(f"AVISO AO PAPAI: {texto}", flush=True)
+    if AVISO_PAPAI:
+        try:
+            AVISO_PAPAI(texto)
+        except Exception as e:   # o aviso nunca derruba a fila
+            print(f"aviso ao papai não saiu: {e}", flush=True)
 
 
 def _remember(p: dict, rep: dict, kind: str, detail: str) -> None:
