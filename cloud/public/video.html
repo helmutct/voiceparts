@@ -38,8 +38,6 @@
     .ptop .title { flex: 1; min-width: 0; text-align: center; font-weight: 900; font-size: 16px; color: var(--text); text-shadow: 0 1px 6px #000;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pbottom { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: rgba(16, 11, 31, .82); }
-    /* no computador, a barra com a largura de um player, centralizada (esticada pela tela toda, cobria metade do vídeo) */
-    @media (min-width: 760px) { .pbottom { width: 100%; max-width: 640px; align-self: center; } }
     .times { display: flex; justify-content: space-between; font-weight: 800; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .seek { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); background: none; }
     .prow { display: flex; justify-content: center; }
@@ -138,8 +136,13 @@
     }
     // no computador (como YouTube e Netflix): o mouse no terço de baixo traz a barra; com o mouse em cima dela, ela fica;
     // fora dela, some 3 s depois do último movimento; o mouse saindo da janela a esconde logo
+    // só movimento de verdade: com o mouse parado, o Chrome dispara "movimentos" falsos quando algo muda embaixo dele (o
+    // tempo e a linha de progresso mudam o tempo todo), e cada um reabria o prazo: a barra nunca sumia (10/11/2026)
+    let mouseX = -1, mouseY = -1;
     document.addEventListener("pointermove", (e) => {
       if (e.pointerType !== "mouse") return;
+      if (e.clientX === mouseX && e.clientY === mouseY) return;
+      mouseX = e.clientX; mouseY = e.clientY;
       mouseNaBarra = !!e.target.closest?.(".pbottom") && !$("ctrls").classList.contains("hide");
       if (!$("ctrls").classList.contains("hide") || e.clientY > innerHeight * 2 / 3) mostrar();
     });

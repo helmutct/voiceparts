@@ -65,8 +65,14 @@ await page.evaluate(() => document.getElementById("v").pause()); await wait(300)
 check(!(await escondido(page)), "computador: pausada, a barra aparece e fica");
 await page.mouse.click(120, 200); await wait(500);
 check(!(await page.evaluate(() => document.getElementById("v").paused)), "computador: pausada, clicar na área vazia toca a música");
-const largura = await page.$eval(".pbottom", (e) => e.getBoundingClientRect().width);
-check(largura <= 640, `computador: a barra tem a largura de um player (${Math.round(largura)} px), não a tela toda`);
+// com o mouse parado fora da barra, o Chrome dispara "movimentos" falsos quando algo muda embaixo dele: eles não seguram
+// a barra (10/11/2026: no Chrome de verdade, a barra nunca sumia)
+await page.mouse.move(683, 700); await wait(300);
+await page.mouse.move(120, 200); await wait(200);
+await page.evaluate(() => { window.__falsos = setInterval(() => document.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", clientX: 120, clientY: 200, bubbles: true })), 250); });
+await wait(3800);
+check(await escondido(page), "computador: com o mouse parado fora da barra, os movimentos falsos do Chrome não a seguram");
+await page.evaluate(() => clearInterval(window.__falsos));
 await page.close();
 
 // celular (o toque primeiro: depois dos toques simulados pelo protocolo, o toque do puppeteer não chega à página)
