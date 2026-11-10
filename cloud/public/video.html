@@ -125,19 +125,18 @@
     const mmss = (t) => (isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "0:00");
     let hideTimer = 0, arrastando = false;
     // os botões somem 3 s depois de tocar; um toque na tela traz de volta
-    let mouseNoMenu = false;
     function mostrar() {
       $("ctrls").classList.remove("hide");
       clearTimeout(hideTimer);
-      // com o mouse em cima do menu (computador), ele não some
-      if (!v.paused && !mouseNoMenu) hideTimer = setTimeout(() => $("ctrls").classList.add("hide"), 3000);
+      if (!v.paused) hideTimer = setTimeout(() => $("ctrls").classList.add("hide"), 3000);
     }
-    // no computador: o mouse no terço de baixo da tela traz o menu (é onde ele fica)
+    // no computador: o mouse no terço de baixo da tela traz o menu (é onde ele fica); com o menu aberto, mexer o mouse em
+    // qualquer lugar o mantém, e 3 s com o mouse parado o escondem, esteja onde estiver (10/11/2026: travar o menu com o
+    // mouse em cima deixava ele aberto para sempre, porque no computador o menu ocupa a metade de baixo da tela)
     document.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "mouse" && e.clientY > innerHeight * 2 / 3) mostrar();
+      if (e.pointerType !== "mouse") return;
+      if (!$("ctrls").classList.contains("hide") || e.clientY > innerHeight * 2 / 3) mostrar();
     });
-    document.querySelector(".pbottom").addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { mouseNoMenu = true; mostrar(); } });
-    document.querySelector(".pbottom").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { mouseNoMenu = false; mostrar(); } });
     // no celular: além do toque na tela, deslizar o dedo para cima traz o menu
     let dedoY = null;
     document.addEventListener("touchstart", (e) => { dedoY = e.touches[0]?.clientY ?? null; }, { passive: true });

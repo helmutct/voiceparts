@@ -1,6 +1,6 @@
 // Conferência do menu do player (10/11/2026), no app no ar, num Chrome sem janela: tocando, o menu de baixo some em 3 s.
-// No computador, o mouse no terço de baixo da tela traz o menu, e com o mouse em cima dele o menu não some; saindo,
-// some de novo. No celular, deslizar o dedo para cima traz o menu (e o toque na tela, como antes).
+// No computador, o mouse no terço de baixo da tela traz o menu; mexendo o mouse, ele fica; com o mouse parado 3 s,
+// some, esteja onde estiver. No celular, deslizar o dedo para cima traz o menu (e o toque na tela, como antes).
 // Com o menu escondido, a linha do progresso fica na borda de baixo (e o puxador, no celular), e a dica aparece na primeira vez.
 // Uso: node check/menu.mjs <url> <slug>
 import { readdirSync, statSync } from "node:fs";
@@ -44,10 +44,14 @@ check(await escondido(page), "computador: o mouse no meio da tela não traz o me
 await page.mouse.move(683, 700); await wait(300);
 check(!(await escondido(page)), "computador: o mouse embaixo traz o menu");
 const caixa = await page.$eval(".pbottom", (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-await page.mouse.move(caixa.x, caixa.y); await wait(4000);
-check(!(await escondido(page)), "computador: com o mouse em cima do menu, ele não some (4 s)");
-await page.mouse.move(683, 100); await wait(3600);
-check(await escondido(page), "computador: o mouse saiu do menu, e ele some de novo");
+// mexendo o mouse em cima do menu, ele fica
+for (let k = 0; k < 8; k++) { await page.mouse.move(caixa.x + (k % 2 ? 20 : -20), caixa.y); await wait(500); }
+check(!(await escondido(page)), "computador: mexendo o mouse em cima do menu, ele fica (4 s)");
+// parado em cima do menu, some em 3 s (10/11/2026: antes travava aberto, tampando o vídeo)
+await wait(3600);
+check(await escondido(page), "computador: com o mouse parado, mesmo em cima do menu, ele some em 3 s");
+await page.mouse.move(683, 100); await wait(500);
+check(await escondido(page), "computador: mexer o mouse em cima, com o menu escondido, não traz o menu");
 await page.close();
 
 // celular (o toque primeiro: depois dos toques simulados pelo protocolo, o toque do puppeteer não chega à página)
