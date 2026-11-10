@@ -24,6 +24,16 @@
     .layer { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; transition: opacity .25s;
       padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
     .layer.hide { opacity: 0; pointer-events: none; }
+    /* com o menu escondido, uma referência de que ele existe (como o YouTube no celular): a linha fina do progresso na
+       borda de baixo e, no celular, o puxador acima dela; a dica aparece só na primeira vez */
+    .refmenu { position: fixed; left: 0; right: 0; bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); opacity: 0; transition: opacity .25s;
+      pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .refmenu.on { opacity: 1; }
+    .refmenu .puxador { width: 44px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .55); }
+    .refmenu .linha { align-self: stretch; height: 4px; background: rgba(255, 255, 255, .2); }
+    .refmenu .linha i { display: block; height: 100%; width: 0; background: var(--accent); }
+    .refmenu .dica { font-weight: 800; font-size: 16px; color: var(--text); background: rgba(16, 11, 31, .82); padding: 8px 14px; border-radius: 999px; }
+    @media (hover: hover) and (pointer: fine) { .refmenu .puxador { display: none; } }
     .ptop { display: flex; align-items: center; gap: 10px; }
     .ptop .title { flex: 1; min-width: 0; text-align: center; font-weight: 900; font-size: 16px; color: var(--text); text-shadow: 0 1px 6px #000;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -55,6 +65,7 @@
 </head>
 <body>
   <video id="v" playsinline preload="auto"></video>
+  <div class="refmenu" id="mini" aria-hidden="true"><span class="dica" id="dica" hidden></span><span class="puxador"></span><div class="linha"><i id="mini-prog"></i></div></div>
   <div class="layer" id="ctrls">
     <div class="ptop"><a class="back" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div><a class="back" id="mais" href="#" aria-label="Ajustes da música" style="display:grid;place-items:center;text-decoration:none;font-size:22px">⋯</a></div>
     <div class="pbottom">
@@ -114,11 +125,27 @@
     const mmss = (t) => (isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "0:00");
     let hideTimer = 0, arrastando = false;
     // os botões somem 3 s depois de tocar; um toque na tela traz de volta
+    let mouseNoMenu = false;
     function mostrar() {
       $("ctrls").classList.remove("hide");
       clearTimeout(hideTimer);
-      if (!v.paused) hideTimer = setTimeout(() => $("ctrls").classList.add("hide"), 3000);
+      // com o mouse em cima do menu (computador), ele não some
+      if (!v.paused && !mouseNoMenu) hideTimer = setTimeout(() => $("ctrls").classList.add("hide"), 3000);
     }
+    // no computador: o mouse no terço de baixo da tela traz o menu (é onde ele fica)
+    document.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" && e.clientY > innerHeight * 2 / 3) mostrar();
+    });
+    document.querySelector(".pbottom").addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { mouseNoMenu = true; mostrar(); } });
+    document.querySelector(".pbottom").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { mouseNoMenu = false; mostrar(); } });
+    // no celular: além do toque na tela, deslizar o dedo para cima traz o menu
+    let dedoY = null;
+    document.addEventListener("touchstart", (e) => { dedoY = e.touches[0]?.clientY ?? null; }, { passive: true });
+    document.addEventListener("touchend", (e) => {
+      const fim = e.changedTouches[0]?.clientY;
+      if (dedoY !== null && fim !== undefined && dedoY - fim > 40) mostrar();
+      dedoY = null;
+    }, { passive: true });
     function estado() {
       $("pp").innerHTML = v.paused ? PLAY : PAUSE;
       $("pp").setAttribute("aria-label", v.paused ? "Tocar" : "Pausar");
@@ -135,6 +162,21 @@
     v.addEventListener("play", () => fetch("/api/tocou", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ slug }) }).catch(() => {}), { once: true });
     v.addEventListener("loadedmetadata", () => ($("total").textContent = mmss(v.duration)));
+    // a referência do menu escondido: aparece quando ele some; a dica, só na primeira vez (guardada no aparelho)
+    const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
+    new MutationObserver(() => {
+      const escondido = $("ctrls").classList.contains("hide");
+      $("mini").classList.toggle("on", escondido);
+      let viu = true;
+      try { viu = localStorage.getItem("dicaMenu") === "1"; } catch {}
+      if (escondido && !viu) {
+        $("dica").textContent = mouse ? "Passe o mouse aqui embaixo para ver os botões" : "Toque na tela para ver os botões";
+        $("dica").hidden = false;
+        try { localStorage.setItem("dicaMenu", "1"); } catch {}
+        setTimeout(() => ($("dica").hidden = true), 4000);
+      }
+    }).observe($("ctrls"), { attributes: true, attributeFilter: ["class"] });
+    v.addEventListener("timeupdate", () => { if (v.duration) $("mini-prog").style.width = `${(v.currentTime / v.duration) * 100}%`; });
     v.addEventListener("timeupdate", () => {
       if (!arrastando && v.duration) $("seek").value = Math.round((v.currentTime / v.duration) * 1000);
       $("agora").textContent = mmss(v.currentTime);

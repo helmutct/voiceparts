@@ -1,0 +1,70 @@
+// Conferência do menu do player (10/11/2026), no app no ar, num Chrome sem janela: tocando, o menu de baixo some em 3 s.
+// No computador, o mouse no terço de baixo da tela traz o menu, e com o mouse em cima dele o menu não some; saindo,
+// some de novo. No celular, deslizar o dedo para cima traz o menu (e o toque na tela, como antes).
+// Com o menu escondido, a linha do progresso fica na borda de baixo (e o puxador, no celular), e a dica aparece na primeira vez.
+// Uso: node check/menu.mjs <url> <slug>
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import puppeteer from "puppeteer-core";
+
+const [BASE, SLUG] = process.argv.slice(2);
+const chrome = () => {
+  const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+  return walk("node_modules/.remotion/chrome-headless-shell").find((f) => /chrome-headless-shell(\.exe)?$/.test(f));
+};
+const browser = await puppeteer.launch({ executablePath: chrome(), args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"] });
+const fails = [];
+const check = (ok, what) => { console.log(`${ok ? "ok " : "FALHOU"} ${what}`); if (!ok) fails.push(what); };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const escondido = (page) => page.$eval("#ctrls", (c) => c.classList.contains("hide"));
+
+async function abrir(tela) {
+  // cada aparelho num navegador limpo (a dica da primeira vez fica guardada no aparelho)
+  const page = await (await browser.createBrowserContext()).newPage();
+  await page.setViewport(tela);
+  await page.setCookie({ name: "aos", value: process.env.APP_ACCESS_KEY, domain: new URL(BASE).hostname, secure: true, httpOnly: true });
+  page.on("pageerror", (e) => fails.push(`erro na página: ${e.message}`));
+  await page.goto(`${BASE}/video?musica=${SLUG}&v=karaoke`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.getElementById("v").readyState >= 2, { timeout: 60000 });
+  await page.evaluate(() => document.getElementById("v").play());
+  await wait(4000);
+  return page;
+}
+
+// computador
+let page = await abrir({ width: 1366, height: 768 });
+check(await escondido(page), "computador: tocando, o menu some");
+check(await page.$eval("#mini", (m) => m.classList.contains("on") && getComputedStyle(m.querySelector(".puxador")).display === "none"),
+  "computador: com o menu escondido, fica a linha do progresso (sem o puxador, que é de dedo)");
+check(await page.$eval("#dica", (d) => !d.hidden && d.textContent.includes("mouse")), "computador: na primeira vez, a dica \"Passe o mouse aqui embaixo\"");
+const prog = await page.$eval("#mini-prog", (i) => parseFloat(i.style.width));
+check(prog > 0, `computador: a linha mostra o progresso (${prog.toFixed(1)}%)`);
+await page.mouse.move(683, 300); await wait(300);
+check(await escondido(page), "computador: o mouse no meio da tela não traz o menu");
+await page.mouse.move(683, 700); await wait(300);
+check(!(await escondido(page)), "computador: o mouse embaixo traz o menu");
+const caixa = await page.$eval(".pbottom", (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+await page.mouse.move(caixa.x, caixa.y); await wait(4000);
+check(!(await escondido(page)), "computador: com o mouse em cima do menu, ele não some (4 s)");
+await page.mouse.move(683, 100); await wait(3600);
+check(await escondido(page), "computador: o mouse saiu do menu, e ele some de novo");
+await page.close();
+
+// celular (o toque primeiro: depois dos toques simulados pelo protocolo, o toque do puppeteer não chega à página)
+page = await abrir({ width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+check(await escondido(page), "celular: tocando, o menu some");
+check(await page.$eval("#mini", (m) => m.classList.contains("on") && getComputedStyle(m.querySelector(".puxador")).display !== "none"),
+  "celular: com o menu escondido, ficam a linha do progresso e o puxador");
+check(await page.$eval("#dica", (d) => !d.hidden && d.textContent.includes("Toque na tela")), "celular: na primeira vez, a dica \"Toque na tela para ver os botões\"");
+await page.touchscreen.tap(195, 300); await wait(300);
+check(!(await escondido(page)) && !(await page.$eval("#mini", (m) => m.classList.contains("on"))), "celular: o toque na tela traz o menu (e a referência sai)");
+await wait(3600);
+const cdp = await page.createCDPSession();
+const toque = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: 195, y }] });
+await toque("touchStart", 700); await toque("touchMove", 600); await toque("touchMove", 500); await toque("touchEnd"); await wait(300);
+check(!(await escondido(page)), "celular: deslizar o dedo para cima traz o menu");
+await wait(3600);
+check(await escondido(page), "celular: e ele some de novo depois de 3 s");
+await browser.close();
+console.log(fails.length ? `\n${fails.length} problema(s): ${fails.join(" | ")}` : "\ntudo certo");
+process.exit(fails.length ? 1 : 0);
