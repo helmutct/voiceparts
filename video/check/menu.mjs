@@ -69,7 +69,8 @@ check(!(await page.evaluate(() => document.getElementById("v").paused)), "comput
 // a barra (10/11/2026: no Chrome de verdade, a barra nunca sumia)
 await page.mouse.move(683, 700); await wait(300);
 await page.mouse.move(120, 200); await wait(200);
-await page.evaluate(() => { window.__falsos = setInterval(() => document.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", clientX: 120, clientY: 200, bubbles: true })), 250); });
+// (com a tela em 125%, o falso pode vir arredondado: 120,8 e 121 se alternam)
+await page.evaluate(() => { let k = 0; window.__falsos = setInterval(() => document.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", clientX: k++ % 2 ? 120.8 : 121, clientY: 200.4, bubbles: true })), 250); });
 await wait(3800);
 check(await escondido(page), "computador: com o mouse parado fora da barra, os movimentos falsos do Chrome não a seguram");
 await page.evaluate(() => clearInterval(window.__falsos));

@@ -137,13 +137,15 @@
     // no computador (como YouTube e Netflix): o mouse no terço de baixo traz a barra; com o mouse em cima dela, ela fica;
     // fora dela, some 3 s depois do último movimento; o mouse saindo da janela a esconde logo
     // só movimento de verdade: com o mouse parado, o Chrome dispara "movimentos" falsos quando algo muda embaixo dele (o
-    // tempo e a linha de progresso mudam o tempo todo), e cada um reabria o prazo: a barra nunca sumia (10/11/2026)
-    let mouseX = -1, mouseY = -1;
+    // tempo e a linha de progresso mudam o tempo todo), e cada um reabria o prazo: a barra nunca sumia (10/11/2026).
+    // Com a tela em 125% a posição tem fração e o movimento falso pode vir arredondado (600,8 → 601): conta só o que
+    // andou 3 px ou mais desde o último movimento contado
+    let mouseX = -99, mouseY = -99;
     document.addEventListener("pointermove", (e) => {
       if (e.pointerType !== "mouse") return;
-      if (e.clientX === mouseX && e.clientY === mouseY) return;
-      mouseX = e.clientX; mouseY = e.clientY;
       mouseNaBarra = !!e.target.closest?.(".pbottom") && !$("ctrls").classList.contains("hide");
+      if (Math.abs(e.clientX - mouseX) < 3 && Math.abs(e.clientY - mouseY) < 3) return;
+      mouseX = e.clientX; mouseY = e.clientY;
       if (!$("ctrls").classList.contains("hide") || e.clientY > innerHeight * 2 / 3) mostrar();
     });
     document.documentElement.addEventListener("mouseleave", () => { mouseNaBarra = false; if (!$("ctrls").classList.contains("hide")) mostrar(600); });
