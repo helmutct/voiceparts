@@ -1,6 +1,6 @@
 // Conferência do menu do player (10/11/2026), no app no ar, num Chrome sem janela: tocando, o menu de baixo some em 3 s.
-// No computador, o mouse no terço de baixo da tela traz o menu; com o mouse em cima da barra, ela fica; fora dela,
-// some 3 s depois do último movimento; o mouse saindo da janela a esconde logo. No celular, deslizar o dedo para cima traz o menu (e o toque na tela, como antes).
+// No computador, um menu de passar o mouse: o mouse entrando na região da barra a traz, e com ele em cima ela fica;
+// saindo, ela fecha logo, mesmo com o mouse mexendo fora dela; o mouse saindo da janela também a fecha. No celular, deslizar o dedo para cima traz o menu (e o toque na tela, como antes).
 // Com o menu escondido, a linha do progresso fica na borda de baixo (e o puxador, no celular), e a dica aparece na primeira vez.
 // Uso: node check/menu.mjs <url> <slug>
 import { readdirSync, statSync } from "node:fs";
@@ -44,12 +44,16 @@ check(await escondido(page), "computador: o mouse no meio da tela não traz o me
 await page.mouse.move(683, 700); await wait(300);
 check(!(await escondido(page)), "computador: o mouse embaixo traz o menu");
 const caixa = await page.$eval(".pbottom", (e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+const topo = await page.$eval(".pbottom", (e) => e.getBoundingClientRect().top);
+check(topo > 300, `computador: o meio da tela fica fora da região da barra (a barra começa em ${Math.round(topo)} px)`);
 // com o mouse parado em cima da barra, ela fica (como YouTube e Netflix)
 await page.mouse.move(caixa.x, caixa.y); await wait(4500);
 check(!(await escondido(page)), "computador: com o mouse parado em cima da barra, ela fica (4,5 s)");
-// fora da barra, parado, some em 3 s (10/11/2026: travava aberta)
-await page.mouse.move(683, 100); await wait(3600);
-check(await escondido(page), "computador: com o mouse parado fora da barra, ela some em 3 s");
+// o mouse sai e continua mexendo fora da barra, como a mão de verdade (10/11/2026: o mouse do robô mexia uma vez e
+// parava, e a barra que só sumia com o mouse parado passava aqui e nunca sumia no Chrome do papai): fecha logo
+await page.mouse.move(683, 200);
+for (let k = 0; k < 5; k++) { await wait(200); await page.mouse.move(600 + k * 40, 200 + (k % 2) * 30); }
+check(await escondido(page), "computador: o mouse sai da barra e continua mexendo fora dela, e ela fecha em 1 s");
 await page.mouse.move(683, 120); await wait(500);
 check(await escondido(page), "computador: mexer o mouse no alto, com a barra escondida, não a traz");
 // o mouse sai da janela por cima da barra (o navegador nem sempre avisa a saída da barra): ela some logo

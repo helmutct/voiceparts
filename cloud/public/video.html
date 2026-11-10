@@ -146,14 +146,24 @@
     // tempo e a linha de progresso mudam o tempo todo), e cada um reabria o prazo: a barra nunca sumia (10/11/2026).
     // Com a tela em 125% a posição tem fração e o movimento falso pode vir arredondado (600,8 → 601): conta só o que
     // andou 3 px ou mais desde o último movimento contado
+    // 10/11/2026, do jeito que o papai pediu: um menu de passar o mouse. Entrou na região dos botões (a barra de baixo ou
+    // a de cima), abre e fica; saiu, fecha logo. Mexer o mouse fora dela não segura nada (antes, qualquer movimento em
+    // qualquer lugar reabria o prazo, e a mão de verdade nunca deixa o mouse parado: a barra nunca sumia). Só a entrada e
+    // a saída contam, então os "movimentos" falsos do Chrome com o mouse parado também não fazem nada
     let mouseX = -99, mouseY = -99;
+    const naRegiao = (x, y) => [".pbottom", ".ptop"].some((s) => {
+      const r = document.querySelector(s).getBoundingClientRect();
+      return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8;
+    });
     document.addEventListener("pointermove", (e) => {
-      marca("move", e.pointerType, +e.clientX.toFixed(2), +e.clientY.toFixed(2), e.target.id || e.target.className || e.target.tagName, e.isTrusted);
       if (e.pointerType !== "mouse") return;
-      mouseNaBarra = !!e.target.closest?.(".pbottom") && !$("ctrls").classList.contains("hide");
-      if (Math.abs(e.clientX - mouseX) < 3 && Math.abs(e.clientY - mouseY) < 3) return;
       mouseX = e.clientX; mouseY = e.clientY;
-      if (!$("ctrls").classList.contains("hide") || e.clientY > innerHeight * 2 / 3) mostrar();
+      const dentro = naRegiao(mouseX, mouseY);
+      if (dentro === mouseNaBarra) return;
+      mouseNaBarra = dentro;
+      marca(dentro ? "entrou" : "saiu da regiao", Math.round(mouseX), Math.round(mouseY));
+      if (dentro) mostrar();
+      else if (!$("ctrls").classList.contains("hide")) mostrar(600);
     });
     document.documentElement.addEventListener("mouseleave", () => { marca("saiu"); mouseNaBarra = false; if (!$("ctrls").classList.contains("hide")) mostrar(600); });
     // no celular: além do toque na tela, deslizar o dedo para cima traz o menu
@@ -194,7 +204,7 @@
       if (mandou || v.paused || $("ctrls").classList.contains("hide") || performance.now() - abertaDesde < 10000) return;
       mandou = true;
       const el = document.elementFromPoint(mouseX, mouseY);
-      fetch("/api/diag/menu", { method: "POST", body: JSON.stringify({ versao: "menu-3px", slug, dpr: devicePixelRatio, tela: [innerWidth, innerHeight],
+      fetch("/api/diag/menu", { method: "POST", body: JSON.stringify({ versao: "menu-regiao", slug, dpr: devicePixelRatio, tela: [innerWidth, innerHeight],
         ua: navigator.userAgent, foco: document.hasFocus(), mouseNaBarra, mouse: [mouseX, mouseY], embaixo: el && (el.id || el.className || el.tagName),
         aberta_ms: Math.round(performance.now() - abertaDesde), passos }) }).catch(() => {});
     }, 1000);
