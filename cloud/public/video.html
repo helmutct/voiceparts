@@ -38,6 +38,8 @@
     .ptop .title { flex: 1; min-width: 0; text-align: center; font-weight: 900; font-size: 16px; color: var(--text); text-shadow: 0 1px 6px #000;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pbottom { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: rgba(16, 11, 31, .82); }
+    /* no computador, a barra com a largura de um player, centralizada (esticada pela tela toda, cobria metade do vídeo) */
+    @media (min-width: 760px) { .pbottom { width: 100%; max-width: 640px; align-self: center; } }
     .times { display: flex; justify-content: space-between; font-weight: 800; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .seek { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); background: none; }
     .prow { display: flex; justify-content: center; }
@@ -160,7 +162,13 @@
     $("bigplay").addEventListener("click", () => { tocar(); });
     $("pp").addEventListener("click", (e) => { e.stopPropagation(); v.paused ? tocar() : v.pause(); });
     v.addEventListener("click", () => ($("ctrls").classList.contains("hide") ? mostrar() : v.paused ? tocar() : mostrar()));
-    $("ctrls").addEventListener("click", (e) => { if (e.target === $("ctrls")) mostrar(); });
+    // clique ou toque na área vazia (fora dos botões), como no YouTube: pausada, toca (e a barra some depois); tocando,
+    // esconde a barra na hora (10/11/2026: com a música pausada, clicar fora não fazia nada)
+    $("ctrls").addEventListener("click", (e) => {
+      if (e.target !== $("ctrls")) return;
+      if (v.paused) tocar();
+      else { clearTimeout(hideTimer); mouseNaBarra = false; $("ctrls").classList.add("hide"); }
+    });
     for (const ev of ["play", "pause"]) v.addEventListener(ev, estado);
     // 2.11: a primeira vez que toca, a música vai para o começo da lista dela
     v.addEventListener("play", () => fetch("/api/tocou", { method: "POST", headers: { "Content-Type": "application/json" },

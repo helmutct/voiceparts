@@ -57,6 +57,16 @@ await page.mouse.move(683, 700); await page.mouse.move(caixa.x, caixa.y); await 
 await page.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent("mouseleave")));
 await wait(1200);
 check(await escondido(page), "computador: o mouse saiu da janela, e a barra some logo");
+// clique na área vazia: tocando, a barra some na hora; pausada, a música toca (10/11/2026: com ela pausada, nada acontecia)
+await page.mouse.move(683, 700); await wait(200);
+await page.mouse.click(120, 200); await wait(300);
+check(await escondido(page), "computador: tocando, clicar na área vazia esconde a barra na hora");
+await page.evaluate(() => document.getElementById("v").pause()); await wait(300);
+check(!(await escondido(page)), "computador: pausada, a barra aparece e fica");
+await page.mouse.click(120, 200); await wait(500);
+check(!(await page.evaluate(() => document.getElementById("v").paused)), "computador: pausada, clicar na área vazia toca a música");
+const largura = await page.$eval(".pbottom", (e) => e.getBoundingClientRect().width);
+check(largura <= 640, `computador: a barra tem a largura de um player (${Math.round(largura)} px), não a tela toda`);
 await page.close();
 
 // celular (o toque primeiro: depois dos toques simulados pelo protocolo, o toque do puppeteer não chega à página)
