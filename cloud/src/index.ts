@@ -588,6 +588,20 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     await registrar(env, tipo, slug, Number.isInteger(b!.frase) ? (b!.frase as number) : null, b!.dado);
     return Response.json({ ok: true });
   }
+  // diagnóstico de uma tela que se comporta diferente no aparelho de verdade e no Chrome sem janela (10/11/2026: a barra
+  // do player que não sumia no Chrome do papai): a tela manda o que viu; fica no R2, longe dos eventos dela (2.24)
+  const diag = path.match(/^\/api\/diag\/([a-z0-9-]{1,40})$/);
+  if (diag && request.method === "POST") {
+    const corpo = await request.text();
+    if (corpo.length > 16000) return bad("grande demais");
+    await env.FILES.put(`diag/${diag[1]}/${new Date().toISOString()}.json`, corpo, { httpMetadata: { contentType: "application/json" } });
+    return Response.json({ ok: true });
+  }
+  if (diag && request.method === "GET") {
+    const lista = await env.FILES.list({ prefix: `diag/${diag[1]}/` });
+    const ultimos = lista.objects.map((o) => o.key).sort().slice(-3);
+    return Response.json({ diag: await Promise.all(ultimos.map(async (k) => ({ quando: k.split("/").pop(), ...(await (await env.FILES.get(k))!.json<object>()) }))) });
+  }
   // 2.12: o que deu errado na tela dela vai para o registro do Worker; ela só vê a frase amigável
   if (path === "/api/registro" && request.method === "POST") {
     const b = await body(request);
