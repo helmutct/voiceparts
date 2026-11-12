@@ -1,3 +1,6 @@
+import numpy as np
+import pytest
+
 from app import sync
 
 
@@ -151,3 +154,33 @@ def test_frase_duvidosa_guarda_o_tempo_do_alinhamento_como_o_b():
     fora = [dict(l) for l in lines]; fora[1].pop("alternativas")
     sync.simplify(fora, [1], [10.0, 18.5, 30.0], machine=[10.0, 31.0, 30.0])
     assert "alternativas" not in fora[1]    # depois da frase seguinte: não cabe
+
+
+def _voz(*trechos, total=10.0, fundo=-60.0):
+    """volume em dB por quadro de 10 ms: (de, ate, dB) por trecho"""
+    db = np.full(int(total * 100), fundo)
+    for a, b, v in trechos:
+        db[int(a * 100):int(b * 100)] = v
+    return db > -40, db
+
+
+def test_vogal_esticada_estende_o_fim_do_canto():
+    # a palavra acaba (marcada) em 2,0 s, a vogal continua até 4,5 s, e a próxima frase começa em 6 s
+    on, db = _voz((1.0, 4.5, -10))
+    assert sync.sustained_end(on, db, 2.0, 6.0) == pytest.approx(4.49, abs=0.02)
+
+
+def test_canto_emendado_na_proxima_frase_nao_e_sustentacao():
+    on, db = _voz((1.0, 6.0, -10))
+    assert sync.sustained_end(on, db, 2.0, 6.0) == 2.0
+
+
+def test_voz_nova_depois_do_fim_nao_e_sustentacao():
+    # para o ad-lib ou o vocal de fundo que entra com força logo depois
+    on, db = _voz((1.0, 2.5, -20), (2.5, 4.0, -5))
+    assert sync.sustained_end(on, db, 2.0, 6.0) == 2.0
+
+
+def test_sobra_curta_nao_muda_o_fim():
+    on, db = _voz((1.0, 2.2, -10))
+    assert sync.sustained_end(on, db, 2.0, 6.0) == 2.0

@@ -14,6 +14,34 @@ def _voice_on(voice: np.ndarray) -> np.ndarray:
     return db > np.percentile(db, 95) - 25
 
 
+def _db(voice: np.ndarray) -> np.ndarray:
+    """o volume da voz isolada, em dB (quadros de 10 ms, os mesmos do `_voice_on`)"""
+    return 20 * np.log10(np.sqrt(np.convolve(voice ** 2, np.ones(160) / 160, "same")[::160]) + 1e-9)
+
+
+# a última palavra esticada ("kukiiii"): o alinhador marca o fim onde a consoante acaba, e a vogal continua (12/11/2026, o
+# papai na Cookie: a frase sumia no meio do "kuki" de 2,7 s). Depois do fim marcado, o canto continua enquanto a voz
+# soa sem pausa de 0,1 s, só se ela para antes da próxima frase (senão é canto emendado, não sustentação) e sem nenhuma
+# voz nova no meio (um salto de 6 dB: ad-lib ou vocal de fundo, não a mesma vogal). Medido em 3.953 frases de 107
+# músicas: 361 (9%) se estendem, mediana 0,66 s
+SUSTENTA_MIN_S, SUSTENTA_SALTO_DB, SUSTENTA_FOLGA_S = 0.3, 6, 0.15
+
+
+def sustained_end(on: np.ndarray, db: np.ndarray, end: float, limit: float) -> float:
+    """o fim do canto com a última vogal esticada, ou o mesmo `end`"""
+    a0, stop = int(end * 100), int((limit - SUSTENTA_FOLGA_S) * 100)
+    t = fim = a0
+    while t < stop and on[t:t + 10].any():
+        t += 1
+        if on[t]:
+            fim = t
+    if t >= stop or (fim - a0) / 100 < SUSTENTA_MIN_S:
+        return end
+    if any(db[k + 5] - db[k - 10:k].max() > SUSTENTA_SALTO_DB for k in range(max(a0, 10), fim - 5)):
+        return end
+    return round(fim / 100, 3)
+
+
 def time_problems(lines: list[dict], duration: float) -> list[str]:
     """contrato dos tempos (1.22): frases em ordem, com fim depois do início, dentro do áudio"""
     out = []
@@ -182,7 +210,7 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
     # 1) início: o consenso, com ajuste fino pelo alinhamento quando os dois ficam a até 0,5 s
     starts = [g if g is not None and abs(g - c) <= 0.5 else c for (g, _), c in zip(glob, cs)]
 
-    on = _voice_on(voice)
+    on, vol = _voice_on(voice), _db(voice)
     lines, doubts, line_conf = [], [], []
     for i, txt in enumerate(texts):
         nxt = starts[i + 1] if i + 1 < len(starts) else duration
@@ -198,6 +226,8 @@ def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[s
         words = al.words(txt, starts[i], line.get("sungEnd", line["end"]))
         wc = [c for c in al.last_conf if c is not None]
         line_conf.append(float(np.mean(wc)) if wc else None)
+        if "sungEnd" in line:   # a última vogal esticada; a sustentação abaixo a põe na última palavra
+            line["sungEnd"] = sustained_end(on, vol, line["sungEnd"], nxt)
         # 4) sustentação: a voz continua depois do fim marcado da palavra
         for k, wt in enumerate(words):
             if not wt:
