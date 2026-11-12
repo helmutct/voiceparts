@@ -18,15 +18,45 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
   <!-- 2.2: a biblioteca dela, vinda da nuvem (funciona com o PC desligado); o estilo é o comum (2.3). A tela de verdade é a da 2.5. -->
   <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* 12/11/2026: no computador o Início se abre (a saudação e a busca na mesma linha, mais capas por linha) */
+    @media (min-width: 960px) { .app.larga { max-width: 1200px; padding-left: 40px; padding-right: 40px; } }
+    .cabeca { display: flex; flex-direction: column; gap: 18px; }
+    @media (min-width: 960px) { .cabeca { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 32px; } .cabeca .search { max-width: 440px; } }
+    .secao { display: flex; flex-direction: column; gap: 14px; }
+    .secao-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .ver-grupo { display: flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--accent); font-weight: 900; text-decoration: none; }
+    /* a última que ela cantou, grande: a capa desfocada atrás e um toque para cantar de novo */
+    .destaque { position: relative; display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 18px; padding: 16px; border-radius: 28px;
+      overflow: hidden; isolation: isolate; color: var(--text); text-decoration: none; background: var(--surface); }
+    .destaque::before { content: ""; position: absolute; inset: -40px; z-index: -2; background: var(--capa, linear-gradient(140deg, var(--c1), var(--c2))) center / cover;
+      filter: blur(40px) saturate(1.4); opacity: .75; }
+    .destaque::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(14, 11, 22, .25), rgba(14, 11, 22, .7)); }
+    .destaque .art { width: 112px; aspect-ratio: 1; border-radius: 18px; background: var(--capa, linear-gradient(140deg, var(--c1), var(--c2))) center / cover; box-shadow: 0 18px 40px -16px #000; }
+    .destaque div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .destaque small { font-size: 15px; font-weight: 900; color: color-mix(in srgb, var(--text) 80%, transparent); }
+    .destaque b { font-family: var(--display); font-size: 22px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .destaque span { font-weight: 800; color: color-mix(in srgb, var(--text) 80%, transparent); }
+    .destaque em { align-self: flex-start; margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px;
+      background: var(--text); color: var(--ink); font-style: normal; font-weight: 900; font-size: 16px; transition: transform .12s var(--ease); }
+    .destaque:hover em { transform: scale(1.04); }
+    @media (min-width: 960px) { .destaque { grid-template-columns: 180px 1fr; gap: 28px; padding: 22px; } .destaque .art { width: 180px; } .destaque b { font-size: 34px; } }
+    .rodape { display: flex; flex-wrap: wrap; gap: 6px 20px; padding-top: 8px; border-top: 1px solid var(--line); }
+    .rodape p { font-size: 16px; padding-top: 12px; }
+    /* Buscar: a coluna de leitura */
+    #buscar { max-width: 720px; }
+  </style>
 </head>
 <body>
-  <main class="app" id="inicio">
-    <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
-    <a class="search" href="#buscar" style="text-decoration:none"><span aria-hidden="true">🔍</span><span style="min-height:44px;display:flex;align-items:center">Buscar música ou colar link</span></a>
-    <section id="preparando" hidden style="display:flex;flex-direction:column;gap:10px"><h2>Preparando</h2><div id="lista-pedidos" class="strip"></div></section>
-    <section style="display:flex;flex-direction:column;gap:10px"><h2>Minhas músicas</h2><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div><a id="ver-grupo" class="muted" hidden style="font-weight:800">👥 Ver o grupo ›</a><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. ✨</p></section>
-    <p id="pc" class="muted"></p>
-    <p id="espaco" class="muted" hidden></p>
+  <main class="app larga" id="inicio">
+    <header class="cabeca">
+      <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
+      <a class="search" href="#buscar" style="text-decoration:none"><span aria-hidden="true">🔍</span><span style="min-height:44px;display:flex;align-items:center">Buscar música ou colar link</span></a>
+    </header>
+    <a id="destaque" class="destaque" hidden></a>
+    <section id="preparando" class="secao" hidden><h2>Preparando</h2><div id="lista-pedidos" class="strip"></div></section>
+    <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2><a id="ver-grupo" class="ver-grupo" hidden>👥 Ver o grupo</a></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. Busque uma lá em cima ✨</p></section>
+    <footer class="rodape"><p id="pc" class="muted"></p><p id="espaco" class="muted" hidden></p></footer>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
   </main>
   <!-- 2.5: Buscar. A busca roda aqui no celular (busca.js), com o PC desligado também -->
@@ -116,11 +146,19 @@
       ver.hidden = FILTRO === "Todas"; if (!ver.hidden) ver.href = verGrupo(FILTRO);
       document.getElementById("grupos").innerHTML = ["Todas", ...grupos].map((g) => `<button class="chip" data-grupo="${esc(g)}" aria-pressed="${g === FILTRO}">${
         g === "Todas" ? "" : `<i style="background:hsl(${hue(g)} 70% 55%)"></i>`}${esc(g)}</button>`).join("");
+      // a última que ela cantou (a lista vem das cantadas por último), grande no alto
+      const d = MUSICAS.find((m) => m.tocada && !m.limpa), dest = document.getElementById("destaque");
+      dest.hidden = !d;
+      if (d) {
+        dest.href = `/video?musica=${encodeURIComponent(d.slug)}`;
+        dest.setAttribute("style", corDaCapa(d));
+        dest.innerHTML = `<i class="art" aria-hidden="true"></i><div><small>Cantou por último</small><b>${esc(d.titulo)}</b><span>${esc(d.artista)}</span><em>▶ Cantar de novo</em></div>`;
+      }
       document.getElementById("musicas").innerHTML = MUSICAS.filter((m) => FILTRO === "Todas" || m.artista === FILTRO).map((m) => {
-        const h = hue(m.artista);
         // 8.1: a música limpa (os vídeos saíram da nuvem): aparece apagadinha, e o toque pede ao PC para refazer
-        return `<div class="cell"><a class="cover${NOVAS.has(m.slug) ? " glow" : ""}${m.limpa ? " limpa" : ""}" data-slug="${esc(m.slug)}"${m.limpa ? " data-limpa" : ""} href="/video?musica=${encodeURIComponent(m.slug)}" style=""--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${m.capa ? `;background-image:url('${m.capa.replace(/'/g, "%27")}')` : ""}">
-          <b>${esc(m.titulo)}</b><span>${esc(m.limpa ? "💤 toca para trazer de volta" : m.artista)}</span></a>
+        // (12/11/2026: a capa de verdade nunca aparecia: o style saía vazio, com uma aspa a mais)
+        return `<div class="cell"><a class="cover${NOVAS.has(m.slug) ? " glow" : ""}${m.limpa ? " limpa" : ""}" data-slug="${esc(m.slug)}"${m.limpa ? " data-limpa" : ""} href="/video?musica=${encodeURIComponent(m.slug)}" style="${corDaCapa(m)}">
+          <i class="art" aria-hidden="true" style="${m.capa ? "background-image:var(--capa)" : ""}"></i><b>${esc(m.titulo)}</b><span>${esc(m.limpa ? "💤 toca para trazer de volta" : m.artista)}</span></a>
           ${m.situacao === "quase pronta" ? `<a class="eye" href="/conferir?musica=${encodeURIComponent(m.slug)}" aria-label="Me ajuda a conferir ${esc(m.titulo)}">👀</a>` : ""}
           <button class="more" data-mais="${esc(m.slug)}" aria-label="Mais opções de ${esc(m.titulo)}">⋯</button></div>`;
       }).join("");
@@ -132,6 +170,8 @@
       if (b) { FILTRO = b.dataset.grupo; desenharMusicas(); }
     });
     const verGrupo = (g) => `/grupo?nome=${encodeURIComponent(g)}`;
+    // as cores do grupo (enquanto a capa não chega) e a capa de verdade, como variáveis do CSS
+    const corDaCapa = (m) => { const h = hue(m.artista); return `--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${m.capa ? `;--capa:url('${esc(m.capa.replace(/'/g, "%27"))}')` : ""}`; };
     // segurar uma capa (ou o "⋯"): Salvar vídeo e Apagar, com a confirmação na própria folha
     const folha = document.getElementById("folha"), conteudo = document.getElementById("folha-conteudo");
     const fechar = () => { folha.hidden = true; };

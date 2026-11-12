@@ -21,8 +21,11 @@
     /* 2.7: o player. O karaokê é um vídeo (imagem e som juntos), tocado pelo próprio celular; aqui só os botões dela */
     html, body { height: 100%; overflow: hidden; background: #000; }
     video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+    /* 12/11/2026: os botões em cima do vídeo, sem caixa: um degradê escuro sobe da borda de baixo e desce do alto, como
+       nos players de 2026 (YouTube, Netflix, Spotify); o vídeo continua aparecendo atrás */
     .layer { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; transition: opacity .25s;
-      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+      background: linear-gradient(to bottom, rgba(0, 0, 0, .6), transparent 22%), linear-gradient(to top, rgba(0, 0, 0, .92) 0, rgba(0, 0, 0, .55) 32%, transparent 58%);
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
     .layer.hide { opacity: 0; pointer-events: none; }
     /* com o menu escondido, uma referência de que ele existe (como o YouTube no celular): a linha fina do progresso na
        borda de baixo e, no celular, o puxador acima dela; a dica aparece só na primeira vez */
@@ -30,37 +33,66 @@
       pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .refmenu.on { opacity: 1; }
     .refmenu .puxador { width: 44px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .55); }
-    .refmenu .linha { align-self: stretch; height: 4px; background: rgba(255, 255, 255, .2); }
+    .refmenu .linha { align-self: stretch; height: 3px; background: rgba(255, 255, 255, .18); }
     .refmenu .linha i { display: block; height: 100%; width: 0; background: var(--accent); }
-    .refmenu .dica { font-weight: 800; font-size: 16px; color: var(--text); background: rgba(16, 11, 31, .82); padding: 8px 14px; border-radius: 999px; }
+    .refmenu .dica { font-weight: 800; font-size: 16px; color: var(--text); background: rgba(14, 11, 22, .82); backdrop-filter: blur(10px); padding: 8px 16px; border-radius: 999px; }
     @media (hover: hover) and (pointer: fine) { .refmenu .puxador { display: none; } }
     .ptop { display: flex; align-items: center; gap: 10px; }
-    .ptop .title { flex: 1; min-width: 0; text-align: center; font-weight: 900; font-size: 16px; color: var(--text); text-shadow: 0 1px 6px #000;
+    .ptop .back { background: rgba(255, 255, 255, .12); backdrop-filter: blur(12px); }
+    .ptop .back:hover { background: rgba(255, 255, 255, .22); }
+    .ptop .title { flex: 1; min-width: 0; text-align: center; font-weight: 900; font-size: 17px; color: var(--text); text-shadow: 0 1px 8px #000;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .pbottom { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 22px; background: rgba(16, 11, 31, .82); }
-    .times { display: flex; justify-content: space-between; font-weight: 800; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .seek { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); background: none; }
-    .prow { display: flex; justify-content: center; }
-    .togs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .tog { min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface);
-      color: var(--text); font-weight: 900; font-size: 16px; }
-    .tog[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 25%, var(--surface)); }
-    /* 5.7: o treino: a velocidade (o tom não muda) e repetir um trecho */
-    .treino { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
-    .vel { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
-    .vel button { min-width: 52px; min-height: 44px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-weight: 900; font-size: 16px; }
+    /* embaixo: a linha do tempo (com o pause quando toca) e, abaixo, os botões em pílulas */
+    .pbottom { width: 100%; max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .tempo { display: flex; align-items: center; gap: 12px; }
+    .tempo span { flex: none; min-width: 40px; font-weight: 800; font-size: 16px; color: rgba(255, 255, 255, .85); font-variant-numeric: tabular-nums; }
+    .tempo span:last-child { text-align: right; }
+    /* a linha do tempo: o que já tocou em rosa; a bolinha cresce ao passar o mouse ou arrastar */
+    .seek { --p: 0%; flex: 1; min-width: 0; height: 44px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+    .seek::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), rgba(255, 255, 255, .25) var(--p)); }
+    .seek::-moz-range-track { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .25); }
+    .seek::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--accent); }
+    .seek::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50%; background: #fff; border: 0;
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); transition: transform .15s; }
+    .seek::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 0; }
+    .seek:hover::-webkit-slider-thumb, .seek:active::-webkit-slider-thumb { transform: scale(1.25); }
+    .pp { flex: none; width: 52px; height: 52px; border: 0; border-radius: 50%; background: var(--text); color: var(--ink); display: grid; place-items: center; transition: transform .12s; }
+    .pp:active { transform: scale(.94); }
+    .togs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+    /* no celular, uma fileira só que rola para o lado (a última pílula cortada mostra que tem mais), para o vídeo
+       continuar aparecendo; a borda da direita esmaece */
+    @media (max-width: 760px) {
+      .togs { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
+        margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left))); padding: 0 56px 0 16px;
+        -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+      .togs::-webkit-scrollbar { display: none; }
+      .togs > * { flex: none; scroll-snap-align: start; }
+    }
+    .tog { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 999px;
+      background: rgba(255, 255, 255, .12); backdrop-filter: blur(12px); color: var(--text); font-weight: 900; font-size: 16px; white-space: nowrap; text-decoration: none; transition: background .15s; }
+    .tog:hover { background: rgba(255, 255, 255, .22); }
+    .tog[aria-pressed="true"] { background: var(--accent); color: #fff; }
+    /* 5.7: o treino: a velocidade (o tom não muda) */
+    .vel { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .12); backdrop-filter: blur(12px); }
+    .vel button { min-width: 56px; min-height: 44px; border: 0; border-radius: 999px; background: none; color: rgba(255, 255, 255, .78); font-weight: 900; font-size: 16px; }
+    .vel button:hover { color: #fff; }
     .vel button[aria-pressed="true"] { background: var(--text); color: var(--ink); }
-    .pp { width: 64px; height: 64px; border: 0; border-radius: 50%; background: var(--text); color: var(--ink); display: grid; place-items: center; }
-    .bigplay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 104px; height: 104px; border: 0; border-radius: 50%;
-      background: var(--accent); display: grid; place-items: center; box-shadow: 0 12px 40px rgba(255, 92, 154, .55); }
-    .end { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; background: var(--ink);
+    /* pausada: o play enorme no meio é o único botão de tocar (12/11/2026: ficavam dois, este e o da barra) */
+    .bigplay { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 96px; height: 96px; border: 0; border-radius: 50%;
+      background: var(--accent); display: grid; place-items: center; box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 22%, transparent), 0 16px 50px rgba(255, 79, 147, .55);
+      transition: transform .15s var(--ease); }
+    .bigplay:hover { transform: translate(-50%, -50%) scale(1.06); }
+    .bigplay svg { margin-left: 5px; }
+    .end { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; overflow-y: auto;
+      background: radial-gradient(80vw 480px at 50% 0, color-mix(in srgb, var(--gold) 22%, transparent), transparent 70%), var(--ink);
       padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+    .end > * { width: 100%; max-width: 520px; margin-left: auto; margin-right: auto; }
     .end h2 { font-family: var(--display); font-weight: 800; font-size: 44px; letter-spacing: 0; text-transform: none; color: var(--gold); }
     .end p { color: var(--muted); font-weight: 800; font-size: 18px; }
     .end .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
     /* 2.12: o vídeo não abriu; uma frase dela, nunca o erro do navegador */
-    #aviso { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: 40%;
-      margin: 0; padding: 16px; border-radius: 16px; background: #2a2148; color: #f7f2ff; font: 800 17px/1.4 "Nunito", "Segoe UI", system-ui, sans-serif; text-align: center; }
+    #aviso { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: 40%; max-width: 480px; margin: 0 auto;
+      padding: 16px; border-radius: 18px; background: rgba(26, 21, 38, .92); backdrop-filter: blur(12px); color: #f7f2ff; font: 800 17px/1.4 "Nunito", "Segoe UI", system-ui, sans-serif; text-align: center; }
   </style>
 </head>
 <body>
@@ -69,13 +101,12 @@
   <div class="layer" id="ctrls">
     <div class="ptop"><a class="back" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div><a class="back" id="mais" href="#" aria-label="Ajustes da música" style="display:grid;place-items:center;text-decoration:none;font-size:22px">⋯</a></div>
     <div class="pbottom">
-      <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Pular para um ponto da música">
-      <div class="times"><span id="agora">0:00</span><span id="total">0:00</span></div>
-      <div class="prow"><button class="pp" id="pp" aria-label="Tocar"></button></div>
-      <div class="togs"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button><button class="tog" data-salvar>📲 Salvar</button>
-        <button class="tog" id="estranho">🤔 Tá estranho</button><a class="tog" id="seja" href="#" style="text-align:center;text-decoration:none">⭐ Seja um membro</a></div>
-      <div class="treino"><div class="vel" role="group" aria-label="Velocidade"><button data-vel="1" aria-pressed="true">100%</button><button data-vel="0.9" aria-pressed="false">90%</button><button data-vel="0.75" aria-pressed="false">75%</button></div>
-        <button class="tog" id="trecho" aria-pressed="false">🔁 Repetir trecho</button></div>
+      <div class="tempo"><button class="pp" id="pp" aria-label="Pausar"></button><span id="agora">0:00</span>
+        <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Pular para um ponto da música"><span id="total">0:00</span></div>
+      <div class="togs"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button>
+        <div class="vel" role="group" aria-label="Velocidade"><button data-vel="1" aria-pressed="true">100%</button><button data-vel="0.9" aria-pressed="false">90%</button><button data-vel="0.75" aria-pressed="false">75%</button></div>
+        <button class="tog" id="trecho" aria-pressed="false">🔁 Repetir trecho</button>
+        <a class="tog" id="seja" href="#">⭐ Seja um membro</a><button class="tog" data-salvar>📲 Salvar</button><button class="tog" id="estranho">🤔 Tá estranho</button></div>
     </div>
   </div>
   <button class="bigplay" id="bigplay" aria-label="Tocar"><svg width="44" height="44" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></button>
@@ -175,8 +206,11 @@
       dedoY = null;
     }, { passive: true });
     function estado() {
+      // um botão de tocar por vez (12/11/2026: pausada, apareciam o play enorme e o da barra): pausada, o play enorme no
+      // meio; tocando, o pause na barra
       $("pp").innerHTML = v.paused ? PLAY : PAUSE;
       $("pp").setAttribute("aria-label", v.paused ? "Tocar" : "Pausar");
+      $("pp").hidden = v.paused;
       $("bigplay").hidden = !v.paused || !$("fim").hidden;
       mostrar();
     }
@@ -235,9 +269,12 @@
     v.addEventListener("timeupdate", () => {
       if (!arrastando && v.duration) $("seek").value = Math.round((v.currentTime / v.duration) * 1000);
       $("agora").textContent = mmss(v.currentTime);
+      pintar();
     });
+    // o que já tocou fica rosa na linha do tempo
+    const pintar = () => $("seek").style.setProperty("--p", `${$("seek").value / 10}%`);
     // pular para qualquer ponto
-    $("seek").addEventListener("input", () => { arrastando = true; mostrar(); if (v.duration) $("agora").textContent = mmss((($("seek").value) / 1000) * v.duration); });
+    $("seek").addEventListener("input", () => { arrastando = true; mostrar(); pintar(); if (v.duration) $("agora").textContent = mmss((($("seek").value) / 1000) * v.duration); });
     $("seek").addEventListener("change", () => { arrastando = false; if (v.duration) v.currentTime = ($("seek").value / 1000) * v.duration; });
     // 2.24: o que ela fez vira dado (só sobre a música e os tempos)
     const evento = (tipo, frase, dado) => fetch("/api/eventos", { method: "POST", headers: { "Content-Type": "application/json" },
