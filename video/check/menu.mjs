@@ -61,14 +61,24 @@ await page.mouse.move(683, 700); await page.mouse.move(caixa.x, caixa.y); await 
 await page.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent("mouseleave")));
 await wait(1200);
 check(await escondido(page), "computador: o mouse saiu da janela, e a barra some logo");
-// clique na área vazia: tocando, a barra some na hora; pausada, a música toca (10/11/2026: com ela pausada, nada acontecia)
-await page.mouse.move(683, 700); await wait(200);
-await page.mouse.click(120, 200); await wait(300);
-check(await escondido(page), "computador: tocando, clicar na área vazia esconde a barra na hora");
-await page.evaluate(() => document.getElementById("v").pause()); await wait(300);
+// clique no vídeo, como no YouTube: tocando, pausa; pausada, toca, com a barra escondida ou aberta (12/11/2026: tocando,
+// o clique só escondia ou mostrava a barra, e não pausava). O mouse do robô mexe antes de cada clique, como a mão
+const pausada = () => page.evaluate(() => document.getElementById("v").paused);
+const clicar = async (x, y) => { await page.mouse.move(x - 15, y + 10); await wait(80); await page.mouse.move(x, y); await page.mouse.click(x, y); await wait(400); };
+check(await escondido(page), "computador: antes do clique, a barra está escondida");
+await clicar(120, 200);
+check(await pausada(), "computador: tocando, com a barra escondida, clicar no vídeo pausa");
 check(!(await escondido(page)), "computador: pausada, a barra aparece e fica");
-await page.mouse.click(120, 200); await wait(500);
-check(!(await page.evaluate(() => document.getElementById("v").paused)), "computador: pausada, clicar na área vazia toca a música");
+await clicar(400, 250);
+check(!(await pausada()), "computador: pausada, clicar no vídeo toca a música");
+await page.mouse.move(683, 700); await wait(200);
+check(!(await escondido(page)), "computador: o mouse embaixo abre a barra");
+await clicar(120, 200);
+check(await pausada(), "computador: tocando, com a barra aberta, clicar na área vazia pausa");
+await clicar(120, 200);
+check(!(await pausada()), "computador: e clicar de novo toca");
+await clicar(caixa.x, topo + 4);
+check(!(await pausada()), "computador: clicar no fundo da barra de botões não pausa");
 // com o mouse parado fora da barra, o Chrome dispara "movimentos" falsos quando algo muda embaixo dele: eles não seguram
 // a barra (10/11/2026: no Chrome de verdade, a barra nunca sumia)
 await page.mouse.move(683, 700); await wait(300);

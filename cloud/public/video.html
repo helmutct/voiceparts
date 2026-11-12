@@ -183,12 +183,20 @@
     const tocar = () => v.play().catch((e) => console.warn("não tocou:", e));
     $("bigplay").addEventListener("click", () => { tocar(); });
     $("pp").addEventListener("click", (e) => { e.stopPropagation(); v.paused ? tocar() : v.pause(); });
-    v.addEventListener("click", () => ($("ctrls").classList.contains("hide") ? mostrar() : v.paused ? tocar() : mostrar()));
-    // clique ou toque na área vazia (fora dos botões), como no YouTube: pausada, toca (e a barra some depois); tocando,
-    // esconde a barra na hora (10/11/2026: com a música pausada, clicar fora não fazia nada)
+    // clique no vídeo ou na área vazia (fora dos botões), como no YouTube. No computador, o clique pausa e despausa, com a
+    // barra escondida ou aberta (12/11/2026: tocando, o clique só escondia ou mostrava a barra e não pausava; a barra é
+    // de passar o mouse). No celular, pausada, o toque toca; tocando, o toque traz a barra (e, com ela aberta, a esconde)
+    let comMouse = false;
+    document.addEventListener("pointerdown", (e) => { comMouse = e.pointerType === "mouse"; }, true);
+    v.addEventListener("click", () => {
+      if (comMouse) v.paused ? tocar() : v.pause();
+      else if (v.paused) tocar();
+      else mostrar();
+    });
     $("ctrls").addEventListener("click", (e) => {
       if (e.target !== $("ctrls")) return;
-      if (v.paused) tocar();
+      if (comMouse) v.paused ? tocar() : v.pause();
+      else if (v.paused) tocar();
       else { clearTimeout(hideTimer); mouseNaBarra = false; $("ctrls").classList.add("hide"); }
     });
     for (const ev of ["play", "pause"]) v.addEventListener(ev, estado);
