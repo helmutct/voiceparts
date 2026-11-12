@@ -25,6 +25,16 @@ export type Line = {
 
 // o destaque vem um pouco antes da voz: o olho lê antes de cantar
 export const LEAD = 0.18;
+// depois de uma pausa (e na primeira frase), a frase já está na tela há tempo de ser lida, e a cor vira o sinal de
+// começar: vem junto com a voz (12/11/2026, o papai: "a frase é colorida antes de a pessoa cantar, quando tem espaço
+// antes"; medido em 630 frases depois de pausa de 107 músicas, a voz começa em média 0,05 s antes do início marcado, e
+// com o LEAD inteiro a cor chegava 0,13 s antes dela)
+export const LEAD_PAUSA = 0.05;
+export const PAUSA_S = 0.5;
+export function leadDe(lines: Line[], i: number): number {
+  if (i <= 0) return LEAD_PAUSA;
+  return lines[i].start - lineEnd(lines[i - 1]) >= PAUSA_S ? LEAD_PAUSA : LEAD;
+}
 // depois de uma pausa, a frase aparece com esta antecedência
 export const SHOW_BEFORE = 0.9;
 // numa pausa longa, a frase sai da tela este tempo depois de acabar
@@ -109,14 +119,14 @@ function syllables(word: string): number {
   return Math.max(1, word.toLowerCase().match(/[aeiouy]+/g)?.length ?? 1);
 }
 
-// quanto de cada palavra já foi cantado (0 a 1), com o LEAD. Numa sustentação, as
+// quanto de cada palavra já foi cantado (0 a 1), com o LEAD (ou o `leadDe` da frase). Numa sustentação, as
 // primeiras sílabas enchem até o fim marcado e a última se estica até a voz parar.
-export function wordProgress(l: Line, t: number): number[] {
+export function wordProgress(l: Line, t: number, lead = LEAD): number[] {
   const words = l.text.split(/\s+/).filter(Boolean);
-  if (l.duvidosa) return words.map(() => (t + LEAD >= l.start ? 1 : 0));
+  if (l.duvidosa) return words.map(() => (t + lead >= l.start ? 1 : 0));
   return wordTimes(l).map(([a, b], k) => {
     const hold = l.words?.[k]?.[2];
-    const x = t + LEAD;
+    const x = t + lead;
     if (hold === undefined || hold <= b) return clamp01((x - a) / Math.max(b - a, 0.08));
     const n = syllables(words[k] ?? "");
     const split = n > 1 ? (n - 1) / n : 0.5;

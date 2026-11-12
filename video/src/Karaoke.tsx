@@ -19,7 +19,7 @@ const fontsReady = (song: Song, T: Tema) => typeof document === "undefined" ? Pr
 const familias = (...f: string[]) => f.map((x) => `"${x}"`).join(", ");
 
 import { Escalacao, corDe, type Membro } from "./Escalacao";
-import { SUA_VEZ_S, adlibs, cantando, currentLine, danceBreak, entradas, retratos, showTime, wordProgress, type Line } from "./timing";
+import { SUA_VEZ_S, adlibs, cantando, currentLine, danceBreak, entradas, leadDe, retratos, showTime, wordProgress, type Line } from "./timing";
 
 // 5.11: a troca de frase, em 0,27 s: a atual sai subindo na primeira metade, e a próxima sobe para o lugar na segunda
 // (as duas juntas se sobrepunham e embaralhavam o texto)
@@ -204,7 +204,7 @@ export const Karaoke = ({ song: original, audioUrl, backgroundUrl, backgroundVid
   const intro = i < 0 && song.lines.length > 0 && t < showTime(song.lines, 0);
   const line = i >= 0 ? song.lines[i] : intro ? song.lines[0] : undefined;
   const next = i >= 0 ? song.lines[i + 1] : undefined;
-  const progress = line && !intro ? wordProgress(line, t) : line ? line.text.split(/\s+/).filter(Boolean).map(() => 0) : [];
+  const progress = line && !intro ? wordProgress(line, t, leadDe(song.lines, i)) : line ? line.text.split(/\s+/).filter(Boolean).map(() => 0) : [];
   const zoom = interpolate(frame, [0, durationInFrames], [1.05, 1.18]);
   // 5.11: a troca: a frase que entra sobe para o lugar, e a que estava sai subindo
   const entrou = i >= 0 ? showTime(song.lines, i) : -Infinity;
@@ -254,7 +254,7 @@ export const Karaoke = ({ song: original, audioUrl, backgroundUrl, backgroundVid
 
       {saindo && (
         <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left", opacity: Math.max(0, 1 - 2 * k), transform: `translateY(${-SOBE_PX * 1.5 * k}px)` }}>
-          <Frase l={saindo} progress={wordProgress(saindo, t)} T={T} membros={song.members ?? []} fundo={song.fundo_letra} seja={seja} />
+          <Frase l={saindo} progress={wordProgress(saindo, t, leadDe(song.lines, i - 1))} T={T} membros={song.members ?? []} fundo={song.fundo_letra} seja={seja} />
         </div>
       )}
       <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left",
