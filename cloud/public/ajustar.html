@@ -61,6 +61,9 @@
   <link rel="stylesheet" href="/player/previa.css">
   <script src="/player/previa.js"></script>
   <script type="module">
+    // 12/11/2026: "fica pronto quando?" de verdade: em instantes com o computador ligado, ou quando ele ligar
+    const quandoFica = async (min) => { const m = await import("/ui.js"); return m.quando(await m.pcLigado(), min); };
+
     import { aplicar, atrasoDaCalibracao, comecos, copiar, iguais, palavrasNaTela } from "/ajustar.js";
     const q = new URLSearchParams(location.search), slug = q.get("musica"), i = +q.get("frase");
     const $ = (id) => document.getElementById(id), base = `/files/musicas/${encodeURIComponent(slug)}`;
@@ -172,11 +175,13 @@
     async function salvar(s) {
       // a frase corrigida é um gabarito (1.59): as palavras nos tempos que ela marcou, e o atraso medido dos toques
       evento("frase", i, { palavras: E.comecos, atraso_toques: E.atraso, refrao: s !== E.novo });
+      // 12/11/2026: ela arrumou a frase que tinha marcado na "Letra errada": deixa de ser pergunta no conferir
+      s = { ...s, lines: s.lines.map((l, k) => { if (k !== i || !l.marcada) return l; const { marcada, ...resto } = l; return resto; }) };
       const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.erro || r.status);
       E.salvo = d;
-      toast("Fica pronta em instantes ✨");
+      toast(`Salvo! O vídeo novo fica pronto ${await quandoFica()} e troca sozinho no player`);
       setTimeout(() => (location.href = `/video?musica=${encodeURIComponent(slug)}`), 1600);
     }
     $("pronto").addEventListener("click", () => {
@@ -195,5 +200,6 @@
     const falhou = (e) => { console.warn("salvar:", e); toast(navigator.onLine ? "Não consegui salvar agora 😢 — tenta de novo" : "Sem internet 📶"); };
     window.ajustePronto = true;
   </script>
+  <script type="module" src="/ui.js"></script>
 </body>
 </html>

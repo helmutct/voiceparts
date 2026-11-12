@@ -40,6 +40,9 @@
   <link rel="stylesheet" href="/player/previa.css">
   <script src="/player/previa.js"></script>
   <script>
+
+    // 12/11/2026: "fica pronto quando?" de verdade: em instantes com o computador ligado, ou quando ele ligar
+    const quandoFica = async (min) => { const m = await import("/ui.js"); return m.quando(await m.pcLigado(), min); };
     const slug = new URLSearchParams(location.search).get("musica"), $ = (id) => document.getElementById(id);
     const base = `/files/musicas/${encodeURIComponent(slug)}`;
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -103,7 +106,7 @@
         ouvirAB(q);
       } else if (q.tipo === "tempo") {
         const l = C.song.lines[q.i], off = C.song.lyrics_offset ?? 0;
-        $("pergunta").innerHTML = `<h3>Essa parte ficou no tempo?</h3><p style="font-weight:900">${esc(l.rom)}</p>
+        $("pergunta").innerHTML = `<h3>${l.marcada ? "Você marcou essa parte 🚩 Ficou no tempo?" : "Essa parte ficou no tempo?"}</h3><p style="font-weight:900">${esc(l.rom)}</p>
           <div class="two"><button class="btn" data-r="certo">Ficou certo</button><button class="btn soft" data-r="errado">Ficou fora</button></div>
           <div class="two"><button class="btn soft" data-r="ouvir">▶ Ouvir de novo</button><button class="btn soft" data-r="pular">Não sei</button></div>`;
         tocarTrecho(C.song, Math.max(0, l.start - 1.5) + off, l.end + 1 + off, "");
@@ -128,14 +131,16 @@
       if (r === "A" || r === "B" || r === "certo") {
         // confirmada por ela: sai da dúvida, e fica marcada como dela (nenhum reprocessamento desfaz)
         if (r === "B") Object.assign(C.song, comInicio(C.song, q.i, q.b));
-        const m = C.song.lines[q.i]; delete m.duvidosa; delete m.alternativas; m.por_ela = true;
+        const m = C.song.lines[q.i]; delete m.duvidosa; delete m.alternativas; delete m.marcada; m.por_ela = true;
       } else if (r === "errado") {
         // fora do tempo nos dois jeitos: o "Ajustar uma frase" (2.26) conserta, depois desta conferência
         C.arrumar = q.i;
       } else if (r === "sim") delete C.song.confirmar_letra;
       else if (r === "nao") {
         // a letra é de outra música: o papai olha (aparece no histórico do PC, como o "Tá estranho")
-        fetch("/api/marcas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, instante: C.song.lines[0].start }) }).catch(() => {});
+        // (12/11/2026: com o atraso da letra, como o player; antes caía na frase errada)
+        fetch("/api/marcas", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slug, instante: C.song.lines[0].start + (C.song.lyrics_offset ?? 0), tipo: "letra" }) }).catch(() => {});
       }
       // 2.25: aprender dentro da música: se as 2 primeiras escolhas A/B apontam a mesma fonte (as pessoas = A, o
       // alinhador = B), as outras perguntas A/B desta música ficam resolvidas do mesmo jeito. Medido em 08/11/2026 nas
@@ -166,7 +171,7 @@
         } catch (e) { console.warn("salvar:", e); toast(navigator.onLine ? "Não consegui salvar agora 😢" : "Sem internet 📶"); return; }
       } else C.fim = { perguntas };
       $("pergunta").innerHTML = perguntas === 0
-        ? `<h3>Valeu! Ficou pronta 🎉</h3>${aprendi}<p class="muted">O vídeo novo fica pronto em instantes; até lá, o de antes continua valendo.</p>`
+        ? `<h3>Valeu! Ficou pronta 🎉</h3>${aprendi}<p class="muted">O vídeo novo fica pronto ${await quandoFica()}; até lá, o de antes continua valendo.</p>`
         : `<h3>Valeu! 🎉</h3>${aprendi}<p class="muted">Ainda ${perguntas === 1 ? "tem 1 partinha" : `tem ${perguntas} partinhas`} pra conferir, quando você quiser.</p>`;
       if (C.arrumar !== undefined) $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${C.arrumar}">Arrumar a parte que ficou fora</a>`);
       $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn soft" id="cantar" href="/video?musica=${encodeURIComponent(slug)}">Cantar de novo</a>`);
@@ -177,10 +182,12 @@
     window.conferirPronto = (async () => {
       C.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
       $("titulo").textContent = `${C.song.title} · ${C.song.artist}`;
-      C.song.lines.forEach((l, i) => { if (l.duvidosa) C.perguntas.push(l.alternativas?.length ? { tipo: "ab", i, b: l.alternativas[0] } : { tipo: "tempo", i }); });
+      // 12/11/2026: também as frases que ela marcou na "Letra errada" do player (e essas vêm primeiro: foi ela que viu)
+      C.song.lines.forEach((l, i) => { if (l.duvidosa || l.marcada) C.perguntas.push(l.duvidosa && l.alternativas?.length ? { tipo: "ab", i, b: l.alternativas[0] } : { tipo: "tempo", i }); });
       // primeiro as que mais ajudam: a escolha A/B (dá o tempo certo) e as frases que mais se repetem na música (o refrão)
       const vezes = (i) => C.song.lines.filter((l) => l.text.trim() === C.song.lines[i].text.trim()).length;
-      C.perguntas.sort((a, b) => (b.tipo === "ab") - (a.tipo === "ab") || vezes(b.i) - vezes(a.i) || a.i - b.i);
+      const dela = (q) => !!C.song.lines[q.i]?.marcada;
+      C.perguntas.sort((a, b) => dela(b) - dela(a) || (b.tipo === "ab") - (a.tipo === "ab") || vezes(b.i) - vezes(a.i) || a.i - b.i);
       if (C.song.confirmar_letra) C.perguntas.push({ tipo: "letra" });
       previa = Previa.montar($("tela"), { song: C.song, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });
       // a prévia monta no próximo quadro: a primeira pergunta espera por ela (senão o trecho não toca)
@@ -189,5 +196,6 @@
       mostrar();
     })();
   </script>
+  <script type="module" src="/ui.js"></script>
 </body>
 </html>

@@ -48,7 +48,7 @@ check(ruim[0] === 400, `um ajuste fora do formato é recusado (${ruim.join(": ")
 
 await page.goto(BASE, { waitUntil: "networkidle2" });
 const faixa = await page.$eval(`[data-pedido="${r.pedido}"]`, (b) => b.innerText).catch(() => "");
-check(/Fica pronta (em instantes ✨|quando o computador ligar 💻)/.test(faixa), `na faixa: ${faixa.replace(/\s+/g, " ")}`);
+check(/(Seu ajuste: fica pronto em instantes ✨|Fica pronta quando o computador ligar 💻)/.test(faixa), `na faixa: ${faixa.replace(/\s+/g, " ")}`);
 check(await page.$(`.cover[data-slug="${SLUG}"]`) !== null, "o vídeo anterior continua na lista enquanto o PC refaz");
 await browser.close();
 console.log(fails.length ? `\n${fails.length} problema(s)` : "\ntudo certo");

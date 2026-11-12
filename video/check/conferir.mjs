@@ -63,7 +63,9 @@ check(!nuvem.lines.some((l) => l.duvidosa) && !nuvem.confirmar_letra, "no song.j
 // 3. "Voltar ao começo" desfaz tudo
 await page.goto(`${BASE}/ajustes?musica=${SLUG}`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => window.ajustes?.song, { timeout: 30000 });
-await page.tap("#comeco");
+await page.tap("#comeco"); await new Promise((r) => setTimeout(r, 400));
+// (pergunta antes, numa folha)
+await page.tap("#comeco-sim");
 await page.waitForFunction(() => !document.getElementById("toast").hidden, { timeout: 15000 }).catch(() => {});
 check((await page.$eval("#toast", (t) => t.innerText)).includes("Voltou ao começo"), "\"Voltar ao começo\" respondeu");
 const volta = await page.evaluate(async (s) => (await fetch(`/files/musicas/${s}/song.json`, { cache: "no-store" })).json(), SLUG);

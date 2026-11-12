@@ -58,20 +58,29 @@
     .seek:hover::-webkit-slider-thumb, .seek:active::-webkit-slider-thumb { transform: scale(1.25); }
     .pp { flex: none; width: 52px; height: 52px; border: 0; border-radius: 50%; background: var(--text); color: var(--ink); display: grid; place-items: center; transition: transform .12s; }
     .pp:active { transform: scale(.94); }
-    .togs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-    /* no celular, uma fileira só que rola para o lado (a última pílula cortada mostra que tem mais), para o vídeo
-       continuar aparecendo; a borda da direita esmaece */
-    @media (max-width: 760px) {
-      .togs { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
-        margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left))); padding: 0 56px 0 16px;
-        -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
-      .togs::-webkit-scrollbar { display: none; }
-      .togs > * { flex: none; scroll-snap-align: start; }
-    }
-    .tog { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 999px;
-      background: rgba(255, 255, 255, .12); backdrop-filter: blur(12px); color: var(--text); font-weight: 900; font-size: 16px; white-space: nowrap; text-decoration: none; transition: background .15s; }
-    .tog:hover { background: rgba(255, 255, 255, .22); }
-    .tog[aria-pressed="true"] { background: var(--accent); color: #fff; }
+    /* 12/11/2026: as ações, cada uma com ícone e nome embaixo (como a barra de ações dos apps de vídeo); cabem as cinco
+       numa linha no celular, sem rolar para o lado. Ligada, o ícone fica rosa */
+    .acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 4px; width: 100%; max-width: 640px; margin: 0 auto; }
+    .acao { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; padding: 6px 2px; border: 0; border-radius: 16px;
+      background: none; color: #fff; font-weight: 900; font-size: 16px; line-height: 1.15; text-align: center; text-decoration: none; text-shadow: 0 1px 6px #000; transition: background .15s; }
+    .acao:hover { background: rgba(255, 255, 255, .1); }
+    .acao i { width: 48px; height: 36px; border-radius: 999px; display: grid; place-items: center; font-style: normal; font-size: 22px; background: rgba(255, 255, 255, .14);
+      backdrop-filter: blur(12px); text-shadow: none; transition: background .15s, transform .12s; }
+    .acao:active i { transform: scale(.92); }
+    .acao[aria-pressed="true"] i, .acao.ligado i { background: var(--accent); }
+    .acao small { position: absolute; top: 0; left: 50%; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--gold); color: var(--ink);
+      font-size: 12px; font-weight: 900; text-shadow: none; white-space: nowrap; }
+    .ptop-lado { width: 48px; flex: none; }
+    /* o vídeo novo a caminho (um ajuste dela): uma faixa discreta embaixo do título, junto com os botões */
+    .faixa { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 60px); left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 32px));
+      margin: 0; padding: 10px 14px; border-radius: 14px; background: rgba(26, 21, 38, .86); backdrop-filter: blur(10px); font-weight: 800; font-size: 16px; line-height: 1.35; text-align: center; }
+    /* as folhas do player: no computador, uma janela no meio; no celular, de baixo */
+    .treino-parte { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+    .treino-parte b { font-size: 17px; }
+    .treino-parte .vel { align-self: flex-start; }
+    #folha-treinar .vel { background: rgba(255, 255, 255, .08); }
+    .e-agora { margin-top: 10px; font-size: 18px; }
+    .opcoes { display: flex; flex-direction: column; gap: 8px; }
     /* 5.7: o treino: a velocidade (o tom não muda) */
     .vel { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .12); backdrop-filter: blur(12px); }
     .vel button { min-width: 56px; min-height: 44px; border: 0; border-radius: 999px; background: none; color: rgba(255, 255, 255, .78); font-weight: 900; font-size: 16px; }
@@ -87,44 +96,83 @@
       background: radial-gradient(80vw 480px at 50% 0, color-mix(in srgb, var(--gold) 22%, transparent), transparent 70%), var(--ink);
       padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
     .end > * { width: 100%; max-width: 520px; margin-left: auto; margin-right: auto; }
+    /* comprida demais para a tela (no celular): rola desde o "Daebak!", em vez de cortar o alto (o centro cortava) */
+    .end { justify-content: flex-start; }
+    .end > :first-child { margin-top: auto; }
+    .end > :last-child { margin-bottom: auto; }
     .end h2 { font-family: var(--display); font-weight: 800; font-size: 44px; letter-spacing: 0; text-transform: none; color: var(--gold); }
     .end p { color: var(--muted); font-weight: 800; font-size: 18px; }
     .end .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
     /* 2.12: o vídeo não abriu; uma frase dela, nunca o erro do navegador */
-    #aviso { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: 40%; max-width: 480px; margin: 0 auto;
-      padding: 16px; border-radius: 18px; background: rgba(26, 21, 38, .92); backdrop-filter: blur(12px); color: #f7f2ff; font: 800 17px/1.4 "Nunito", "Segoe UI", system-ui, sans-serif; text-align: center; }
+    /* o aviso do que mudou: no alto, abaixo do título (no meio, cobria a letra), com os botões do que dá para fazer */
+    #aviso { position: fixed; z-index: 20; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: calc(max(12px, env(safe-area-inset-top)) + 64px);
+      max-width: 480px; margin: 0 auto; padding: 14px 16px; border-radius: 18px; background: rgba(26, 21, 38, .94); backdrop-filter: blur(12px); color: #f7f2ff;
+      font: 800 17px/1.4 "Nunito", "Segoe UI", system-ui, sans-serif; text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); animation: entra-aviso .25s var(--ease); }
+    @keyframes entra-aviso { from { opacity: 0; transform: translateY(-8px); } }
+    .aviso-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .aviso-acoes .btn { min-height: 48px; padding: 8px 12px; font-size: 16px; }
   </style>
 </head>
 <body>
   <video id="v" playsinline preload="auto"></video>
   <div class="refmenu" id="mini" aria-hidden="true"><span class="dica" id="dica" hidden></span><span class="puxador"></span><div class="linha"><i id="mini-prog"></i></div></div>
   <div class="layer" id="ctrls">
-    <div class="ptop"><a class="back" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div><a class="back" id="mais" href="#" aria-label="Ajustes da música" style="display:grid;place-items:center;text-decoration:none;font-size:22px">⋯</a></div>
+    <div class="ptop"><a class="back" href="/" aria-label="Voltar para as suas músicas" title="Voltar para as suas músicas" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div><span class="ptop-lado" aria-hidden="true"></span></div>
+    <p class="faixa" id="faixa" role="status" hidden></p>
     <div class="pbottom">
       <div class="tempo"><button class="pp" id="pp" aria-label="Pausar"></button><span id="agora">0:00</span>
         <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Pular para um ponto da música"><span id="total">0:00</span></div>
-      <div class="togs"><button class="tog" id="guia" aria-pressed="false">🎧 Voz guia</button>
-        <div class="vel" role="group" aria-label="Velocidade"><button data-vel="1" aria-pressed="true">100%</button><button data-vel="0.9" aria-pressed="false">90%</button><button data-vel="0.75" aria-pressed="false">75%</button></div>
-        <button class="tog" id="trecho" aria-pressed="false">🔁 Repetir trecho</button>
-        <a class="tog" id="seja" href="#">⭐ Seja um membro</a><button class="tog" data-salvar>📲 Salvar</button><button class="tog" id="estranho">🤔 Tá estranho</button></div>
+      <!-- 12/11/2026: cada botão com ícone e nome do que faz; o que é de treinar e o que é "a mais" fica em folhas, cada
+           opção com uma linha de explicação. O tour da primeira vez aponta cada um (ui.js) -->
+      <div class="togs acoes">
+        <button class="acao" id="guia" aria-pressed="false" title="Liga a voz da cantora baixinho, para ajudar quando você ainda não sabe a música"><i aria-hidden="true">🎧</i><span>Voz guia</span></button>
+        <button class="acao" id="treinar" aria-haspopup="dialog" title="Deixar mais devagar ou repetir um pedaço"><i aria-hidden="true">🐢</i><span>Treinar</span><small id="treinar-estado" hidden></small></button>
+        <a class="acao" id="seja" href="#" hidden title="Escolha um membro: ele fica mudo nas partes dele e você canta no lugar"><i aria-hidden="true">⭐</i><span>Ser um membro</span></a>
+        <button class="acao" id="estranho" title="Viu a letra fora do tempo? Toca na hora e eu marco esse ponto"><i aria-hidden="true">🚩</i><span>Letra errada</span></button>
+        <button class="acao" id="mais" aria-haspopup="dialog" title="Salvar, gravar seu cover e ajustar a música"><i aria-hidden="true">⋯</i><span>Mais</span></button>
+      </div>
     </div>
   </div>
   <button class="bigplay" id="bigplay" aria-label="Tocar"><svg width="44" height="44" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></button>
+  <!-- Treinar: folha leve (o vídeo continua aparecendo, para treinar olhando a letra) -->
+  <div class="scrim leve" id="folha-treinar" hidden><div class="sheet" role="dialog" aria-label="Treinar">
+    <div class="folha-topo"><h3>🐢 Treinar</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
+    <section class="treino-parte"><b>Velocidade</b><p class="muted">Mais devagar para aprender as partes rápidas. O tom da voz não muda.</p>
+      <div class="vel" role="group" aria-label="Velocidade"><button data-vel="1" aria-pressed="true">100%</button><button data-vel="0.9" aria-pressed="false">90%</button><button data-vel="0.75" aria-pressed="false">75%</button></div></section>
+    <section class="treino-parte"><b>Repetir um pedaço</b><p class="muted" id="trecho-ajuda">Toca em "Marcar o começo" quando o pedaço começar e em "Marcar o fim" quando acabar. Ele fica repetindo até você parar.</p>
+      <button class="btn soft" id="trecho" aria-pressed="false">🔁 Marcar o começo</button></section>
+  </div></div>
+  <!-- Mais: o que não é cantar agora -->
+  <div class="scrim" id="folha-mais" hidden><div class="sheet" role="dialog" aria-label="Mais">
+    <div class="folha-topo"><h3>Mais</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
+    <button class="opt" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa este vídeo para a galeria, para ver ou postar depois.</small></span></button>
+    <a class="opt" id="cover-mais" href="#"><i aria-hidden="true">🎤</i><span><b>Gravar meu cover</b><small>Canta com fone e eu gravo a sua voz junto com o karaokê.</small></span></a>
+    <a class="opt" id="ir-ajustes" href="#"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>Letra adiantada ou atrasada, tema do vídeo, quem canta cada parte.</small></span></a>
+    <button class="opt" id="rever-tour"><i aria-hidden="true">❓</i><span><b>Como funciona</b><small>Mostra de novo o que cada botão faz.</small></span></button>
+  </div></div>
   <section class="end" id="fim" hidden>
     <h2>Daebak! 🎉</h2>
     <p id="fimtexto">Você cantou a música inteirinha!</p>
-    <div class="card" id="conferir" hidden><span class="eyebrow" style="color:var(--accent);font-weight:900">👀 só se quiser</span><h3>Me ajuda a conferir?</h3>
-      <p class="muted">Tem umas partinhas que eu não tenho certeza se ficaram no tempo. Leva 1 minutinho.</p><a class="btn" id="conferir-ir" href="#">Bora!</a></div>
-    <button class="btn soft salvar" data-salvar>📲 Salvar na galeria</button>
-    <a class="btn soft" id="cover" href="#">🎤 Gravar meu cover</a>
-    <div class="btns"><button class="btn soft" id="denovo">Cantar de novo</button><a class="btn" href="/#buscar">Outra música</a></div>
+    <button class="btn" id="denovo">🔁 Cantar de novo</button>
+    <div class="card" id="conferir" hidden><span class="eyebrow">👀 só se quiser</span><h3>Me ajuda a conferir?</h3>
+      <p class="muted" id="conferir-texto">Tem umas partinhas que eu não tenho certeza se ficaram no tempo. Leva 1 minutinho.</p><a class="btn soft" id="conferir-ir" href="#">Bora!</a></div>
+    <h3 class="e-agora">E agora?</h3>
+    <div class="opcoes">
+      <a class="opt" id="fim-seja" href="#" hidden><i aria-hidden="true">⭐</i><span><b>Ser um membro</b><small>Escolha um membro: ele fica mudo nas partes dele e você canta no lugar.</small></span></a>
+      <a class="opt" id="cover" href="#"><i aria-hidden="true">🎤</i><span><b>Gravar meu cover</b><small>Canta com fone e eu gravo a sua voz junto com o karaokê.</small></span></a>
+      <button class="opt salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa este vídeo para a galeria.</small></span></button>
+      <a class="opt" href="/#buscar"><i aria-hidden="true">🔍</i><span><b>Outra música</b><small>Buscar uma música nova para cantar.</small></span></a>
+      <a class="opt" href="/"><i aria-hidden="true">🏠</i><span><b>Início</b><small>Voltar para as suas músicas.</small></span></a>
+    </div>
   </section>
   <p id="aviso" role="status" hidden></p>
   <script>
     const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
     const v = $("v"), aviso = $("aviso"), slug = q.get("musica");
     // 2.9: a voz guia é outro vídeo (o instrumental com ~20% da voz); o celular toca sempre um arquivo só
-    const arquivo = (guia) => `/files/musicas/${slug}/${guia ? "video-comvoz" : "video-karaoke"}.mp4`;
+    // (`versao`: depois de trocar para o vídeo novo de um ajuste, o endereço muda e o navegador busca o novo)
+    let versao = "";
+    const arquivo = (guia) => `/files/musicas/${slug}/${guia ? "video-comvoz" : "video-karaoke"}.mp4${versao}`;
     let guia = q.get("v") === "comvoz";
     // 3.17: o vídeo do "Seja um membro" (v=seja-<membro>): sem a voz guia, que é outro vídeo
     const seja = /^seja-[a-z0-9-]+$/.test(q.get("v") ?? "") ? q.get("v") : null;
@@ -137,14 +185,17 @@
     fetch("/api/musicas", { cache: "no-store" }).then((r) => r.json()).then((d) => {
       $("conferir").hidden = (d.musicas.find((m) => m.slug === slug) || {}).situacao !== "quase pronta";
     }).catch(() => {});
-    // 2.8: o "⋯" abre os Ajustes da música
-    $("mais").href = `/ajustes?musica=${encodeURIComponent(slug)}`;
-    // 7.1: gravar o cover desta música
-    $("cover").href = `/gravar?musica=${encodeURIComponent(slug)}`;
-    $("seja").href = `/seja?musica=${encodeURIComponent(slug)}`;
+    // 2.8: os Ajustes da música, na folha "Mais"; 7.1: gravar o cover desta música (na folha e no fim)
+    const enc = encodeURIComponent(slug);
+    $("ir-ajustes").href = `/ajustes?musica=${enc}`;
+    $("cover").href = $("cover-mais").href = `/gravar?musica=${enc}`;
+    $("seja").href = $("fim-seja").href = `/seja?musica=${enc}`;
     // o nome da música, do song.json que já está na nuvem
-    fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => {
+    const cancaoDados = fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const cancao = cancaoDados.then((s) => {
       if (!s) return;
+      // "Ser um membro" só em música que sabe quem canta cada parte (e não no vídeo de membro, que já é isso)
+      $("seja").hidden = $("fim-seja").hidden = !(s.members?.length && !seja);
       $("titulo").textContent = `${s.title} · ${s.artist}`;
       import("/salvar.js").then(({ nomeDoArquivo }) => (nome = nomeDoArquivo(s.title, s.artist)));
       $("fimtexto").textContent = `Você cantou ${s.title} inteirinha!`;
@@ -289,34 +340,71 @@
     });
     v.addEventListener("ended", () => { $("fim").hidden = false; $("ctrls").classList.add("hide"); $("bigplay").hidden = true; });
     $("denovo").addEventListener("click", () => { $("fim").hidden = true; v.currentTime = 0; chegou = false; evento("de_novo", null, {}); tocar(); });
-    // 2.10: salvar na galeria (salvar.js, o mesmo do início): o MP4 que está tocando, karaokê ou voz guia
-    let nome = `${slug}.mp4`;
-    const botoes = () => document.querySelectorAll("[data-salvar]");
-    const rotulo = (t) => botoes().forEach((b) => { b.textContent = t ?? (b.classList.contains("btn") ? "📲 Salvar na galeria" : "📲 Salvar"); });
-    const salvarPronto = import("/salvar.js").then(({ salvador }) => salvador({
-      rotulo, ocupado: (sim) => botoes().forEach((b) => (b.disabled = sim)),
-      aviso: (t) => { aviso.textContent = t; aviso.hidden = false; setTimeout(() => (aviso.hidden = true), 3500); },
-    }));
-    botoes().forEach((b) => b.addEventListener("click", async (e) => { e.stopPropagation(); (await salvarPronto)(arquivo(guia), nome); }));
+    // um aviso só de cada vez (antes eram quatro, cada um com o seu prazo, e um apagava o outro antes da hora): a frase
+    // do que mudou e, se for o caso, o que dá para fazer agora. `acoes`: [{ texto, href } | { texto, id, fn }]
+    let avisoAte = 0;
+    function avisar(texto, { acoes = [], ms = 3200 } = {}) {
+      aviso.replaceChildren(Object.assign(document.createElement("span"), { textContent: texto }));
+      if (acoes.length) {
+        const fila = Object.assign(document.createElement("div"), { className: "aviso-acoes" });
+        for (const a of acoes) {
+          const b = document.createElement(a.href ? "a" : "button");
+          b.className = a.principal ? "btn" : "btn soft"; b.textContent = a.texto;
+          if (a.id) b.id = a.id;
+          if (a.href) b.href = a.href; else b.addEventListener("click", (e) => { e.stopPropagation(); a.fn?.(); aviso.hidden = true; });
+          fila.append(b);
+        }
+        aviso.append(fila);
+      }
+      aviso.hidden = false; clearTimeout(avisoAte); avisoAte = setTimeout(() => (aviso.hidden = true), ms);
+    }
 
-    // 2.19: "Tá estranho": um toque marca aquele ponto, sem pedir diagnóstico; a nuvem guarda a frase daquele momento
+    // as folhas (ui.js): Treinar e Mais
+    let folhas = null;
+    const ui = import("/ui.js").then((m) => {
+      folhas = { treinar: m.ligarFolha($("folha-treinar")), mais: m.ligarFolha($("folha-mais")) };
+      return m;
+    });
+    $("treinar").addEventListener("click", async (e) => { e.stopPropagation(); await ui; folhas.mais.fechar(); folhas.treinar.abrir(); });
+    $("mais").addEventListener("click", async (e) => { e.stopPropagation(); await ui; folhas.treinar.fechar(); folhas.mais.abrir(); });
+
+    // 2.10: salvar na galeria (salvar.js, o mesmo do início): o MP4 que está tocando, karaokê, voz guia ou o de membro
+    // (12/11/2026: no vídeo de membro, salvava o karaokê)
+    let nome = `${slug}.mp4`;
+    const tocando = () => (seja ? `/files/musicas/${slug}/video-${seja}.mp4` : arquivo(guia));
+    const botoes = () => document.querySelectorAll("[data-salvar]");
+    botoes().forEach((b) => (b.dataset.normal = b.innerHTML));
+    // com um texto, o botão mostra o andamento ("Preparando… 40%", "Toca de novo para salvar 📲"); null volta ao normal
+    const rotulo = (t) => {
+      botoes().forEach((b) => { if (t == null) b.innerHTML = b.dataset.normal; else b.textContent = t; });
+      if (t == null) folhas?.mais.fechar();
+    };
+    const salvarPronto = import("/salvar.js").then(({ salvador }) => salvador({
+      rotulo, ocupado: (sim) => botoes().forEach((b) => (b.disabled = sim)), aviso: (t) => avisar(t, { ms: 3500 }),
+    }));
+    botoes().forEach((b) => b.addEventListener("click", async (e) => { e.stopPropagation(); (await salvarPronto)(tocando(), nome); }));
+
+    // 2.19: "Letra errada" (antes "Tá estranho"): um toque marca aquele ponto, sem pedir diagnóstico; a nuvem guarda a
+    // frase daquele momento. O aviso diz o que foi marcado e oferece arrumar agora (2.26) ou continuar cantando
     $("estranho").addEventListener("click", async (e) => {
       e.stopPropagation();
       const instante = v.currentTime;
-      const falar = (t) => { aviso.textContent = t; aviso.hidden = false; clearTimeout(falar.t); falar.t = setTimeout(() => (aviso.hidden = true), 3000); };
       try {
         const r = await fetch("/api/marcas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, instante }) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const { frase } = await r.json();
-        falar("Valeu! Vou olhar essa parte 👀");
-        // 2.26: e, se ela quiser, arrumar essa frase agora
         if (Number.isInteger(frase)) {
-          const a = Object.assign(document.createElement("a"), { className: "btn", href: `/ajustar?musica=${encodeURIComponent(slug)}&frase=${frase}`, textContent: "Arrumar agora?" });
-          a.id = "arrumar"; a.style.marginTop = "10px"; aviso.append(a); clearTimeout(falar.t); falar.t = setTimeout(() => (aviso.hidden = true), 8000);
-        }
+          // (12/11/2026: a marca vira pergunta no "Me ajuda a conferir?"; o convite aparece no fim da música)
+          $("conferir").hidden = false;
+          $("conferir-texto").textContent = "Você marcou uma parte 🚩 Vamos ver se ela ficou no tempo? Leva 1 minutinho.";
+          avisar(`Marquei a parte do ${mmss(instante)} 👀 Quer arrumar agora? Leva 1 minutinho: você toca no ritmo de cada palavra.`, { ms: 9000, acoes: [
+            { texto: "Arrumar agora", id: "arrumar", href: `/ajustar?musica=${enc}&frase=${frase}`, principal: true },
+            { texto: "Continuar cantando", fn: () => setTimeout(() => avisar("Combinado! Ela fica guardada no 👀 Me ajuda a conferir, no fim da música e no Início.", { ms: 4500 }), 50) },
+          ] });
+        } else avisar(`Marquei a parte do ${mmss(instante)} 👀 Vou olhar essa parte.`);
       } catch (err) {
         console.warn("marca não foi:", err);
-        falar(navigator.onLine ? "Não consegui marcar agora 😢 — tenta de novo" : "Sem internet 📶");
+        avisar(navigator.onLine ? "Não consegui marcar agora 😢 — tenta de novo" : "Sem internet 📶");
       }
       mostrar();
     });
@@ -330,8 +418,15 @@
       try { localStorage.setItem("vozGuia", guia ? "1" : "0"); } catch {}
       v.src = arquivo(guia);
       v.addEventListener("loadedmetadata", () => { v.currentTime = t; if (tocando) tocar(); }, { once: true });
+      avisar(guia ? "🎧 Voz guia ligada: a cantora canta baixinho junto com você" : "🎧 Voz guia desligada: agora só a música, quem canta é você 🎤");
       mostrar();
     });
+    // o que está ligado no treino aparece no botão "Treinar" (a velocidade, ou o 🔁 do pedaço repetindo)
+    const estadoTreino = () => {
+      const e = [vel !== 1 && `${Math.round(vel * 100)}%`, trecho.ate !== null && "🔁"].filter(Boolean).join(" ");
+      $("treinar-estado").textContent = e; $("treinar-estado").hidden = !e;
+      $("treinar").classList.toggle("ligado", !!e);
+    };
     // 5.7: o treino. A velocidade muda sem mudar o tom (preservesPitch); continua valendo ao trocar a voz guia
     let vel = 1;
     const aplicarVel = () => { v.defaultPlaybackRate = vel; v.playbackRate = vel; v.preservesPitch = true; v.webkitPreservesPitch = true; };
@@ -341,25 +436,30 @@
       if (!b) return;
       vel = Number(b.dataset.vel); aplicarVel();
       document.querySelectorAll(".vel button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      mostrar();
+      avisar(vel === 1 ? "Velocidade normal (100%)" : `🐢 Velocidade ${Math.round(vel * 100)}%: mais devagar, e o tom da voz continua igual`);
+      estadoTreino(); mostrar();
     });
     v.addEventListener("loadedmetadata", aplicarVel);
     aplicarVel();
-    // repetir trecho: o 1º toque marca o começo, o 2º o fim (e o trecho fica repetindo), o 3º para de repetir
+    // repetir um pedaço: o 1º toque marca o começo, o 2º o fim (e o pedaço fica repetindo), o 3º para de repetir. O
+    // botão e a frase de cima dizem sempre qual é o próximo toque
     const trecho = { de: null, ate: null };
     const rotuloTrecho = () => {
       const b = $("trecho");
       b.setAttribute("aria-pressed", String(trecho.ate !== null));
-      b.textContent = trecho.ate !== null ? `🔁 ${mmss(trecho.de)}–${mmss(trecho.ate)} ✕` : trecho.de !== null ? "🔁 Marcar o fim" : "🔁 Repetir trecho";
-      b.setAttribute("aria-label", trecho.ate !== null ? "Parar de repetir o trecho" : trecho.de !== null ? "Marcar o fim do trecho" : "Repetir trecho");
+      b.classList.toggle("soft", trecho.ate === null);
+      b.textContent = trecho.ate !== null ? `✕ Parar de repetir (${mmss(trecho.de)}–${mmss(trecho.ate)})` : trecho.de !== null ? "🏁 Marcar o fim" : "🔁 Marcar o começo";
+      $("trecho-ajuda").textContent = trecho.ate !== null ? `Repetindo de ${mmss(trecho.de)} a ${mmss(trecho.ate)}. Pode fechar e cantar; toca aqui quando quiser parar.`
+        : trecho.de !== null ? `Começo marcado em ${mmss(trecho.de)}. Deixa tocar e toca em "Marcar o fim" quando o pedaço acabar.`
+        : `Toca em "Marcar o começo" quando o pedaço começar e em "Marcar o fim" quando acabar. Ele fica repetindo até você parar.`;
+      estadoTreino();
     };
-    const falarTrecho = (t) => { aviso.textContent = t; aviso.hidden = false; clearTimeout(falarTrecho.t); falarTrecho.t = setTimeout(() => (aviso.hidden = true), 3000); };
     $("trecho").addEventListener("click", (e) => {
       e.stopPropagation();
       const t = v.currentTime;
-      if (trecho.ate !== null) { trecho.de = trecho.ate = null; }
-      else if (trecho.de === null) { trecho.de = t; falarTrecho("Começo marcado! Toca até o fim do trecho e toca de novo aqui"); }
-      else if (t > trecho.de + 0.5) { trecho.ate = t; v.currentTime = trecho.de; tocar(); }
+      if (trecho.ate !== null) { trecho.de = trecho.ate = null; avisar("Parou de repetir: a música segue normal"); }
+      else if (trecho.de === null) { trecho.de = t; if (v.paused) tocar(); }
+      else if (t > trecho.de + 0.5) { trecho.ate = t; v.currentTime = trecho.de; tocar(); avisar(`🔁 Repetindo de ${mmss(trecho.de)} a ${mmss(trecho.ate)}`); }
       else { trecho.de = t; }
       rotuloTrecho(); mostrar();
     });
@@ -371,6 +471,73 @@
     v.addEventListener("play", () => requestAnimationFrame(vigiar));
     window.treino = trecho;
     estado();
+
+    // o tour da primeira vez (ui.js): com a música parada no começo, aponta cada botão e diz o que ele faz. Não trava a
+    // tela: dar play tira o tour da frente (e ele volta numa próxima vez, até ela ver inteiro ou pular)
+    const PASSOS = () => [
+      { alvo: $("guia"), texto: "🎧 Voz guia: liga a voz da cantora baixinho, para te ajudar quando você ainda não sabe a música." },
+      { alvo: $("treinar"), texto: "🐢 Treinar: deixa a música mais devagar ou repete um pedaço até você aprender." },
+      { alvo: $("seja"), texto: "⭐ Ser um membro: escolha um membro do grupo. Ele fica mudo nas partes dele, e quem canta é você." },
+      { alvo: $("estranho"), texto: "🚩 Letra errada: viu a letra fora do tempo? Toca na hora. Eu marco esse ponto e você pode arrumar." },
+      { alvo: $("mais"), texto: "⋯ Mais: salvar o vídeo no celular, gravar o seu cover e os ajustes da música." },
+    ];
+    let tour = null;
+    Promise.all([ui, cancao]).then(([m]) => {
+      tour = m.criarTour({ passos: PASSOS, chave: "tourPlayer" });
+      if (v.paused && $("fim").hidden) { mostrar(); tour.abrir(); }
+    });
+    v.addEventListener("play", () => tour?.interromper());
+    $("rever-tour").addEventListener("click", (e) => { e.stopPropagation(); folhas?.mais.fechar(); v.pause(); mostrar(); tour?.abrir(true); });
+
+    // 12/11/2026: o ciclo dos ajustes. Um ajuste dela (atraso, uma frase, quem canta, colar a letra) vira um vídeo novo
+    // que o computador faz; até agora o player só continuava com o vídeo de antes, sem dizer nada. Agora uma faixa diz
+    // que o novo está a caminho (e quando fica pronto, pelo computador ligado ou não), e, pronto, ela troca com um toque,
+    // do mesmo ponto. O vídeo de membro pedido daqui também avisa quando fica pronto
+    const faixa = (t) => { $("faixa").textContent = t ?? ""; $("faixa").hidden = !t; };
+    let atualizadaVista = null, membrosFazendo = new Set();
+    function trocarVideo() {
+      const t = v.currentTime, tocava = !v.paused;
+      versao = `?v=${encodeURIComponent(atualizadaVista)}`;
+      v.src = arquivo(guia);
+      v.addEventListener("loadedmetadata", () => { v.currentTime = t; if (tocava) tocar(); }, { once: true });
+      avisar("✨ Pronto! Agora é o vídeo novo");
+    }
+    async function vigiarPedidos() {
+      if (document.hidden) return;
+      let d;
+      try { d = await (await fetch("/api/musicas", { cache: "no-store" })).json(); } catch { return; }
+      const m = d.musicas.find((x) => x.slug === slug), { quando } = await ui;
+      if (!m) return;
+      const abertos = d.pedidos.filter((p) => p.slug === slug && ["esperando", "preparando", "tentar depois"].includes(p.estado));
+      const meu = abertos.find((p) => ["ajuste", "refazer", "colar"].includes(p.tipo));
+      if (atualizadaVista === null) atualizadaVista = m.atualizada;
+      if (meu && !seja) {
+        const pct = meu.estado === "preparando" && d.pc.ligado && meu.progresso != null ? ` (${Math.round(meu.progresso * 100)}%)` : "";
+        faixa(`✨ Fazendo o vídeo com o seu ajuste${pct}: fica pronto ${quando(d.pc.ligado)}. Até lá, você canta com o de antes.`);
+      } else {
+        faixa(null);
+        if (!seja && m.atualizada !== atualizadaVista) {
+          atualizadaVista = m.atualizada;
+          avisar("✨ O vídeo novo, com o seu ajuste, ficou pronto!", { ms: 20000, acoes: [
+            { texto: "Trocar agora", id: "trocar", fn: trocarVideo, principal: true }, { texto: "Depois", fn: () => {} },
+          ] });
+        }
+      }
+      // os vídeos de membro desta música que estavam sendo feitos e não estão mais: prontos (ou não deu)
+      const agora = new Set(abertos.filter((p) => String(p.tipo).startsWith("seja:")).map((p) => p.tipo.slice(5)));
+      for (const id of membrosFazendo) {
+        if (agora.has(id)) continue;
+        const ok = (await fetch(`/files/musicas/${slug}/video-seja-${encodeURIComponent(id)}.mp4`, { method: "HEAD", cache: "no-store" }).catch(() => ({}))).ok;
+        const nomeM = (await cancaoDados)?.members?.find((x) => x.id === id)?.name ?? id;
+        if (ok) avisar(`⭐ Seu vídeo como ${nomeM} ficou pronto!`, { ms: 20000, acoes: [
+          { texto: "Cantar agora", href: `/video?musica=${enc}&v=seja-${encodeURIComponent(id)}`, principal: true }, { texto: "Depois", fn: () => {} },
+        ] });
+      }
+      membrosFazendo = agora;
+    }
+    vigiarPedidos();
+    setInterval(vigiarPedidos, 15000);
+    document.addEventListener("visibilitychange", vigiarPedidos);
 
     v.addEventListener("error", () => {
       const off = !navigator.onLine;

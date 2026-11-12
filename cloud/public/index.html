@@ -88,7 +88,7 @@
     const falta = (p) => `Ficando pronta… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
     const ESTADO = {
       // 2.21: uma tentativa que voltou para a fila (serviço fora do ar) continua "Ficando pronta" para ela
-      esperando: (pc, p) => (!pc ? OFF : p.tentativas ? falta(p) : "Na fila… já começa"),
+      esperando: (pc, p) => (!pc ? OFF : p.tentativas ? falta(p) : "Já vai começar ✨"),
       preparando: (pc, p) => (pc ? falta(p) : OFF),
       // 2.23: cada "não dá" com a frase do motivo (o código vem do PC; nunca o texto técnico)
       "não dá": (pc, p) => (NAO_DA[p.codigo] || NAO_DA.outro)[0],
@@ -128,9 +128,12 @@
       document.getElementById("lista-pedidos").innerHTML = pedidos.map((p) => {
         const h = hue(p.artista), off = p.estado === "não dá" || p.estado === "erro";
         // 2.20: um ajuste dela: o vídeo anterior continua valendo enquanto o PC refaz
-        const linha = (p.tipo === "ajuste" || p.tipo === "refazer") && !off ? (pc.ligado ? "Fica pronta em instantes ✨" : OFF) : (ESTADO[p.estado] || (() => ""))(pc.ligado, p);
+        const linha = (p.tipo === "ajuste" || p.tipo === "refazer") && !off ? (pc.ligado ? "Seu ajuste: fica pronto em instantes ✨" : OFF) : (ESTADO[p.estado] || (() => ""))(pc.ligado, p);
+        // 12/11/2026: o que está sendo feito: o vídeo de um membro diz qual ("⭐ Hanni em Cookie")
+        const membro = String(p.tipo || "").startsWith("seja:") ? p.tipo.slice(5).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) : null;
+        const nomeP = membro ? `⭐ ${membro} em ${p.titulo}` : p.titulo;
         return `<button class="mini${off ? " off" : ""}" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
-          <b>${esc(p.titulo)}</b><span>${esc(linha)}</span>
+          <b>${esc(nomeP)}</b><span>${esc(linha)}</span>
           ${p.estado === "preparando" && pc.ligado && p.progresso != null ? `<div class="bar" aria-hidden="true"><div style="width:${Math.max(3, Math.round(p.progresso * 100))}%"></div></div>` : ""}</button>`;
       }).join("");
       document.getElementById("pc").textContent = pc.ligado ? "💻 Computador ligado" : "";

@@ -14,6 +14,7 @@
     /* 2.8: Ajustes da música (no "⋯" do player): botões grandes, a prévia (2.20) tocando, e "Desfazer" */
     #previa { height: var(--alto-video, 46dvh); width: auto; max-width: 100%; aspect-ratio: 9 / 16; align-self: center; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ajustes-titulo { margin-top: 6px; }
     .pill { align-self: center; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--gold); font-weight: 900; font-size: 16px; font-variant-numeric: tabular-nums; }
     #frases { display: flex; flex-direction: column; gap: 8px; }
     #frases button { text-align: left; }
@@ -48,26 +49,37 @@
     <section class="card" style="gap:12px">
       <h3>🎨 Tema do vídeo</h3>
       <div class="chips" id="temas" role="group" aria-label="Tema do vídeo"></div>
-      <p class="muted" id="tema-nota">Muda aqui na hora. Os próximos vídeos saem com ele.</p>
+      <p class="muted" id="tema-nota">Vale para todas as músicas: muda aqui na prévia agora, e os próximos vídeos saem com ele.</p>
     </section>
-    <button class="btn soft" id="quem" hidden>🎤 Quem canta?</button>
-    <a class="btn soft" id="jogo" hidden style="text-align:center;text-decoration:none">🎮 Adivinha quem canta!</a>
+    <!-- 12/11/2026: cada ajuste diz o que faz (antes: "A letra está errada" abria o acerto do tempo, e "Voltar ao
+         começo" apagava tudo sem perguntar) -->
+    <h2 class="ajustes-titulo">Mais ajustes</h2>
+    <a class="opt" id="jogo" hidden href="#"><i aria-hidden="true">🎮</i><span><b>Adivinha quem canta!</b><small>Ouve a música e toca na foto de quem está cantando. Assim a música aprende quem canta cada parte (e libera o "Ser um membro").</small></span></a>
+    <button class="opt" id="quem" hidden><i aria-hidden="true">🎤</i><span><b>Quem canta cada parte</b><small>Escolha quem canta cada frase. O nome e a cor aparecem no vídeo.</small></span></button>
     <section class="card" id="quem-lista" hidden style="gap:10px"><h3>Toca na frase para escolher quem canta</h3><div id="quem-frases"></div></section>
-    <button class="btn soft" id="errada">✏️ A letra está errada</button>
-    <button class="btn soft" id="colar">📋 Colar a letra</button>
+    <button class="opt" id="errada"><i aria-hidden="true">⏱️</i><span><b>Acertar o tempo de uma frase</b><small>Uma frase entra antes ou depois da voz? Escolha a frase e toque no ritmo de cada palavra.</small></span></button>
+    <button class="opt" id="colar"><i aria-hidden="true">📋</i><span><b>Colar a letra certa</b><small>A letra tem palavras erradas? Cole a letra de outro lugar e eu acerto o tempo com a voz.</small></span></button>
     <section class="card" id="colar-caixa" hidden style="gap:10px"><h3>Cole a letra aqui</h3>
       <p class="muted">De qualquer lugar: uma frase por linha. Eu acerto o tempo com a música.</p>
       <textarea id="colar-texto" rows="8" style="width:100%;min-height:160px;padding:12px;border-radius:16px;background:var(--ink);color:var(--text);border:1px solid var(--line);font:inherit;font-size:16px" aria-label="A letra"></textarea>
       <button class="btn" id="colar-ok">Usar esta letra</button></section>
     <section class="card" id="lista" hidden style="gap:10px"><h3>Qual frase?</h3><div id="frases"></div></section>
-    <button class="btn soft" id="desfazer">↩️ Desfazer</button>
-    <button class="btn soft" id="comeco">⏮️ Voltar ao começo</button>
+    <button class="opt" id="desfazer"><i aria-hidden="true">↩️</i><span><b>Desfazer o último ajuste</b><small>Volta como estava antes da sua última mudança.</small></span></button>
+    <button class="opt" id="comeco"><i aria-hidden="true">🧹</i><span><b>Desfazer todos os meus ajustes</b><small>A música volta como veio, sem nenhum ajuste seu. Eu pergunto antes.</small></span></button>
     </div>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
+  <div class="scrim" id="folha-comeco" hidden><div class="sheet" role="dialog" aria-label="Desfazer todos os ajustes">
+    <h3>Desfazer todos os seus ajustes?</h3>
+    <p class="muted">A música volta como veio: sem o tempo que você acertou, sem quem canta marcado por você e sem a letra colada. O computador refaz o vídeo.</p>
+    <button class="btn danger" id="comeco-sim">Desfazer tudo</button><button class="btn soft fechar" type="button">Deixa como está</button>
+  </div></div>
   <link rel="stylesheet" href="/player/previa.css">
   <script src="/player/previa.js"></script>
   <script>
+    // 12/11/2026: "fica pronto quando?" de verdade: em instantes com o computador ligado, ou quando ele ligar
+    const quandoFica = async (min) => { const m = await import("/ui.js"); return m.quando(await m.pcLigado(), min); };
+
     const slug = new URLSearchParams(location.search).get("musica"), $ = (id) => document.getElementById(id);
     const base = `/files/musicas/${encodeURIComponent(slug)}`;
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -121,7 +133,7 @@
       try {
         const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(A.song) });
         if (!r.ok) throw new Error((await r.json()).erro || r.status);
-        A.salvos++; toast("Fica pronta em instantes ✨");
+        A.salvos++; toast(`Salvo! O vídeo novo fica pronto ${await quandoFica()} Até lá, o de antes continua.`);
       } catch (e) { console.warn("salvar:", e); toast(navigator.onLine ? "Não consegui salvar agora 😢" : "Sem internet 📶"); }
     }
     document.querySelector("[data-mover]").parentElement.addEventListener("click", (e) => {
@@ -174,7 +186,7 @@
       clearTimeout(timer);
       const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/desfazer`, { method: "POST" }).then((x) => x.json()).catch(() => ({}));
       if (!r.ok) return toast(r.motivo === "nada para desfazer" ? "Não tem nada pra desfazer 🙂" : "Não consegui desfazer agora 😢");
-      await carregar(); toast("Desfeito! ↩️");
+      await carregar(); toast(`Desfeito! ↩️ O vídeo fica pronto ${await quandoFica()}`);
     });
     // 4.6: colar a letra (escrita por pessoas): o PC acerta o tempo com a voz e ainda confere que é desta música
     $("colar").addEventListener("click", () => { $("colar-caixa").hidden = !$("colar-caixa").hidden; if (!$("colar-caixa").hidden) $("colar-texto").focus(); });
@@ -183,17 +195,21 @@
       const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/colar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto }) })
         .then(async (x) => ({ ok: x.ok, ...(await x.json()) })).catch(() => ({}));
       if (!r.ok) return toast(r.erro ? "Cola a letra inteira, uma frase por linha 🙂" : "Não consegui agora 😢");
-      $("colar-caixa").hidden = true; A.colado = r; toast("Fica pronta em instantes ✨");
+      $("colar-caixa").hidden = true; A.colado = r; toast(`Fica pronta ${await quandoFica(20)}: vou acertar o tempo da sua letra 🎤`);
     });
-    // 2.17: desfaz tudo: volta a versão do PC, antes de qualquer ajuste
-    $("comeco").addEventListener("click", async () => {
+    // 2.17: desfaz tudo: volta a versão do PC, antes de qualquer ajuste (12/11/2026: pergunta antes, numa folha)
+    const folhaComeco = import("/ui.js").then((m) => m.ligarFolha($("folha-comeco")));
+    $("comeco").addEventListener("click", async () => (await folhaComeco).abrir());
+    $("comeco-sim").addEventListener("click", async () => {
+      (await folhaComeco).fechar();
       clearTimeout(timer);
       const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/comeco`, { method: "POST" }).then((x) => x.json()).catch(() => ({}));
       if (!r.ok) return toast(r.motivo === "nada para desfazer" ? "Ela já está como veio 🙂" : "Não consegui agora 😢");
-      await carregar(); toast("Voltou ao começo ⏮️");
+      await carregar(); toast("Voltou ao começo: sem nenhum ajuste seu ⏮️");
     });
     window.ajustesProntos = carregar();
     temas();
   </script>
+  <script type="module" src="/ui.js"></script>
 </body>
 </html>

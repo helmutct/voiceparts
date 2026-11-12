@@ -33,14 +33,20 @@ await page.evaluateOnNewDocument(() => {
 const tamanhoNoAr = (arq) => page.evaluate(async (u) => +(await fetch(u, { method: "HEAD", headers: { "Accept-Encoding": "identity" } })).headers.get("Content-Length"), arq);
 const conteudo = (arq) => page.evaluate(async (u) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await (await fetch(u)).arrayBuffer()))]
   .map((b) => b.toString(16).padStart(2, "0")).join(""), arq);
-const tocar = async (sel) => { await page.tap("#v"); await page.tap(sel); };
+// (o salvar fica na folha "⋯ Mais": abre a folha antes, se ela estiver fechada)
+// (toca no vídeo só para trazer a barra: com ela aberta, o toque no meio cai na área vazia e a esconde)
+const tocar = async (sel) => {
+  if (await page.$eval("#ctrls", (c) => c.classList.contains("hide"))) { await page.tap("#v"); await new Promise((r) => setTimeout(r, 200)); }
+  if (sel.startsWith("#folha-mais") && (await page.$eval("#folha-mais", (f) => f.hidden))) { await page.tap("#mais"); await new Promise((r) => setTimeout(r, 400)); }
+  await page.tap(sel);
+};
 const esperarMenu = (n) => page.waitForFunction((k) => window.__menu.length >= k, { timeout: 60000 }, n).catch(() => {});
 
 await page.goto(`${BASE}/video?musica=${SLUG}&v=karaoke`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => document.getElementById("titulo").textContent, { timeout: 15000 }).catch(() => {});
 
 // 1. karaokê
-await tocar('.togs [data-salvar]');
+await tocar('#folha-mais [data-salvar]');
 await esperarMenu(1);
 let menu = await page.evaluate(() => window.__menu);
 const k = await tamanhoNoAr(`/files/musicas/${SLUG}/video-karaoke.mp4`);
@@ -50,17 +56,17 @@ check(menu[0]?.[0].size === k && k > 1e6, `tamanho igual ao do arquivo no ar (${
 
 // 2. o celular recusa depois do download: o botão pede o segundo toque, que abre o menu com o mesmo arquivo
 await page.evaluate(() => { window.__recusar = 1; });
-await tocar('.togs [data-salvar]');
-await page.waitForFunction(() => document.querySelector(".togs [data-salvar]").textContent.includes("Toca de novo"), { timeout: 10000 }).catch(() => {});
-check((await page.$eval(".togs [data-salvar]", (b) => b.textContent)) === "Toca de novo para salvar 📲", "recusado: o botão pede outro toque");
-await tocar('.togs [data-salvar]');
+await tocar('#folha-mais [data-salvar]');
+await page.waitForFunction(() => document.querySelector("#folha-mais [data-salvar]").textContent.includes("Toca de novo"), { timeout: 10000 }).catch(() => {});
+check((await page.$eval("#folha-mais [data-salvar]", (b) => b.textContent)) === "Toca de novo para salvar 📲", "recusado: o botão pede outro toque");
+await tocar('#folha-mais [data-salvar]');
 await esperarMenu(2);
 menu = await page.evaluate(() => window.__menu);
 check(menu.length === 2 && menu[1][0].size === k, "o segundo toque abre o menu com o arquivo já pronto");
 
 // 3. com a voz guia ligada, vai o vídeo com voz guia
 await tocar("#guia");
-await tocar('.togs [data-salvar]');
+await tocar('#folha-mais [data-salvar]');
 await esperarMenu(3);
 menu = await page.evaluate(() => window.__menu);
 const [shaK, shaG] = [await conteudo(`/files/musicas/${SLUG}/video-karaoke.mp4`), await conteudo(`/files/musicas/${SLUG}/video-comvoz.mp4`)];

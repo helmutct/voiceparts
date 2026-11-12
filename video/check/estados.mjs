@@ -33,7 +33,7 @@ resposta = { pc: { ligado: true }, musicas: [mus("t-pronta", "Pronta Teste", "pr
   ped(3, "De Novo", "esperando", { tentativas: 2 }), ped(4, "Servico Fora", "tentar depois"), ped(5, "Nao Deu", "não dá"), ped(6, "Dificil", "erro")] };
 await page.evaluate(() => { try { localStorage.removeItem("vistas"); } catch {} });
 await page.goto(BASE, { waitUntil: "networkidle0" });
-const esperado = { 1: "Na fila… já começa", 2: "Ficando pronta… ~5 min", 3: "Ficando pronta… ~8 min", 4: "Ficando pronta… ~8 min",
+const esperado = { 1: "Já vai começar ✨", 2: "Ficando pronta… ~5 min", 3: "Ficando pronta… ~8 min", 4: "Ficando pronta… ~8 min",
   5: "Essa ainda não deu certo 😢", 6: "Essa está difícil 😢 — já avisei o papai" };
 for (const [id, txt] of Object.entries(esperado)) check((await linha(id)) === txt, `PC ligado, pedido ${id}: "${await linha(id)}"`);
 check(await page.$('[data-pedido="2"] .bar') !== null, "preparando: com a barrinha");

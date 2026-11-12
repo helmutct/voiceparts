@@ -3,9 +3,11 @@
 self.addEventListener("push", (e) => e.waitUntil((async () => {
   let m = {};
   try { m = await (await fetch("/api/avisos/ultimo", { cache: "no-store" })).json(); } catch {}
-  await self.registration.showNotification(m.titulo ? `${m.titulo} ficou pronta! 🎤` : "Uma música ficou pronta! 🎤", {
-    body: m.artista ? `${m.artista} · toca pra cantar` : "Toca pra cantar", icon: "/icone-192.png", badge: "/icone-192.png",
-    tag: "pronta", data: { url: m.slug ? `/video?musica=${encodeURIComponent(m.slug)}` : "/" },
+  // 12/11/2026: também o vídeo do "Seja um membro" (m.membro), que abre direto nesse vídeo
+  const titulo = m.membro ? `⭐ Seu vídeo como ${m.membro} ficou pronto!` : m.titulo ? `${m.titulo} ficou pronta! 🎤` : "Uma música ficou pronta! 🎤";
+  await self.registration.showNotification(titulo, {
+    body: m.membro ? `${m.titulo} · toca pra cantar as partes de ${m.membro}` : m.artista ? `${m.artista} · toca pra cantar` : "Toca pra cantar", icon: "/icone-192.png", badge: "/icone-192.png",
+    tag: m.membro ? "membro" : "pronta", data: { url: m.url || (m.slug ? `/video?musica=${encodeURIComponent(m.slug)}` : "/") },
   });
 })()));
 

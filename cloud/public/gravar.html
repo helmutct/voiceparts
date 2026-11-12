@@ -136,5 +136,6 @@
     $("enviar").addEventListener("click", () => G.blob && enviar(G.blob, G.tipo, G.inicio));
     $("arquivo").addEventListener("change", () => { const f = $("arquivo").files[0]; if (f) enviar(f, "video", null); $("arquivo").value = ""; });
   </script>
+  <script type="module" src="/ui.js"></script>
 </body>
 </html>

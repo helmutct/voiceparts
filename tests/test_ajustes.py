@@ -67,3 +67,13 @@ def test_quem_canta_escolhido_por_ela_fica_na_versao_nova():
     imp = {"linhas": [{"trechos": [{"texto": "a b c d", "quem": ["Karina"]}]}]}
     membros.attach(out["lines"], imp)
     assert out["lines"][1]["singers"] == ["winter", "ningning"] and out["lines"][0]["singers"] == ["karina"]
+
+
+def test_frase_marcada_por_ela_continua_marcada_na_versao_nova():
+    # 12/11/2026: a frase que ela marcou na "Letra errada" é a pergunta do "Me ajuda a conferir?": refazer a música
+    # (por outro ajuste dela) não pode apagar a pergunta
+    nova = _song([_line(1.0, 3.0, "a"), _line(4.1, 6.0, "b"), _line(7.0, 9.0, "c")])
+    dela = _song([_line(1.0, 3.0, "a"), _line(4.0, 6.0, "b", marcada=True), _line(7.0, 9.0, "c")], ajustada_em="2026-11-12T15:00:00Z")
+    out, info = ajustes.merge(nova, dela)
+    assert [bool(l.get("marcada")) for l in out["lines"]] == [False, True, False]
+    assert out["lines"][1]["start"] == 4.1 and not info["inteira"] and not song.problems(out)

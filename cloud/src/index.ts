@@ -119,6 +119,24 @@ function letraColada(b: Record<string, unknown> | null): string | null {
   return t && t.length <= 20000 && frases >= 2 ? t : null;
 }
 
+// 2.17: as perguntas do "Me ajuda a conferir?": as frases duvidosas, as que ela marcou na "Letra errada" e a letra a confirmar
+type SongPerguntas = { confirmar_letra?: boolean; lines: { duvidosa?: boolean; marcada?: boolean }[] };
+const contarPerguntas = (song: SongPerguntas) => song.lines.filter((l) => l.duvidosa || l.marcada).length + (song.confirmar_letra ? 1 : 0);
+
+// marca (ou desmarca) uma frase como pergunta no song.json da nuvem, sem refazer o vídeo (nada muda no que ela vê), e
+// acerta a situação da música: com pergunta, "quase pronta"; sem nenhuma, "pronta"
+async function marcarFrase(env: Env, slug: string, frase: number, marcar: boolean): Promise<void> {
+  const obj = await env.FILES.get(`musicas/${slug}/song.json`);
+  if (!obj) return;
+  const song = (await obj.json()) as SongPerguntas & Record<string, unknown>;
+  const l = song.lines[frase];
+  if (!l || !!l.marcada === marcar) return;
+  if (marcar) l.marcada = true; else delete l.marcada;
+  await env.FILES.put(`musicas/${slug}/song.json`, JSON.stringify(song), { httpMetadata: { contentType: "application/json" } });
+  if (contarPerguntas(song)) await env.DB.prepare("update musicas set situacao = 'quase pronta' where slug = ? and situacao = 'pronta'").bind(slug).run();
+  else await env.DB.prepare("update musicas set situacao = 'pronta' where slug = ? and situacao = 'quase pronta'").bind(slug).run();
+}
+
 async function signal(env: Env): Promise<void> {
   await env.DB.prepare("insert into pc (id, ultimo_sinal) values (1, ?) on conflict(id) do update set ultimo_sinal = excluded.ultimo_sinal")
     .bind(now()).run();
@@ -266,15 +284,31 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
         .bind(new Date(Date.now() + b.tentar_em_s * 1000).toISOString(), Number(m[1])).run();
     }
     await signal(env);
+    // 12/11/2026: o vídeo do "Seja um membro" ficou pronto: avisa os celulares, como uma música nova (antes, ela só
+    // descobria voltando à tela do membro)
+    if (r.meta.changes && estado === "pronta" && env.VAPID_PUBLIC && env.VAPID_PRIVATE_JWK) {
+      const p = await env.DB.prepare("select tipo from pedidos where id = ?").bind(Number(m[1])).first<{ tipo: string | null }>();
+      if (p?.tipo?.startsWith("seja:")) {
+        const avisos = await avisar(env.DB, env.VAPID_PUBLIC, env.VAPID_PRIVATE_JWK);
+        if (avisos.falhas.length) console.error("aviso:", avisos.falhas.join(" | "));
+      }
+    }
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
   }
   // uma música pronta entra na biblioteca (os arquivos já foram enviados para musicas/<slug>/)
   if (path === "/api/pc/musica" && request.method === "POST") {
     const b = await body(request);
-    const slug = text(b?.slug, 120), titulo = text(b?.titulo), artista = text(b?.artista), situacao = text(b?.situacao, 40);
+    const slug = text(b?.slug, 120), titulo = text(b?.titulo), artista = text(b?.artista);
+    let situacao = text(b?.situacao, 40);
     if (!b || !slug || !titulo || !artista || !situacao || !/^[a-z0-9-]+$/.test(slug)) return bad("música incompleta");
     for (const f of ["song.json", "video-karaoke.mp4"]) {
       if (!(await env.FILES.head(`musicas/${slug}/${f}`))) return bad(`falta ${f}`);
+    }
+    // 12/11/2026: uma frase que ela marcou na "Letra errada" e ainda não conferiu é pergunta: a música fica "quase pronta"
+    // (o PC calcula a situação pelas dúvidas dele, e não sabe das marcas dela)
+    if (situacao === "pronta") {
+      const sj = await (await env.FILES.get(`musicas/${slug}/song.json`))?.json<SongPerguntas>().catch(() => null);
+      if (sj && contarPerguntas(sj)) situacao = "quase pronta";
     }
     // a capa vem do pedido da mesma faixa (2.6)
     const itunes = Number.isInteger(b.itunes_id) ? b.itunes_id : null;
@@ -299,7 +333,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (path === "/api/musicas" && request.method === "GET") {
     const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa, tocada, limpa from musicas order by coalesce(tocada, atualizada) desc").all();
     const { results: pedidos } = await env.DB.prepare(
-      "select id, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
+      "select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
@@ -313,8 +347,18 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     return Response.json({ ok: true });
   }
   if (path === "/api/avisos/ultimo" && request.method === "GET") {
-    const m = await env.DB.prepare("select slug, titulo, artista from musicas order by atualizada desc limit 1").first();
-    return Response.json(m ?? {}, { headers: { "Cache-Control": "no-store" } });
+    const m = await env.DB.prepare("select slug, titulo, artista, atualizada from musicas order by atualizada desc limit 1").first<{ slug: string; titulo: string; artista: string; atualizada: string }>();
+    // 12/11/2026: o que ficou pronto por último pode ser um vídeo de membro: o aviso diz qual, e abre esse vídeo
+    const s = await env.DB.prepare(`select p.slug, p.tipo, p.atualizado, m.titulo, m.artista from pedidos p join musicas m on m.slug = p.slug
+      where p.tipo like 'seja:%' and p.estado = 'pronta' order by p.atualizado desc limit 1`).first<{ slug: string; tipo: string; atualizado: string; titulo: string; artista: string }>();
+    if (s && (!m || s.atualizado > m.atualizada)) {
+      const id = s.tipo.slice(5);
+      const song = await (await env.FILES.get(`musicas/${s.slug}/song.json`))?.json<{ members?: { id: string; name: string }[] }>().catch(() => null);
+      const membro = song?.members?.find((x) => x.id === id)?.name ?? id;
+      return Response.json({ slug: s.slug, titulo: s.titulo, artista: s.artista, membro, url: `/video?musica=${encodeURIComponent(s.slug)}&v=seja-${encodeURIComponent(id)}` },
+        { headers: { "Cache-Control": "no-store" } });
+    }
+    return Response.json(m ? { slug: m.slug, titulo: m.titulo, artista: m.artista } : {}, { headers: { "Cache-Control": "no-store" } });
   }
   // 2.20: a nuvem é a dona do song.json: um ajuste dela é conferido e gravado aqui (a versão anterior vai para o
   // histórico, o "Desfazer"), e vira um pedido para o PC refazer o vídeo; até lá, o vídeo anterior continua valendo
@@ -335,7 +379,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     // 2.24: o ajuste vira dado: o atraso e as frases dela
     await registrar(env, "ajuste", slug, null, { atraso: song!.lyrics_offset ?? 0, frases_dela: (song!.lines as { por_ela?: boolean }[]).flatMap((l, i) => (l.por_ela ? [i] : [])) });
     // 2.17: sem pergunta sobrando (nenhuma frase duvidosa, a letra confirmada), o 👀 some: a música fica pronta
-    const perguntas = (song!.lines as { duvidosa?: boolean }[]).filter((l) => l.duvidosa).length + (song!.confirmar_letra ? 1 : 0);
+    const perguntas = contarPerguntas(song as SongPerguntas);
     if (!perguntas) await env.DB.prepare("update musicas set situacao = 'pronta' where slug = ? and situacao = 'quase pronta'").bind(slug).run();
     return Response.json({ ok: true, pedido, perguntas });
   }
@@ -355,7 +399,21 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const versao = [song.versao, song.ajustada_em && `ajustada ${song.ajustada_em}`].filter(Boolean).join("; ") || null;
     const r = await env.DB.prepare("insert into marcas (slug, instante, frase, texto, versao, criada) values (?, ?, ?, ?, ?, ?) returning id")
       .bind(slug, t, frase >= 0 ? frase : null, frase >= 0 ? song.lines[frase].text : null, versao, now()).first<{ id: number }>();
+    // 12/11/2026: a marca vira pergunta. A frase fica `marcada` no song.json (não `duvidosa`: a duvidosa acende inteira no
+    // vídeo, e uma marca sem querer pioraria o vídeo), e a música volta a "quase pronta": o 👀 do Início e o fim da
+    // música oferecem o "Me ajuda a conferir?" com essa frase. Antes, a marca ficava guardada e ninguém olhava
+    // (a marca do "Não é" do conferir é sobre a letra ser de outra música, não sobre o tempo: não vira pergunta de tempo)
+    if (frase >= 0 && b?.tipo !== "letra") await marcarFrase(env, slug, frase, true);
     return Response.json({ ok: true, id: r?.id, frase: frase >= 0 ? frase : null });
+  }
+  // a marca feita sem querer (e a limpeza da conferência automática): a frase deixa de ser pergunta
+  const semMarca = path.match(/^\/api\/marcas\/(\d+)\/desfazer$/);
+  if (semMarca && request.method === "POST") {
+    const m = await env.DB.prepare("select slug, frase from marcas where id = ?").bind(Number(semMarca[1])).first<{ slug: string; frase: number | null }>();
+    if (!m) return notFound();
+    await env.DB.prepare("delete from marcas where id = ?").bind(Number(semMarca[1])).run();
+    if (m.frase !== null) await marcarFrase(env, m.slug, m.frase, false);
+    return Response.json({ ok: true });
   }
   // 2.8: "Desfazer": a versão anterior do song.json volta (a última do histórico), e o PC refaz o vídeo
   const desfazer = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/desfazer$/);

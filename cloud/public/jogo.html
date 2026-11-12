@@ -36,6 +36,7 @@
     <div id="botoes"></div>
     <span class="placar" id="placar" hidden>0 frases marcadas</span>
     <button class="btn" id="terminei" hidden>✓ Terminei</button>
+    <a class="opt" id="ir-seja" hidden href="#"><i aria-hidden="true">⭐</i><span><b>Agora: ser um membro</b><small>Escolha um membro: ele fica mudo nas partes dele, e quem canta é você.</small></span></a>
     <button class="btn soft" id="desfazer" hidden>↩️ Desfazer</button>
     </div>
   </main>
@@ -43,6 +44,7 @@
   <link rel="stylesheet" href="/player/previa.css">
   <script src="/player/previa.js"></script>
   <script>
+    const quandoFica = async (min) => { const m = await import("/ui.js"); return m.quando(await m.pcLigado(), min); };
     const $ = (id) => document.getElementById(id);
     const slug = new URLSearchParams(location.search).get("musica");
     const base = `/files/musicas/${encodeURIComponent(slug)}`;
@@ -115,7 +117,9 @@
         const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(J.salvo) });
         if (!r.ok) throw new Error(r.status);
         J.song = J.salvo; J.previa.atualizar(J.song); $("desfazer").hidden = false;
-        toast(`${por.size} frases marcadas! O vídeo novo sai com a escalação ✨`);
+        // 12/11/2026: o próximo passo do ciclo: com quem canta cada parte, o "Ser um membro" fica disponível
+        $("ir-seja").href = `/seja?musica=${encodeURIComponent(slug)}`; $("ir-seja").hidden = false; $("terminei").classList.add("soft");
+        toast(`${por.size} frases marcadas! O vídeo novo sai com a escalação, ${await quandoFica()}`);
       } catch { toast(navigator.onLine ? "Não consegui salvar agora 😢" : "Sem internet 📶"); }
     };
     $("terminei").addEventListener("click", () => J.terminar());
@@ -128,5 +132,6 @@
     });
     J.pronto = carregar();
   </script>
+  <script type="module" src="/ui.js"></script>
 </body>
 </html>

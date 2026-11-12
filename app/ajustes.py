@@ -1,6 +1,7 @@
 """Os ajustes dela nunca se perdem (2.20). A nuvem é a dona do `song.json`: um ajuste feito no celular é gravado lá,
 e o PC guarda a versão da nuvem em `ajustes.json`, na pasta da música. Cada vez que o pipeline refaz a música, o
-que ela ajustou vai por cima do que ele calculou de novo: o atraso da letra e as frases marcadas `por_ela`. Uma
+que ela ajustou vai por cima do que ele calculou de novo: o atraso da letra, as frases marcadas `por_ela` e as frases
+que ela marcou na "Letra errada" (`marcada`, a pergunta do "Me ajuda a conferir?"). Uma
 frase dela entra no lugar da frase nova que mais se sobrepõe no tempo; se a mistura não fechar o formato (1.1), vale
 a versão dela inteira.
 """
@@ -39,6 +40,12 @@ def merge(new: dict, hers: dict) -> tuple[dict, dict]:
             o.pop("wordSingers", None)
         else:
             lost += 1
+    # 12/11/2026: a frase que ela marcou na "Letra errada" (e ainda não conferiu) continua marcada na versão nova: é a
+    # pergunta do "Me ajuda a conferir?"; sem isso, qualquer ajuste refeito apagava a pergunta
+    for line in (l for l in hers.get("lines", []) if l.get("marcada")):
+        best = max(((i, _overlap(line, l)) for i, l in enumerate(out["lines"])), key=lambda t: t[1], default=(None, 0))
+        if best[0] is not None and best[1] >= 0.5:
+            out["lines"][best[0]]["marcada"] = True
     # "É essa a letra?" respondido (2.17): a confirmação dela vale também na versão nova
     if "ajustada_em" in hers and not hers.get("confirmar_letra"):
         out.pop("confirmar_letra", None)

@@ -32,7 +32,7 @@ const musica = () => page.evaluate(async (s) => { const d = await (await fetch("
 await page.goto(`${BASE}/video?musica=${SLUG}&v=karaoke`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => document.getElementById("v").readyState >= 1, { timeout: 30000 });
 const salvou = page.waitForResponse((r) => r.url().endsWith("/api/salvou"), { timeout: 120000 });
-await page.$eval(".togs [data-salvar]", (b) => b.click());
+await page.$eval("#folha-mais [data-salvar]", (b) => b.click());
 check((await salvou).status() === 200, "salvar na galeria avisou a nuvem (/api/salvou)");
 
 // 2) a limpeza da nuvem (prazo zerado só nesta conferência) e o WAV do PC

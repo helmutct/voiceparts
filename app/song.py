@@ -10,7 +10,8 @@ Formato (tempos em segundos):
   cada linha: start, end, text, rom (a romanização da frase), hasHangul; opcionais: sungEnd (fim do canto medido),
     duvidosa (acende a frase inteira, 1.44), alternativas (outros inícios da frase duvidosa, o "B" do "Me ajuda a
     conferir?", 2.17), romWords (uma romanização por palavra, 1.7), por_ela (ajustada no celular, 2.26), aprendida
-    (resolvida pelo que ela respondeu nas outras frases, 2.25), dance_break (depois dela vem uma pausa de 8 s ou mais
+    (resolvida pelo que ela respondeu nas outras frases, 2.25), marcada (ela marcou na "Letra errada" do player e ainda
+    não conferiu: vira pergunta no "Me ajuda a conferir?", 12/11/2026), dance_break (depois dela vem uma pausa de 8 s ou mais
     em que ninguém canta: o vídeo mostra "DANCE BREAK", 5.5), singers (quem canta, os ids do perfil do grupo na ordem em
     que cantam, ou ["all"] para todos, 3.6), wordSingers (quando troca no meio da frase: uma lista de ids por palavra), quem_por_ela (quem canta foi escolhido por ela
     nos Ajustes, 3.11: o pipeline não recalcula); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou

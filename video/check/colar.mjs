@@ -30,7 +30,7 @@ const colar = async (texto) => {
   const t = await page.$eval("#toast", (x) => x.innerText); await page.evaluate(() => (document.getElementById("toast").hidden = true)); return t;
 };
 check((await colar("uma linha só")).includes("uma frase por linha"), "letra curta demais é recusada, com uma frase dela");
-check((await colar(LETRA)).includes("Fica pronta em instantes"), "a letra colada foi aceita");
+check(/^Fica pronta (em uns \d+ minutos|quando o computador ligar 💻)/.test(await colar(LETRA)), "a letra colada foi aceita, e diz quando fica pronta (pelo computador ligado ou não)");
 const pedido = await page.evaluate(() => window.ajustes.colado?.pedido);
 const nuvem = await page.evaluate(async (s) => (await fetch(`/files/musicas/${s}/letra_colada.txt`, { cache: "no-store" })).text(), SLUG);
 check(nuvem.trim() === LETRA.trim(), `a nuvem guardou o texto (${nuvem.split("\n").filter(Boolean).length} frases)`);

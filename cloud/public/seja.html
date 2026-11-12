@@ -25,12 +25,16 @@
 <body>
   <main class="app">
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
-      <div style="min-width:0"><div class="brand">⭐ Seja um membro</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
-    <p class="muted" id="ajuda">Escolhe um membro: a voz dele some só nas partes dele, e é a sua vez de cantar. ✨</p>
-    <section class="card" style="gap:12px"><div id="membros"></div></section>
+      <div style="min-width:0"><div class="brand">⭐ Ser um membro</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <p class="muted" id="ajuda">Escolha um membro: ele fica mudo nas partes dele, e quem canta é você ✨ No vídeo aparece ★ VOICEPARTS no lugar dele, e um "SUA VEZ! 🎤" antes de cada parte sua. O computador faz o vídeo em uns 7 minutos, e eu te aviso quando ficar pronto.</p>
+    <a class="btn" id="ir-jogo" href="#" hidden>🎮 Descobrir quem canta cada parte</a>
+    <section class="card" id="lista-membros" style="gap:12px" hidden><div id="membros"></div></section>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <script>
+    // 12/11/2026: "fica pronto quando?" de verdade: em instantes com o computador ligado, ou quando ele ligar
+    const quandoFica = async (min) => { const m = await import("/ui.js"); return m.quando(await m.pcLigado(), min); };
+
     const $ = (id) => document.getElementById(id);
     const slug = new URLSearchParams(location.search).get("musica");
     const base = `/files/musicas/${encodeURIComponent(slug)}`;
@@ -47,24 +51,42 @@
           <i style="background-image:${m.photo ? `url('${esc(`${base}/${m.photo}`)}')` : "none"}">${m.photo ? "" : esc(m.name[0] ?? "")}</i>
           <b>${esc(m.name)}${m.id === S.bias ? "<small>★ sua bias</small>" : ""}</b>
           ${S.prontos[m.id] ? `<a class="btn" data-cantar href="/video?musica=${encodeURIComponent(slug)}&v=seja-${encodeURIComponent(m.id)}">▶ Cantar</a>`
-            : S.fazendo.has(m.id) ? `<span class="muted" data-fazendo>Fazendo… ✨</span>`
+            : S.fazendo.has(m.id) ? `<span class="muted" data-fazendo>Fazendo… ✨<br>uns 7 min</span>`
             : `<button class="btn soft" data-fazer="${esc(m.id)}">Fazer o vídeo</button>`}
         </div>`).join("");
     }
     async function carregar() {
       S.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
       $("titulo").textContent = `${S.song.title} · ${S.song.artist}`;
-      if (!S.song.members?.length) { $("ajuda").textContent = "Essa música ainda não sabe quem canta cada parte. Dá para marcar nos Ajustes (🎮 Adivinha quem canta!)."; return; }
-      const [perfil, lista] = await Promise.all([
-        fetch(`/api/grupos/${grupoSlug(S.song.artist)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch("/api/musicas", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ pedidos: [] })),
-      ]);
+      const perfil = await fetch(`/api/grupos/${grupoSlug(S.song.artist)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      // 12/11/2026: sem saber quem canta cada parte, um botão leva direto ao jogo que descobre (antes, só o nome dele)
+      if (!S.song.members?.length) {
+        $("ajuda").textContent = perfil
+          ? "Para ser um membro, primeiro a música precisa saber quem canta cada parte. Descobre no jogo: ouve a música e toca na foto de quem está cantando. Leva o tempo da música ✨"
+          : "Essa música ainda não sabe quem canta cada parte, e o grupo ainda não tem os membros aqui. Eles chegam com a próxima música do grupo ✨";
+        if (perfil) { $("ir-jogo").href = `/jogo?musica=${encodeURIComponent(slug)}`; $("ir-jogo").hidden = false; }
+        return;
+      }
       S.bias = perfil?.bias ?? null;
-      for (const p of lista.pedidos ?? []) if (p.tipo?.startsWith("seja:") && p.titulo === S.song.title && ["esperando", "preparando"].includes(p.estado)) S.fazendo.add(p.tipo.slice(5));
+      $("lista-membros").hidden = false;
+      await atualizar();
+    }
+    // o que está sendo feito e o que está pronto; enquanto algum vídeo está sendo feito, confere de novo a cada 10 s
+    // (12/11/2026: antes a tela não se atualizava sozinha, e ela não sabia quando o vídeo ficava pronto)
+    async function atualizar() {
+      const lista = await fetch("/api/musicas", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ pedidos: [] }));
+      const antes = new Set(S.fazendo);
+      S.fazendo = new Set((lista.pedidos ?? []).filter((p) => p.tipo?.startsWith("seja:") && p.slug === slug && ["esperando", "preparando", "tentar depois"].includes(p.estado)).map((p) => p.tipo.slice(5)));
       await Promise.all(S.song.members.map(async (m) => {
         S.prontos[m.id] = (await fetch(`${base}/video-seja-${encodeURIComponent(m.id)}.mp4`, { method: "HEAD", cache: "no-store" }).catch(() => ({}))).ok;
       }));
+      for (const id of antes) if (!S.fazendo.has(id)) {
+        const nome = S.song.members.find((m) => m.id === id)?.name ?? id;
+        toast(S.prontos[id] ? `⭐ O vídeo como ${nome} ficou pronto! Toca em ▶ Cantar` : `O vídeo como ${nome} não deu certo 😢 — tenta de novo`);
+      }
       desenhar();
+      clearTimeout(atualizar.t);
+      if (S.fazendo.size) atualizar.t = setTimeout(atualizar, 10000);
     }
     $("membros").addEventListener("click", async (e) => {
       const b = e.target.closest("[data-fazer]");
@@ -73,10 +95,12 @@
         const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/seja`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ membro: b.dataset.fazer }) });
         if (!r.ok) throw new Error(r.status);
         S.fazendo.add(b.dataset.fazer); desenhar();
-        toast("Fica pronto em instantes ✨ — volta aqui pra cantar");
+        toast(`Pedido feito! Fica pronto ${await quandoFica(7)}. Eu te aviso 🔔`);
+        clearTimeout(atualizar.t); atualizar.t = setTimeout(atualizar, 10000);
       } catch { toast(navigator.onLine ? "Não consegui pedir agora 😢" : "Sem internet 📶"); }
     });
     S.pronto = carregar();
   </script>
+  <script type="module" src="/ui.js"></script>
 </body>
 </html>

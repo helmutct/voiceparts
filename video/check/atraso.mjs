@@ -23,11 +23,13 @@ page.on("pageerror", (e) => fails.push(`erro na página: ${e.message}`));
 const abrirAjustes = async () => {
   await page.goto(`${BASE}/video?musica=${SLUG}`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#mais");
-  await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#mais")]);
+  await page.evaluate(() => document.getElementById("v").play());   // (tocando, o tour da primeira vez sai da frente)
+  await page.tap("#v"); await page.tap("#mais"); await wait(400);
+  await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#ir-ajustes")]);
   await page.waitForFunction(() => window.ajustes?.song && window.ajustes.player?.(), { timeout: 30000 });
 };
 await abrirAjustes();
-check(page.url().includes(`/ajustes?musica=${SLUG}`), "o \"⋯\" do player abre os Ajustes da música");
+check(page.url().includes(`/ajustes?musica=${SLUG}`), "\"⋯ Mais\" → \"Ajustes da música\" abre os Ajustes");
 const { l, off0 } = await page.evaluate((k) => ({ l: window.ajustes.song.lines[k], off0: window.ajustes.song.lyrics_offset ?? 0 }), +K);
 // a prévia em vários instantes ao redor da frase (o componente mostra a frase um pouco antes de ela começar)
 // em quadros inteiros: +0,5 s são exatamente 15 quadros
