@@ -171,3 +171,14 @@ button.row { width: 100%; border: 0; text-align: left; font: inherit; }
 .mini span { font-size: 16px; line-height: 1.3; color: var(--muted); align-self: start; }
 .mini .bar { grid-column: 1 / -1; margin-top: 6px; }
 .mini.off { opacity: .6; }
+
+/* telas com vídeo (Ajustes, Conferir, Gravar, Adivinha): no celular, uma coluna (as duas caixas somem e o conteúdo fica
+   como antes); no computador, o vídeo à esquerda, parado na tela, e os controles à direita (12/11/2026) */
+.col, .col-video { display: contents; }
+@media (min-width: 960px) {
+  .app:has(> .col-video) { max-width: 1040px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px 48px; align-items: start; }
+  .app:has(> .col-video) > :not(.col):not(.col-video) { grid-column: 1 / -1; }
+  .col-video { --alto-video: min(calc(100dvh - 160px), 620px); display: flex; flex-direction: column; gap: 16px; position: sticky; top: 24px; max-width: 360px; }
+  .col-video:has(> p) { --alto-video: min(calc(100dvh - 300px), 560px); }
+  .col { display: flex; flex-direction: column; gap: 20px; }
+}

@@ -13,7 +13,7 @@
   <style>
     /* 3.12: "Adivinha quem canta!": a música toca com a voz, e quem joga toca na foto de quem está cantando. O que ela
        marcar vira quem canta cada frase, e o próximo vídeo sai com a escalação */
-    #previa { width: 100%; aspect-ratio: 9 / 16; max-height: 40dvh; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; }
+    #previa { height: var(--alto-video, 40dvh); width: auto; max-width: 100%; aspect-ratio: 9 / 16; align-self: center; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; }
     #botoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
     #botoes button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 18px; border: 0;
       background: var(--surface, #1c1533); color: var(--text); font: 900 16px Nunito, sans-serif; cursor: pointer; touch-action: manipulation; }
@@ -27,13 +27,17 @@
   <main class="app">
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <div style="min-width:0"><div class="brand">Adivinha quem canta!</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <div class="col-video">
     <p class="muted" id="ajuda">Toca a música e, a cada voz, toca na foto de quem está cantando. Quando acabar, o vídeo sai com a escalação. 🎤</p>
     <div id="previa"></div>
+    </div>
+    <div class="col">
     <button class="btn" id="tocar">▶ Começar</button>
     <div id="botoes"></div>
-    <span class="placar" id="placar">0 frases marcadas</span>
-    <button class="btn" id="terminei">✓ Terminei</button>
+    <span class="placar" id="placar" hidden>0 frases marcadas</span>
+    <button class="btn" id="terminei" hidden>✓ Terminei</button>
     <button class="btn soft" id="desfazer" hidden>↩️ Desfazer</button>
+    </div>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <link rel="stylesheet" href="/player/previa.css">
@@ -66,7 +70,11 @@
       }
       return por;
     }
-    J.tocar = (t, id) => { J.toques.push([t, id]); $("placar").textContent = `${marcadas().size} frases marcadas`; };
+    // um botão principal por vez (12/11/2026: "Começar" e "Terminei" eram os dois rosa, e o "Terminei" aparecia antes de
+    // ela começar): antes, só o "Começar"; tocando, o principal são as fotos (o tocar/pausar fica discreto); com frases
+    // marcadas, aparecem o placar e o "Terminei"
+    const placar = () => { const n = marcadas().size; $("placar").textContent = `${n} frases marcadas`; $("placar").hidden = $("terminei").hidden = !n; };
+    J.tocar = (t, id) => { J.toques.push([t, id]); placar(); };
     async function carregar() {
       J.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
       $("titulo").textContent = `${J.song.title} · ${J.song.artist}`;
@@ -83,6 +91,7 @@
       const pl = J.previa?.player(); if (!pl) return;
       pl.isPlaying() ? pl.pause() : pl.play();
       $("tocar").textContent = pl.isPlaying() ? "⏸ Pausar" : "▶ Continuar";
+      $("tocar").classList.add("soft");
     });
     $("botoes").addEventListener("pointerdown", (e) => {
       const b = e.target.closest("[data-membro]"), pl = J.previa?.player();
@@ -113,7 +122,7 @@
     $("desfazer").addEventListener("click", async () => {
       const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/desfazer`, { method: "POST" }).then((x) => x.json()).catch(() => ({}));
       if (!r.ok) return toast("Não consegui desfazer agora 😢");
-      J.toques = []; $("placar").textContent = "0 frases marcadas"; $("desfazer").hidden = true;
+      J.toques = []; placar(); $("desfazer").hidden = true;
       J.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((x) => x.json()); J.previa.atualizar(J.song);
       toast("Desfeito! ↩️");
     });

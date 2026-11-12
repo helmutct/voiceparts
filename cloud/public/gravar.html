@@ -13,9 +13,9 @@
   <style>
     /* 7.1: gravar o cover. Com fone, o karaokê toca aqui e o app grava o microfone (e a câmera, se ela quiser); ou ela
        grava com a câmera do celular, com o karaokê em voz alta, e envia o vídeo. A gravação vai para a nuvem (R2) */
-    #karaoke { width: 100%; aspect-ratio: 9 / 16; max-height: 52dvh; border-radius: 18px; background: #000; object-fit: contain; }
+    #karaoke { display: block; height: var(--alto-video, 52dvh); width: auto; max-width: 100%; aspect-ratio: 9 / 16; border-radius: 18px; background: #000; object-fit: contain; }
     #eu { position: absolute; right: 10px; bottom: 10px; width: 28%; aspect-ratio: 9 / 16; border-radius: 12px; object-fit: cover; background: #000; transform: scaleX(-1); }
-    .palco { position: relative; }
+    .palco { position: relative; align-self: center; margin: 0 auto; }
     .rec { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; color: #ff5c7a; }
     .rec i { width: 12px; height: 12px; border-radius: 50%; background: #ff5c7a; animation: pisca 1s infinite; }
     @keyframes pisca { 50% { opacity: .25; } }
@@ -26,7 +26,10 @@
   <main class="app">
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <div style="min-width:0"><div class="brand">Gravar meu cover</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <div class="col-video">
     <div class="palco"><video id="karaoke" playsinline preload="auto"></video><video id="eu" playsinline muted hidden></video></div>
+    </div>
+    <div class="col">
 
     <section class="card" id="inicio" style="gap:10px">
       <h3>🎧 Põe o fone e canta junto</h3>
@@ -50,6 +53,7 @@
       <input id="arquivo" type="file" accept="video/*" hidden>
     </section>
     <section class="card" id="covers" hidden style="gap:12px"><h3>🎬 Seus covers</h3><div id="lista" style="display:flex;flex-direction:column;gap:12px"></div></section>
+    </div>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <script>

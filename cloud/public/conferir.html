@@ -13,7 +13,7 @@
   <style>
     /* 2.17: "Me ajuda a conferir?": sempre opcional, nunca antes de cantar. Cada frase duvidosa toca duas vezes, com a
        letra entrando em dois tempos ("A" e "B", desenhados pela prévia da 2.20), e ela escolhe o certo */
-    #previa { position: relative; width: 100%; aspect-ratio: 9 / 16; max-height: 46dvh; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; }
+    #previa { position: relative; height: var(--alto-video, 46dvh); width: auto; max-width: 100%; aspect-ratio: 9 / 16; align-self: center; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; }
     #rotulo { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 4px 14px; border-radius: 999px; background: var(--accent); color: #fff;
       font-family: var(--display); font-weight: 800; font-size: 22px; }
     .steps { display: flex; gap: 6px; }
@@ -29,8 +29,12 @@
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <div style="min-width:0"><div class="brand">Me ajuda a conferir?</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
     <div class="steps" id="passos"></div>
+    <div class="col-video">
     <div id="previa" hidden><span id="rotulo" hidden></span><div id="tela" style="width:100%;height:100%"></div></div>
+    </div>
+    <div class="col">
     <section class="card" id="pergunta" style="gap:12px"></section>
+    </div>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <link rel="stylesheet" href="/player/previa.css">
