@@ -76,7 +76,8 @@
     const L = song.lines[i], palavras = palavrasNaTela(L), n = palavras.length;
     const offset = song.lyrics_offset ?? 0;           // a letra anda com o atraso (2.8): o som está em tempo de áudio
     const de = L.start + offset - ANTES, ate = L.end + offset + DEPOIS;
-    $("titulo").textContent = `${song.title} · ${song.artist}`;
+    // qual frase é (antes, ela chegava aqui sem saber de onde na música)
+    $("titulo").textContent = `${song.title} · frase ${i + 1} de ${song.lines.length}`;
     if (L.hasHangul) $("hangul").textContent = L.text;
     // o estado, aberto para a conferência automática (check/ajustar.mjs)
     // 2.24: o que ela fez vira dado (só sobre a música e os tempos)
@@ -114,7 +115,7 @@
         o.frequency.value = 880; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
         o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.1);
       }
-      $("dica").textContent = "Primeiro, 4 bipes 🥁: toca junto com eles. É pra eu saber o atraso do seu fone ou da tela"; $("conta").textContent = "nos bipes";
+      $("dica").textContent = "Primeiro, um teste rápido: toca junto com os 4 bipes 🥁. É pra eu saber quanto o som demora pra chegar no seu fone"; $("conta").textContent = "nos bipes";
       setTimeout(() => {
         const a = atrasoDaCalibracao(E.toquesCal, E.bipes);
         if (a === null) { $("dica").textContent = "Vamos de novo: um toque em cada bipe 🥁"; return calibrar(); }
@@ -182,7 +183,7 @@
       if (!r.ok) throw new Error(d.erro || r.status);
       E.salvo = d;
       // 12/11/2026: não volta sozinha (antes, voltava ao player em 1,6 s sem ela pedir): diz o que acontece e os caminhos
-      $("rever").innerHTML = `<h3>Salvo! ✨</h3><p class="muted">O vídeo novo fica pronto ${await quandoFica()} e troca sozinho no player. Até lá, você canta com o de antes.</p>
+      $("rever").innerHTML = `<h3>Salvo! ✨</h3><p class="muted">O vídeo novo fica pronto ${await quandoFica()} e, quando ficar pronto, o player te oferece trocar. Até lá, você canta com o de antes.</p>
         <a class="btn" href="/video?musica=${encodeURIComponent(slug)}">▶ Voltar a cantar</a>
         <a class="opt" href="/ajustes?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">⏱️</i><span><b>Acertar outra frase</b><small>Nos Ajustes da música, em "Acertar o tempo de uma frase".</small></span></a>`;
       $("rever").hidden = false; $("marcar").hidden = true;
@@ -210,7 +211,7 @@
     faixaDeEstado();
     const tour = ajudaDaTela({ chave: "tourAcertar", abrirAgora: false, passos: () => [
       { alvo: q("#palavras"), texto: "Essas são as palavras da frase. Você vai tocar uma vez em cada uma, no ritmo da voz, como num jogo de ritmo 🎮" },
-      { alvo: q("#comecar"), texto: "Primeiro, 4 bipes 🥁: toca junto com eles, pra eu saber o atraso do seu fone. Depois a frase toca devagar, sem parar: toca no botão grande a cada palavra." },
+      { alvo: q("#comecar"), texto: "Primeiro, 4 bipes 🥁: toca junto com eles, pra eu saber quanto o som demora pra chegar no seu fone. Depois a frase toca devagar, sem parar: toca no botão grande a cada palavra." },
     ] });
     setTimeout(() => tour.abrir(), 2000);
   </script>

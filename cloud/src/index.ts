@@ -341,8 +341,13 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
       on conflict(slug) do update set titulo = excluded.titulo, artista = excluded.artista, itunes_id = excluded.itunes_id,
       situacao = excluded.situacao, atualizada = excluded.atualizada, capa = coalesce(excluded.capa, musicas.capa), limpa = null`)
       .bind(slug, titulo, artista, itunes, situacao, now(), capa).run();
-    // 2.18: ficou pronta: avisa os celulares inscritos
-    const avisos = await avisarCom(env, { titulo: `${titulo} ficou pronta! 🎤`, corpo: `${artista} · toca pra cantar`, url: `/video?musica=${encodeURIComponent(slug)}` });
+    // 2.18: ficou pronta: avisa os celulares inscritos. 13/11/2026: um ajuste dela refeito diz que é o ajuste (antes, todo
+    // ajuste refeito avisava "X ficou pronta!", como se fosse uma música nova)
+    const refeita = await env.DB.prepare("select tipo from pedidos where slug = ? and estado in ('esperando', 'preparando') and tipo in ('ajuste', 'refazer', 'colar') limit 1")
+      .bind(slug).first<{ tipo: string }>();
+    const avisos = await avisarCom(env, refeita
+      ? { titulo: refeita.tipo === "refazer" ? `${titulo} voltou! 🎤` : `✨ O vídeo com o seu ajuste de ${titulo} ficou pronto`, corpo: "Toca pra cantar com ele", url: `/video?musica=${encodeURIComponent(slug)}` }
+      : { titulo: `${titulo} ficou pronta! 🎤`, corpo: `${artista} · toca pra cantar`, url: `/video?musica=${encodeURIComponent(slug)}` });
     return Response.json({ ok: true, avisos });
   }
   return notFound();
@@ -356,6 +361,12 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
       "select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
+    // 13/11/2026: os vídeos de "Ser um membro" prontos de cada música (pelos arquivos), para o Início mostrar e abrir
+    // (antes, só dava para achar um vídeo de membro pronto voltando à tela do membro daquela música)
+    await Promise.all(musicas.map(async (m) => {
+      const l = await env.FILES.list({ prefix: `musicas/${m.slug}/video-seja-` }).catch(() => null);
+      m.membros_prontos = (l?.objects ?? []).map((o) => o.key.replace(/^.*\/video-seja-/, "").replace(/\.mp4$/, ""));
+    }));
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
   }
   // 2.18: o aviso "ficou pronta": a chave pública para a inscrição, guardar a inscrição, e qual música ficou pronta
@@ -752,7 +763,8 @@ export default {
     // start_url, que leva a chave e grava o cookie dele. Por isso o manifest só sai para quem já tem o cookie
     if (url.pathname === "/manifest.webmanifest") {
       return new Response(JSON.stringify({
-        id: "/", name: "VOICEPARTS ON STAGE", short_name: "Voiceparts", lang: "pt-BR",
+        id: "/", name: "VOICEPARTS ON STAGE", short_name: "Voiceparts On Stage", lang: "pt-BR",
+        description: "O karaokê de K-pop da Voiceparts: a letra no tempo certo, em coreano e romanizada; ser um membro do grupo; gravar o seu cover.",
         start_url: `/?k=${encodeURIComponent(env.APP_ACCESS_KEY)}`, scope: "/", display: "standalone",
         background_color: "#100b1f", theme_color: "#100b1f",
         icons: [{ src: "/icone-192.png", sizes: "192x192", type: "image/png" }, { src: "/icone-512.png", sizes: "512x512", type: "image/png" }],

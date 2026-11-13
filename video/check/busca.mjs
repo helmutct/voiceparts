@@ -39,7 +39,7 @@ check(r.titulo === "Soliá" && r.linha?.startsWith("Bad Bunny"), `artista que a 
 
 for (const [q, id, como] of [[NOME, NOME_ID, "por nome"], [LINK, LINK_ID, "por link"]]) {
   r = await procurar(q);
-  check(r.botao === "Quero cantar!", `${como}: card "${r.titulo}" · ${r.linha} com "${r.botao}"`);
+  check(r.botao === "Pedir essa música 🎤", `${como}: card "${r.titulo}" · ${r.linha} com "${r.botao}"`);
   await page.tap(".big .btn");
   await page.waitForFunction(() => !document.getElementById("toast").hidden, { timeout: 15000 }).catch(() => {});
   const toast = await page.$eval("#toast", (t) => t.innerText);

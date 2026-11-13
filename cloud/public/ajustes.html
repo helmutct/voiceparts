@@ -37,7 +37,14 @@
     </div>
     <div class="col">
     <button class="btn" id="tocar">▶ Tocar a música</button>
-    <section class="card" style="gap:12px">
+    <!-- 13/11/2026: o que está errado decide onde consertar (antes eram sete jeitos, e nenhum dizia quando usar) -->
+    <section class="card" id="o-que" style="gap:10px">
+      <h3>Algo errado na letra?</h3>
+      <a class="opt" href="#atraso-card"><i aria-hidden="true">⏱️</i><span><b>A letra toda chega antes ou depois da voz</b><small>Ajusta aqui embaixo, em "A letra está fora do tempo?".</small></span></a>
+      <button class="opt" type="button" id="errada"><i aria-hidden="true">🎯</i><span><b>Só uma frase está fora</b><small>Acertar o tempo de uma frase: você escolhe a frase e toca no ritmo de cada palavra.</small></span></button>
+      <button class="opt" type="button" id="colar"><i aria-hidden="true">📋</i><span><b>As palavras estão erradas</b><small>Colar a letra certa, de outro lugar. Eu acerto o tempo com a voz.</small></span></button>
+    </section>
+    <section class="card" id="atraso-card" style="gap:12px">
       <h3>A letra está fora do tempo?</h3>
       <p class="muted">Adiantada = a letra acende antes da voz. Atrasada = acende depois. Toca a música aqui em cima e ajusta até a letra acender junto com a voz.</p>
       <div class="two">
@@ -48,17 +55,16 @@
     </section>
     <section class="card" style="gap:12px">
       <h3>🎨 Tema do vídeo</h3>
+      <p class="muted">O tema vale para todas as músicas: dá pra trocar aqui (vendo a prévia) ou no ❓ do Início.</p>
       <div class="chips" id="temas" role="group" aria-label="Tema do vídeo"></div>
-      <p class="muted" id="tema-nota">Vale para todas as músicas: muda aqui na prévia agora, e os próximos vídeos saem com ele.</p>
+      <p class="muted" id="tema-nota">Muda aqui na prévia agora. Vale para as músicas novas e para as que forem refeitas; as que você já tem continuam como estão até serem refeitas (uma música é refeita quando você faz um ajuste nela).</p>
     </section>
     <!-- 12/11/2026: cada ajuste diz o que faz (antes: "A letra está errada" abria o acerto do tempo, e "Voltar ao
          começo" apagava tudo sem perguntar) -->
     <h2 class="ajustes-titulo">Mais ajustes</h2>
-    <a class="opt" id="jogo" hidden href="#"><i aria-hidden="true">🎮</i><span><b>Adivinha quem canta!</b><small>Ouve a música e toca na foto de quem está cantando. Assim a música aprende quem canta cada parte (e libera o "Ser um membro").</small></span></a>
-    <button class="opt" id="quem" hidden><i aria-hidden="true">🎤</i><span><b>Quem canta cada parte</b><small>Escolha quem canta cada frase. O nome e a cor aparecem no vídeo.</small></span></button>
+    <a class="opt" id="jogo" hidden href="#"><i aria-hidden="true">🎮</i><span><b>Adivinha quem canta!</b><small><em>Pra marcar a música toda:</em> ouve e toca na foto de quem está cantando. Assim a música aprende quem canta cada parte (e libera o "Ser um membro").</small></span></a>
+    <button class="opt" id="quem" hidden><i aria-hidden="true">🎤</i><span><b>Quem canta cada parte</b><small><em>Pra trocar uma frase ou outra:</em> escolhe a frase e quem canta. O nome e a cor aparecem no vídeo. Pra marcar a música toda, o jogo é mais rápido.</small></span></button>
     <section class="card" id="quem-lista" hidden style="gap:10px"><h3>Toca na frase para escolher quem canta</h3><div id="quem-frases"></div></section>
-    <button class="opt" id="errada"><i aria-hidden="true">⏱️</i><span><b>Acertar o tempo de uma frase</b><small>Uma frase entra antes ou depois da voz? Escolha a frase e toque no ritmo de cada palavra.</small></span></button>
-    <button class="opt" id="colar"><i aria-hidden="true">📋</i><span><b>Colar a letra certa</b><small>A letra tem palavras erradas? Cole a letra de outro lugar e eu acerto o tempo com a voz.</small></span></button>
     <section class="card" id="colar-caixa" hidden style="gap:10px"><h3>Cole a letra aqui</h3>
       <p class="muted">De qualquer lugar: uma frase por linha. Eu acerto o tempo com a música.</p>
       <textarea id="colar-texto" rows="8" style="width:100%;min-height:160px;padding:12px;border-radius:16px;background:var(--ink);color:var(--text);border:1px solid var(--line);font:inherit;font-size:16px" aria-label="A letra"></textarea>
@@ -70,8 +76,8 @@
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <div class="scrim" id="folha-comeco" hidden><div class="sheet" role="dialog" aria-label="Desfazer todos os ajustes">
-    <h3>Desfazer todos os seus ajustes?</h3>
-    <p class="muted">A música volta como veio: sem o tempo que você acertou, sem quem canta marcado por você e sem a letra colada. O computador refaz o vídeo.</p>
+    <h3>Desfazer todos os meus ajustes?</h3>
+    <p class="muted">A música volta como veio: sem o tempo que você acertou e sem quem canta marcado por você. O computador refaz o vídeo (uns 10 minutos).</p>
     <button class="btn danger" id="comeco-sim">Desfazer tudo</button><button class="btn soft fechar" type="button">Deixa como está</button>
   </div></div>
   <link rel="stylesheet" href="/player/previa.css">
@@ -95,11 +101,10 @@
       $("titulo").textContent = `${A.song.title} · ${A.song.artist}`;
       $("atraso").textContent = fmt(A.song.lyrics_offset ?? 0);
       $("quem").hidden = !A.song.members?.length;
-      // 3.12: música sem os membros, de um grupo que tem perfil: o jogo marca quem canta
-      if (!A.song.members?.length) {
-        const g = A.song.artist.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
-        fetch(`/api/grupos/${g}`, { cache: "no-store" }).then((r) => { $("jogo").hidden = !r.ok; $("jogo").href = `/jogo?musica=${encodeURIComponent(slug)}`; }).catch(() => {});
-      } else $("jogo").hidden = true;
+      // 3.12: o jogo marca quem canta a música toda, sempre que o grupo tem os membros aqui (13/11/2026: antes só em música
+      // sem ninguém marcado; os dois jeitos dizem quando usar cada um)
+      const g = A.song.artist.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
+      fetch(`/api/grupos/${g}`, { cache: "no-store" }).then((r) => { $("jogo").hidden = !r.ok; $("jogo").href = `/jogo?musica=${encodeURIComponent(slug)}`; }).catch(() => {});
       if (!$("quem-lista").hidden) desenharQuem();
       // a prévia com a voz do cantor, para ver a letra acendendo junto com ela
       if (!previa) previa = Previa.montar($("previa"), { song: A.song, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });
@@ -207,7 +212,13 @@
       if (!r.ok) return toast(r.motivo === "nada para desfazer" ? "Ela já está como veio 🙂" : "Não consegui agora 😢");
       await carregar(); toast("Voltou ao começo: sem nenhum ajuste seu ⏮️");
     });
+    // o cartão "Algo errado na letra?": cada escolha leva ao lugar certo; /ajustes#colar (do conferir) abre o colar
+    $("o-que").addEventListener("click", (e) => {
+      const b = e.target.closest("#errada, #colar"); if (!b) return;
+      setTimeout(() => $(b.id === "colar" ? "colar-caixa" : "lista").scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+    });
     window.ajustesProntos = carregar();
+    if (location.hash === "#colar") window.ajustesProntos.then(() => { $("colar").click(); $("colar-caixa").scrollIntoView({ block: "center" }); });
     temas();
   </script>
   <script type="module">
@@ -218,8 +229,8 @@
     const tour = ajudaDaTela({ chave: "tourAjustes", abrirAgora: false, passos: () => [
       { alvo: q("#previa"), texto: "Aqui é a prévia: o que você muda aparece na hora, antes do vídeo novo ficar pronto." },
       { alvo: q("[data-mover]")?.closest(".card"), texto: "⏱️ A letra toda está antes ou depois da voz? Adiantada = a letra acende antes da voz. Atrasada = acende depois. Toca e escuta." },
-      { alvo: q("#temas")?.closest(".card"), texto: "🎨 O tema muda a cor e a letra dos vídeos. Vale para todas as músicas." },
-      { alvo: q(".ajustes-titulo"), texto: "Mais ajustes: quem canta cada parte, acertar uma frase, colar a letra certa e desfazer. Cada um diz o que faz." },
+      { alvo: q("#temas")?.closest(".card"), texto: "🎨 O tema muda a cor e a letra dos vídeos. Vale para as músicas novas e para as que forem refeitas." },
+      { alvo: q(".ajustes-titulo"), texto: "Mais ajustes: quem canta cada parte e desfazer. Pra consertar a letra, use o \"Algo errado na letra?\" lá em cima." },
     ] });
     setTimeout(() => tour.abrir(), 2000);
   </script>

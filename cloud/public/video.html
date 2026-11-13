@@ -81,6 +81,8 @@
     .treino-parte .vel { align-self: flex-start; }
     #folha-treinar .vel { background: rgba(255, 255, 255, .08); }
     .e-agora { margin-top: 10px; font-size: 18px; }
+    .daebak { margin-top: -10px !important; font-size: 16px !important; }
+    .acao.apagado { opacity: .55; }
     .opcoes { display: flex; flex-direction: column; gap: 8px; }
     /* 5.7: o treino: a velocidade (o tom não muda) */
     .vel { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .12); backdrop-filter: blur(12px); }
@@ -123,8 +125,8 @@
       <div class="togs acoes">
         <button class="acao" id="guia" aria-pressed="false" title="Liga a voz da cantora baixinho, para ajudar quando você ainda não sabe a música"><i aria-hidden="true">🎧</i><span>Voz guia</span></button>
         <button class="acao" id="treinar" aria-haspopup="dialog" title="Deixar mais devagar ou repetir um pedaço"><i aria-hidden="true">🐢</i><span>Treinar</span><small id="treinar-estado" hidden></small></button>
-        <a class="acao" id="seja" href="#" hidden title="Escolha um membro: ele fica mudo nas partes dele e você canta no lugar"><i aria-hidden="true">⭐</i><span>Ser um membro</span></a>
-        <button class="acao" id="estranho" title="Viu a letra fora do tempo? Toca na hora e eu marco esse ponto"><i aria-hidden="true">🚩</i><span>Letra errada</span></button>
+        <a class="acao" id="seja" href="#" hidden title="Escolha um membro: a voz dele some nas partes que ele canta sozinho, e quem canta é você"><i aria-hidden="true">⭐</i><span>Ser um membro</span></a>
+        <button class="acao" id="estranho" title="A letra não acompanhou a voz? Toca na hora e eu marco esse ponto"><i aria-hidden="true">🚩</i><span>Fora do tempo</span></button>
         <button class="acao" id="mais" aria-haspopup="dialog" title="Salvar, gravar seu cover e ajustar a música"><i aria-hidden="true">⋯</i><span>Mais</span></button>
       </div>
     </div>
@@ -138,24 +140,34 @@
     <section class="treino-parte"><b>Repetir um pedaço</b><p class="muted" id="trecho-ajuda">Toca em "Marcar o começo" quando o pedaço começar e em "Marcar o fim" quando acabar. Ele fica repetindo até você parar.</p>
       <button class="btn soft" id="trecho" aria-pressed="false">🔁 Marcar o começo</button></section>
   </div></div>
+  <!-- 13/11/2026: "Ser um membro" numa música que ainda não sabe quem canta cada parte: o botão aparece apagado e diz o
+       caminho (antes ele sumia, e o jogo que libera ficava escondido nos Ajustes) -->
+  <div class="scrim" id="folha-sem-membros" hidden><div class="sheet" role="dialog" aria-label="Ser um membro">
+    <div class="folha-topo"><h3>⭐ Ser um membro</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
+    <p class="muted">Pra ser um membro, a música precisa saber quem canta cada parte, e essa ainda não sabe. O jeito de liberar está aqui embaixo.</p>
+    <a class="opt" id="sem-membros-ir" href="#"><i aria-hidden="true">🎮</i><span><b>Descobrir no jogo</b><small>Adivinha quem canta: a música toca, e você toca na foto de quem está cantando. Quando acabar, o Ser um membro fica liberado.</small></span></a>
+  </div></div>
   <!-- Mais: o que não é cantar agora -->
   <div class="scrim" id="folha-mais" hidden><div class="sheet" role="dialog" aria-label="Mais">
     <div class="folha-topo"><h3>Mais</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
     <button class="opt" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa este vídeo para a galeria, para ver ou postar depois.</small></span></button>
-    <a class="opt" id="cover-mais" href="#"><i aria-hidden="true">🎤</i><span><b>Gravar meu cover</b><small>Canta com fone e eu gravo a sua voz junto com o karaokê.</small></span></a>
-    <a class="opt" id="ir-ajustes" href="#"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>Letra adiantada ou atrasada, tema do vídeo, quem canta cada parte.</small></span></a>
+    <a class="opt" id="cover-mais" href="#"><i aria-hidden="true">🎤</i><span><b>Gravar meu cover</b><small>Só a sua voz, com a câmera, ou mandando um vídeo: eu junto com o karaokê, num vídeo seu.</small></span></a>
+    <a class="opt" id="ir-ajustes" href="#"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>Consertar a letra (toda adiantada ou atrasada, uma frase, as palavras), quem canta cada parte, o tema.</small></span></a>
+    <a class="opt" id="ir-jogo-mais" href="#" hidden><i aria-hidden="true">🎮</i><span><b>Adivinha quem canta</b><small>Um jogo: você toca na foto de quem está cantando. Assim a música aprende quem canta cada parte, e o Ser um membro fica liberado.</small></span></a>
+    <a class="opt" id="ir-grupo" href="#"><i aria-hidden="true">👥</i><span><b>O grupo</b><small>As fotos, as cores e a sua bias (o seu membro favorito).</small></span></a>
     <button class="opt" id="rever-tour"><i aria-hidden="true">❓</i><span><b>Como funciona</b><small>Mostra de novo o que cada botão faz.</small></span></button>
   </div></div>
   <section class="end" id="fim" hidden>
     <h2>Daebak! 🎉</h2>
-    <p id="fimtexto">Você cantou a música inteirinha!</p>
+    <p class="daebak">(“incrível!”, em coreano)</p>
+    <p id="fimtexto">Chegou no fim da música!</p>
     <button class="btn" id="denovo">🔁 Cantar de novo</button>
     <div class="card" id="conferir" hidden><span class="eyebrow">👀 só se quiser</span><h3>Me ajuda a conferir?</h3>
-      <p class="muted" id="conferir-texto">Tem umas partinhas que eu não tenho certeza se ficaram no tempo. Leva 1 minutinho.</p><a class="btn soft" id="conferir-ir" href="#">Bora!</a></div>
+      <p class="muted" id="conferir-texto">Tem umas partinhas que eu não tenho certeza se ficaram no tempo. São só umas perguntinhas.</p><a class="btn soft" id="conferir-ir" href="#">Bora!</a></div>
     <h3 class="e-agora">E agora?</h3>
     <div class="opcoes">
-      <a class="opt" id="fim-seja" href="#" hidden><i aria-hidden="true">⭐</i><span><b>Ser um membro</b><small>Escolha um membro: ele fica mudo nas partes dele e você canta no lugar.</small></span></a>
-      <a class="opt" id="cover" href="#"><i aria-hidden="true">🎤</i><span><b>Gravar meu cover</b><small>Canta com fone e eu gravo a sua voz junto com o karaokê.</small></span></a>
+      <a class="opt" id="fim-seja" href="#" hidden><i aria-hidden="true">⭐</i><span><b>Ser um membro</b><small>Escolha um membro: a voz dele some nas partes que ele canta sozinho, e quem canta é você.</small></span></a>
+      <a class="opt" id="cover" href="#"><i aria-hidden="true">🎤</i><span><b>Gravar meu cover</b><small>Só a sua voz, com a câmera, ou mandando um vídeo: eu junto com o karaokê, num vídeo seu.</small></span></a>
       <button class="opt salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa este vídeo para a galeria.</small></span></button>
       <a class="opt" href="/#buscar"><i aria-hidden="true">🔍</i><span><b>Outra música</b><small>Buscar uma música nova para cantar.</small></span></a>
       <a class="opt" href="/"><i aria-hidden="true">🏠</i><span><b>Início</b><small>Voltar para as suas músicas.</small></span></a>
@@ -186,15 +198,27 @@
     $("ir-ajustes").href = `/ajustes?musica=${enc}`;
     $("cover").href = $("cover-mais").href = `/gravar?musica=${enc}`;
     $("seja").href = $("fim-seja").href = `/seja?musica=${enc}`;
+    const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
     // o nome da música, do song.json que já está na nuvem
     const cancaoDados = fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const cancao = cancaoDados.then((s) => {
       if (!s) return;
-      // "Ser um membro" só em música que sabe quem canta cada parte (e não no vídeo de membro, que já é isso)
-      $("seja").hidden = $("fim-seja").hidden = !(s.members?.length && !seja);
+      // "Ser um membro": liberado em música que sabe quem canta cada parte; sem isso, apagado, e o toque explica o caminho
+      // (o jogo, se o grupo tem os membros aqui; senão, outra música do grupo). No vídeo de membro, não aparece
+      $("seja").hidden = !!seja; $("fim-seja").hidden = !(s.members?.length && !seja);
+      $("ir-grupo").href = `/grupo?nome=${encodeURIComponent(s.artist)}`;
+      if (!s.members?.length && !seja) {
+        $("seja").classList.add("apagado"); $("seja").removeAttribute("href"); $("seja").setAttribute("role", "button");
+        fetch(`/api/grupos/${grupoSlug(s.artist)}`, { cache: "no-store" }).then((r) => {
+          if (r.ok) { $("sem-membros-ir").href = $("ir-jogo-mais").href = `/jogo?musica=${enc}`; $("ir-jogo-mais").hidden = false; return; }
+          $("sem-membros-ir").href = `/?q=${encodeURIComponent(s.artist)}#buscar`;
+          $("sem-membros-ir").innerHTML = `<i aria-hidden="true">🔍</i><span><b>Pedir outra do ${s.artist.replace(/[<>&"]/g, "")}</b><small>Eu ainda não conheço os membros desse grupo. Quando você pedir outra música dele, eu aprendo quem são.</small></span>`;
+        }).catch(() => {});
+        $("seja").addEventListener("click", async (e) => { e.preventDefault(); e.stopPropagation(); await ui; folhas.semMembros.abrir(); });
+      }
       $("titulo").textContent = `${s.title} · ${s.artist}`;
       import("/salvar.js").then(({ nomeDoArquivo }) => (nome = nomeDoArquivo(s.title, s.artist)));
-      $("fimtexto").textContent = `Você cantou ${s.title} inteirinha!`;
+      $("fimtexto").textContent = `Chegou no fim de ${s.title}! 🎤`;
       document.title = `${s.title} · VOICEPARTS ON STAGE`;
     }).catch(() => {});
 
@@ -342,7 +366,7 @@
     // as folhas (ui.js): Treinar e Mais
     let folhas = null;
     const ui = import("/ui.js").then((m) => {
-      folhas = { treinar: m.ligarFolha($("folha-treinar")), mais: m.ligarFolha($("folha-mais")) };
+      folhas = { treinar: m.ligarFolha($("folha-treinar")), mais: m.ligarFolha($("folha-mais")), semMembros: m.ligarFolha($("folha-sem-membros")) };
       return m;
     });
     $("treinar").addEventListener("click", async (e) => { e.stopPropagation(); await ui; folhas.mais.fechar(); folhas.treinar.abrir(); });
@@ -364,7 +388,7 @@
     }));
     botoes().forEach((b) => b.addEventListener("click", async (e) => { e.stopPropagation(); (await salvarPronto)(tocando(), nome); }));
 
-    // 2.19: "Letra errada" (antes "Tá estranho"): um toque marca aquele ponto, sem pedir diagnóstico; a nuvem guarda a
+    // 2.19: "Fora do tempo" (antes "Tá estranho" e "Letra errada", que parecia ser sobre as palavras): um toque marca aquele ponto, sem pedir diagnóstico; a nuvem guarda a
     // frase daquele momento. O aviso diz o que foi marcado e oferece arrumar agora (2.26) ou continuar cantando
     $("estranho").addEventListener("click", async (e) => {
       e.stopPropagation();
@@ -372,16 +396,19 @@
       try {
         const r = await fetch("/api/marcas", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, instante }) });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const { frase } = await r.json();
+        const { frase, id } = await r.json();
+        // 13/11/2026: a marca feita sem querer pode ser desfeita (a rota já existia, sem botão)
+        const semQuerer = { texto: "Foi sem querer", fn: () => fetch(`/api/marcas/${id}/desfazer`, { method: "POST" }).then(() => avisar("Pronto, desmarquei 👍")).catch(() => {}) };
         if (Number.isInteger(frase)) {
           // (12/11/2026: a marca vira pergunta no "Me ajuda a conferir?"; o convite aparece no fim da música)
           $("conferir").hidden = false;
-          $("conferir-texto").textContent = "Você marcou uma parte 🚩 Vamos ver se ela ficou no tempo? Leva 1 minutinho.";
-          avisar(`Marquei a parte do ${mmss(instante)} 👀 Quer arrumar agora? Leva 1 minutinho: você toca no ritmo de cada palavra.`, { ms: 9000, acoes: [
-            { texto: "Arrumar agora", id: "arrumar", href: `/ajustar?musica=${enc}&frase=${frase}`, principal: true },
+          $("conferir-texto").textContent = "Você marcou uma parte 🚩 Vamos ver se ela ficou no tempo? É só uma perguntinha.";
+          avisar(`Marquei a parte do ${mmss(instante)} 🚩 Quer acertar agora? Você toca no ritmo de cada palavra. Ou continua cantando: ela fica guardada no 👀 conferir.`, { ms: 9000, acoes: [
+            { texto: "Acertar agora", id: "arrumar", href: `/ajustar?musica=${enc}&frase=${frase}`, principal: true },
             { texto: "Continuar cantando", fn: () => avisar("Combinado! Ela fica guardada no 👀 Me ajuda a conferir, no fim da música e no Início.", { ms: 4500 }) },
+            semQuerer,
           ] });
-        } else avisar(`Marquei a parte do ${mmss(instante)} 👀 Vou olhar essa parte.`);
+        } else avisar(`Marquei a parte do ${mmss(instante)} 🚩 Vou olhar essa parte.`, { ms: 6000, acoes: [semQuerer] });
       } catch (err) {
         console.warn("marca não foi:", err);
         avisar(navigator.onLine ? "Não consegui marcar agora 😢 — tenta de novo" : "Sem internet 📶");
@@ -457,9 +484,10 @@
     const PASSOS = () => [
       { alvo: $("guia"), texto: "🎧 Voz guia: liga a voz da cantora baixinho, para te ajudar quando você ainda não sabe a música." },
       { alvo: $("treinar"), texto: "🐢 Treinar: deixa a música mais devagar ou repete um pedaço até você aprender." },
-      { alvo: $("seja"), texto: "⭐ Ser um membro: escolha um membro do grupo. Ele fica mudo nas partes dele, e quem canta é você." },
-      { alvo: $("estranho"), texto: "🚩 Letra errada: viu a letra fora do tempo? Toca na hora. Eu marco esse ponto e você pode arrumar." },
+      { id: "seja", alvo: $("seja"), texto: "⭐ Ser um membro: escolha um membro do grupo. A voz dele some nas partes que ele canta sozinho, e quem canta é você. Apagado = essa música ainda não sabe quem canta cada parte (toca pra ver como liberar)." },
+      { id: "fora", alvo: $("estranho"), texto: "🚩 Fora do tempo: a letra não acompanhou a voz? Toca na hora. Eu marco esse ponto, e você acerta agora ou depois, no 👀 conferir." },
       { alvo: $("mais"), texto: "⋯ Mais: salvar no celular, gravar o seu cover, o grupo e os ajustes da música." },
+      { id: "somem", alvo: $("seek"), texto: "Enquanto você canta, os botões somem pra não tapar a letra. Toca na tela (no computador, passa o mouse aqui embaixo) pra eles voltarem." },
     ];
     let tour = null;
     Promise.all([ui, cancao]).then(([m]) => {

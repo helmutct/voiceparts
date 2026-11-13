@@ -48,6 +48,15 @@
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 3200); };
     $("voltar").href = `/video?musica=${encodeURIComponent(slug)}`;
+    // 13/11/2026: saindo pelo ‹ com respostas dadas, guarda antes de sair (antes, elas se perdiam)
+    $("voltar").addEventListener("click", async (e) => {
+      if (!C.respostas.length || C.fim) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      await terminar();
+      let doApp = false;
+      try { doApp = new URL(document.referrer).origin === location.origin; } catch {}
+      if (doApp && history.length > 1) history.back(); else location.href = $("voltar").href;
+    });
     // o estado, aberto para a conferência automática (check/conferir.mjs)
     const C = (window.conferir = { song: null, perguntas: [], k: 0, respostas: [], fim: null });
     let previa = null, tocando = 0;
@@ -174,6 +183,8 @@
         ? `<h3>Valeu! Ficou pronta 🎉</h3>${aprendi}<p class="muted">O vídeo novo fica pronto ${await quandoFica()}; até lá, o de antes continua valendo.</p>`
         : `<h3>Valeu! 🎉</h3>${aprendi}<p class="muted">Ainda ${perguntas === 1 ? "tem 1 partinha" : `tem ${perguntas} partinhas`} pra conferir, quando você quiser.</p>`;
       // 12/11/2026: todas as partes que ficaram fora, e não só a última, cada uma com o caminho para acertar
+      // 13/11/2026: "Não é" (a letra é de outra música) leva a colar a letra certa (antes, não levava a lugar nenhum)
+      if (C.respostas.some((x) => x.resposta === "nao")) $("pergunta").insertAdjacentHTML("beforeend", `<a class="opt" href="/ajustes?musica=${encodeURIComponent(slug)}#colar"><i aria-hidden="true">📋</i><span><b>Colar a letra certa</b><small>Você disse que essa não é a letra: cola a certa, de outro lugar, e eu acerto o tempo com a voz.</small></span></a>`);
       if (C.arrumar?.length) $("pergunta").insertAdjacentHTML("beforeend", `<h3>Ficaram fora do tempo:</h3>${C.arrumar.map((i) => `<a class="opt" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${i}"><i aria-hidden="true">⏱️</i><span><b>${esc(C.song.lines[i].rom)}</b><small>Acertar o tempo dessa frase: você toca no ritmo de cada palavra.</small></span></a>`).join("")}`);
       $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn soft" id="cantar" href="/video?musica=${encodeURIComponent(slug)}">Cantar de novo</a>`);
       passos();
@@ -203,7 +214,7 @@
     const q = (s) => document.querySelector(s);
     faixaDeEstado();
     const tour = ajudaDaTela({ chave: "tourConferir", abrirAgora: false, passos: () => [
-      { alvo: q("#pergunta"), texto: "👀 Algumas partes eu não tenho certeza se ficaram no tempo. Você ouve e me diz se a letra acompanhou a voz. Leva 1 minutinho, e a música fica certinha." },
+      { alvo: q("#pergunta"), texto: "👀 Algumas partes eu não tenho certeza se ficaram no tempo. Você ouve e me diz se a letra acompanhou a voz. São poucas perguntinhas, e a música fica certinha." },
       { alvo: q("#previa"), texto: "▶ Aqui a música toca com a letra. Quando a pergunta é A ou B, o mesmo pedaço toca duas vezes: olha quando a letra acende e escolhe a que acompanhou a voz." },
       { alvo: q("#passos"), texto: "Cada risquinho é uma pergunta. Dá pra parar quando quiser: o que você respondeu fica guardado." },
     ] });

@@ -33,7 +33,7 @@
 
     <section class="card" id="inicio" style="gap:10px">
       <h3>🎧 Põe o fone e canta junto</h3>
-      <p class="muted">🎤 Só a voz: o karaokê toca no fone e eu gravo a sua voz, junto com a música. 🎥 Com a câmera: o vídeo é você cantando, com a letra embaixo. O computador monta o cover em uns 5 minutos.</p>
+      <p class="muted">🎤 Só a voz: o karaokê toca no fone e eu gravo a sua voz, junto com a música. 🎥 Com a câmera: o karaokê, com você numa janelinha no canto. Quando o computador estiver ligado, ele monta o seu cover, e ele aparece aqui embaixo e no Início, em Meus covers.</p>
       <div class="two"><button class="btn" id="voz">🎤 Só a voz</button><button class="btn soft" id="camera">🎥 Com a câmera</button></div>
     </section>
     <section class="card" id="gravando" hidden style="gap:10px">
@@ -48,7 +48,7 @@
     </section>
     <section class="card" style="gap:10px">
       <h3>📱 Gravou com a câmera do celular?</h3>
-      <p class="muted">Com o karaokê tocando em voz alta. Manda o vídeo aqui.</p>
+      <p class="muted">Filmou em outro celular, com o karaokê tocando alto? Manda o vídeo aqui, e eu junto com a música.</p>
       <label class="btn soft" for="arquivo" style="cursor:pointer">📤 Enviar um vídeo</label>
       <input id="arquivo" type="file" accept="video/*" hidden>
     </section>
@@ -119,6 +119,22 @@
         toast(String(e.message) === "grande demais" ? "Esse vídeo é grande demais 😢 — tenta um mais curto" : navigator.onLine ? "Não consegui enviar agora 😢 — tenta de novo" : "Sem internet 📶");
       }
     }
+    // "Eu te aviso" só com o aviso ligado (ui.js); senão, como ligar
+    const fraseDoAviso = async () => (await import("/ui.js")).fraseDoAviso();
+    // salvar e apagar um cover (apagar pede um segundo toque)
+    const salvarCover = import("/salvar.js");
+    $("lista").addEventListener("click", async (e) => {
+      const s = e.target.closest("[data-salvar-cover]"), a = e.target.closest("[data-apagar-cover]");
+      if (s) {
+        const { salvador } = await salvarCover;
+        salvador({ rotulo: (t) => (s.textContent = t ?? "📲 Salvar no celular"), ocupado: (sim) => (s.disabled = sim), aviso: toast })(`/files/${s.dataset.salvarCover}`, `Cover - ${$("titulo").textContent}.mp4`.replace(/[\\/:*?"<>|]/g, ""));
+      }
+      if (a) {
+        if (a.dataset.certeza !== "1") { a.dataset.certeza = "1"; a.textContent = "Toca de novo pra apagar"; setTimeout(() => { a.dataset.certeza = ""; a.textContent = "🗑️ Apagar"; }, 4000); return; }
+        try { const r = await fetch(`/api/gravacoes/${a.dataset.apagarCover}`, { method: "DELETE" }); if (!r.ok) throw new Error(r.status); toast("Cover apagado"); covers(); }
+        catch { toast("Não consegui apagar agora 😢"); }
+      }
+    });
     // 7.2: os covers desta música: o PC monta e devolve; enquanto algum está montando, confere de novo a cada 10 s
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     async function covers() {
@@ -126,10 +142,13 @@
       let lista = [];
       try { lista = (await (await fetch(`/api/gravacoes?musica=${encodeURIComponent(slug)}`, { cache: "no-store" })).json()).gravacoes || []; } catch { return; }
       $("covers").hidden = !lista.length;
+      const aviso = lista.some((g) => !g.cover && !g.erro) ? await fraseDoAviso() : "";
+      // 13/11/2026: cada cover pronto com Salvar no celular e Apagar (antes, só dava para assistir)
       $("lista").innerHTML = lista.map((g) => g.cover
-        ? `<video controls playsinline preload="metadata" data-cover="${g.id}" src="/files/${esc(g.cover)}" style="width:100%;border-radius:14px;background:#000"></video>`
-        : g.erro ? `<p class="muted" data-cover="${g.id}">Esse não deu para montar 😢 — grava de novo?</p>`
-        : `<p class="muted" data-cover="${g.id}">Montando o seu cover… ⏳ Fica pronto em uns 5 minutos com o computador ligado, e eu te aviso.</p>`).join("");
+        ? `<div class="cover-item" data-cover="${g.id}"><video controls playsinline preload="metadata" src="/files/${esc(g.cover)}" style="width:100%;border-radius:14px;background:#000"></video>
+            <div class="two"><button class="btn soft" data-salvar-cover="${esc(g.cover)}">📲 Salvar no celular</button><button class="btn soft" data-apagar-cover="${g.id}">🗑️ Apagar</button></div></div>`
+        : g.erro ? `<p class="muted" data-cover="${g.id}">Esse não deu pra montar 😢 Grava de novo aqui em cima.</p>`
+        : `<p class="muted" data-cover="${g.id}">Montando o seu cover… ⏳ O computador monta quando estiver ligado. ${esc(aviso)}</p>`).join("");
       if (lista.some((g) => !g.cover && !g.erro)) covers.t = setTimeout(covers, 10000);
     }
     covers();
@@ -143,7 +162,7 @@
     faixaDeEstado();
     const tour = ajudaDaTela({ chave: "tourGravar", abrirAgora: false, passos: () => [
       { alvo: q("#voz"), texto: "🎤 Só a voz: põe o fone, o karaokê toca nele, e eu gravo a sua voz. Depois junto com a música." },
-      { alvo: q("#camera"), texto: "🎥 Com a câmera: o vídeo é você cantando, com a letra embaixo." },
+      { alvo: q("#camera"), texto: "🎥 Com a câmera: o karaokê, com você numa janelinha no canto." },
       { alvo: q("label[for=arquivo]"), texto: "📤 Gravou com a câmera do celular? Manda o vídeo aqui." },
     ] });
     setTimeout(() => tour.abrir(), 2000);

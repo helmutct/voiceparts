@@ -31,6 +31,12 @@ export function criarTour({ passos, chave, vezes = 3, aoTerminar }) {
   const gravar = (k, x) => { try { localStorage.setItem(k, x); } catch {} };
   const visivel = (x) => x && !x.closest("[hidden]") && x.getBoundingClientRect().width > 0;
   let lista = [], i = 0, alvo = null;
+  // os passos já vistos, por id (ou pelo começo do texto), guardados no aparelho
+  const idDe = (p) => p.id || p.texto.slice(0, 40);
+  const vistos = () => { try { return new Set(JSON.parse(ler(`${chave}-passos`) || "[]")); } catch { return new Set(); } };
+  const marcarVisto = (p) => { const v = vistos(); v.add(idDe(p)); gravar(`${chave}-passos`, JSON.stringify([...v])); if (passos().every((x) => v.has(idDe(x)))) gravar(chave, "visto"); };
+  // (o "visto" antigo, de antes dos passos por id, ainda vale)
+  if (ler(chave) === "visto" && !ler(`${chave}-passos`)) gravar(`${chave}-passos`, JSON.stringify(passos().map(idDe)));
   const eu = {
     posicionar() {
       if (!alvo) return;
@@ -46,6 +52,7 @@ export function criarTour({ passos, chave, vezes = 3, aoTerminar }) {
     passo() {
       alvo?.classList.remove("tour-alvo");
       alvo = lista[i].alvo; alvo.classList.add("tour-alvo");
+      marcarVisto(lista[i]);
       alvo.scrollIntoView?.({ block: "center" });
       $("tour-texto").textContent = lista[i].texto;
       $("tour-conta").textContent = `${i + 1} de ${lista.length}`;
@@ -55,16 +62,20 @@ export function criarTour({ passos, chave, vezes = 3, aoTerminar }) {
     proximo() { if (++i >= lista.length) eu.fechar(true); else eu.passo(); },
     fechar(visto) {
       el.hidden = true; alvo?.classList.remove("tour-alvo"); alvo = null; if (ativo === eu) ativo = null;
-      if (visto) { gravar(chave, "visto"); aoTerminar?.(); }
+      // "Pular" e "Entendi!": o que estava na tela conta como visto (o que ainda não apareceu fica para depois)
+      if (visto) { lista.forEach(marcarVisto); aoTerminar?.(); }
     },
-    // `rever`: aberto por ela ("❓ Como funciona"), mesmo já visto
+    // `rever`: aberto por ela ("❓"), mesmo já visto: todos os passos. Sozinho, só os que ela ainda não viu e que já
+    // estão na tela (13/11/2026: com a biblioteca vazia, o tour pulava os passos das capas e ficava "visto" para
+    // sempre; agora eles aparecem na primeira vez em que houver capa)
     abrir(rever = false) {
-      if (!rever && ler(chave) === "visto") return;
-      lista = passos().filter((p) => visivel(p.alvo));
+      if (ativo === eu && !el.hidden) return;   // já aberto (13/11/2026: aberto duas vezes, pulava o primeiro passo)
+      const todos = passos();
+      if (!rever && todos.every((p) => vistos().has(idDe(p)))) return;
+      lista = todos.filter((p) => visivel(p.alvo) && (rever || !vistos().has(idDe(p))));
       if (!lista.length) return;
       ativo?.fechar(false); ativo = eu;
       i = 0; el.hidden = false; eu.passo();
-      if (!rever) { const n = (+ler(`${chave}-vezes`) || 0) + 1; gravar(`${chave}-vezes`, String(n)); if (n >= vezes) gravar(chave, "visto"); }
     },
     // ela foi fazer outra coisa (tocar a música): o tour sai da frente, e volta numa próxima vez
     interromper() { if (ativo === eu && !el.hidden) eu.fechar(false); },
@@ -85,7 +96,23 @@ export function ligarFolha(scrim, { aoFechar } = {}) {
 export async function pcLigado() {
   try { return !!(await (await fetch("/api/musicas", { cache: "no-store" })).json()).pc?.ligado; } catch { return true; }
 }
-export const quando = (ligado, minutos) => (ligado ? (minutos ? `em uns ${minutos} minutos` : "em instantes ✨") : "quando o computador ligar 💻");
+// (13/11/2026: sem número, vale o tempo medido de um ajuste refeito, ~10 min; antes dizia "em instantes", que não é verdade)
+export const quando = (ligado, minutos = 10) => (ligado ? `em uns ${minutos} minutos` : "quando o computador ligar 💻");
+
+// o aviso no celular está ligado? (permissão dada e inscrição feita). "Eu te aviso" só é verdade com ele ligado
+export async function avisoLigado() {
+  try {
+    if (!("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return false;
+    return !!(await (await navigator.serviceWorker.ready).pushManager.getSubscription());
+  } catch { return false; }
+}
+// a frase do aviso: a promessa quando ele está ligado; senão, como ligar (no iPhone, primeiro pôr o app na tela de início)
+export async function fraseDoAviso() {
+  if (await avisoLigado()) return "Quando ficar pronto, aparece um aviso no celular 🔔";
+  const iphone = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
+  return iphone ? "Pra receber aviso quando ficar pronto, põe o app na tela de início (Compartilhar → Adicionar à Tela de Início) e liga o 🔔 no Início"
+    : "Pra receber aviso quando ficar pronto, liga o 🔔 lá no Início";
+}
 
 // o Voltar volta para onde ela estava (o Início, os Ajustes, o player…), e não sempre para o mesmo lugar. Vindo de fora do
 // app (um aviso, o ícone), vale o destino escrito na página
@@ -121,11 +148,12 @@ export function avisar(texto, { acoes = [], ms = 3200 } = {}) {
 
 // o "❓ Como funciona" de cada tela: o botão no topo (em `onde`) e o tour daquela tela, que abre sozinho na primeira visita
 // (sem travar nada) e sempre que ela tocar no "❓". `quando()`: se a tela está pronta para o tour (ex.: a música carregou)
-export function ajudaDaTela({ chave, passos, onde, aoTerminar, abrirAgora = true }) {
+// `aoAjuda`: o que o "❓" abre, se não for o tour (no Início, o mapa do app)
+export function ajudaDaTela({ chave, passos, onde, aoTerminar, abrirAgora = true, aoAjuda }) {
   const tour = criarTour({ passos, chave, aoTerminar });
   const b = Object.assign(document.createElement("button"), { type: "button", className: "ajuda-tela", textContent: "❓" });
   b.dataset.ajuda = ""; b.dataset.universal = ""; b.setAttribute("aria-label", "Como funciona esta tela"); b.title = "Como funciona esta tela";
-  b.addEventListener("click", (e) => { e.stopPropagation(); tour.abrir(true); });
+  b.addEventListener("click", (e) => { e.stopPropagation(); if (aoAjuda) aoAjuda(); else tour.abrir(true); });
   (onde || document.querySelector(".top"))?.append(b);
   if (abrirAgora) setTimeout(() => tour.abrir(), 600);
   return tour;
@@ -133,12 +161,13 @@ export function ajudaDaTela({ chave, passos, onde, aoTerminar, abrirAgora = true
 
 // o que cada pedido está fazendo, numa frase dela (o mesmo texto no Início, na faixa e no player)
 export const OFF = "Fica pronta quando o computador ligar 💻";
+// (13/11/2026: os motivos conferidos com o que o computador faz de verdade, app/pipeline.py e app/motivo.py)
 export const NAO_DA = {
-  sem_oficial: ["Essa ainda não tem versão oficial 😢", "Eu só uso a música oficial, a que saiu no álbum, pra letra ficar certinha. Quando ela sair, é só pedir de novo!"],
-  sem_letra: ["Não achei a letra dessa 😢", "Ninguém publicou a letra com o tempo de cada frase ainda. Dá pra colar a letra, ou tentar outra versão da música."],
+  sem_oficial: ["Não achei a gravação oficial dessa 😢", "Eu só uso a gravação oficial do álbum, pra letra ficar certinha, e não achei ela na internet. Dá pra procurar outra versão, ou pedir de novo outro dia."],
+  sem_letra: ["Não achei a letra dessa 😢", "Ninguém publicou a letra dessa música ainda. Dá pra colar a letra de outro lugar, ou tentar outra versão."],
   japones: ["Ainda não sei cantar em japonês 😢", "Essa versão é cantada em japonês. Tenta procurar a versão em coreano!"],
   letra_errada: ["A letra que achei não bate com a música 😢", "A única letra que achei é de outra versão. Dá pra colar a letra certa, ou tentar outra versão."],
-  defeito: ["Essa está difícil 😢 — já avisei o papai", "Deu um problema do meu lado. O papai vai olhar."],
+  defeito: ["Essa está difícil 😢 — já avisei o papai", "Deu um problema do meu lado. Ela aparece na lista do papai, e ele vai olhar."],
   outro: ["Essa ainda não deu certo 😢", "Dá pra procurar outra versão da música."],
 };
 // 2.6: o tempo que falta, pela fração da etapa e pelo total medido de cada tipo (09/11/2026, neste PC): música nova ~18 min,
@@ -146,14 +175,20 @@ export const NAO_DA = {
 const total = (p) => (String(p.tipo || "").startsWith("seja:") ? 7 : ["ajuste", "refazer"].includes(p.tipo) ? 10 : 18);
 const falta = (p) => `Ficando pronta… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
 export const ABERTOS = ["esperando", "preparando", "tentar depois"];
-export function linhaDoPedido(p, ligado) {
+// `antes`: quantos pedidos dela estão na frente deste (o computador faz um de cada vez, do mais antigo)
+export function linhaDoPedido(p, ligado, antes = 0) {
   if (p.estado === "não dá") return (NAO_DA[p.codigo] || NAO_DA.outro)[0];
   if (p.estado === "erro") return NAO_DA.defeito[0];
   if (!ligado) return OFF;
-  if (["ajuste", "refazer"].includes(p.tipo)) return "Seu ajuste: fica pronto em instantes ✨";
-  if (p.estado === "esperando" && !p.tentativas) return "Já vai começar ✨";
+  if (p.estado === "esperando" && !p.tentativas && antes) return `Esperando a vez: ${antes === 1 ? "tem 1 antes" : `tem ${antes} antes`} ✨`;
+  if (p.estado === "esperando" && !p.tentativas) return p.tipo === "ajuste" ? "Seu ajuste: já vai começar ✨" : "Já vai começar ✨";
+  const resto = Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))));
+  if (p.tipo === "ajuste") return `Seu ajuste: fica pronto em ~${resto} min`;
+  if (p.tipo === "refazer") return `Voltando: fica pronta em ~${resto} min`;
   return falta(p);
 }
+// quantos pedidos abertos estão antes deste
+export const antesDe = (p, abertos) => abertos.filter((x) => x.id < p.id).length;
 // o nome do que está sendo feito: a música, ou "⭐ Hanni em Cookie"
 export function nomeDoPedido(p) {
   const m = String(p.tipo || "").startsWith("seja:") ? p.tipo.slice(5).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) : null;
@@ -174,7 +209,7 @@ export function faixaDeEstado({ depois } = {}) {
     const abertos = d.pedidos.filter((p) => ABERTOS.includes(p.estado));
     if (abertos.length) {
       const p = abertos[0], mais = abertos.length > 1 ? ` (e mais ${abertos.length - 1})` : "";
-      el.textContent = `⏳ ${nomeDoPedido(p)}: ${linhaDoPedido(p, d.pc.ligado)}${mais}`;
+      el.textContent = `⏳ ${nomeDoPedido(p)}: ${linhaDoPedido(p, d.pc.ligado, antesDe(p, abertos))}${mais}`;
     }
     el.hidden = !abertos.length;
     // o que estava sendo feito e terminou

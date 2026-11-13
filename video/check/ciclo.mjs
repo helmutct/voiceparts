@@ -51,7 +51,7 @@ cena = () => ({ ...real, pc: { ligado: true }, pedidos: [pedido({ tipo: "ajuste"
 let page = await abrir(`/video?musica=${SLUG}&v=karaoke`);
 await page.waitForFunction(() => !document.getElementById("faixa-estado").hidden, { timeout: 10000 }).catch(() => {});
 let f = await texto(page, "#faixa-estado");
-check(/vídeo com o seu ajuste \(40%\): fica pronto em instantes/.test(f) && f.includes("o de antes"), `player, PC ligado: "${f}"`);
+check(/vídeo com o seu ajuste \(40%\): fica pronto em uns 10 minutos/.test(f) && f.includes("o de antes"), `player, PC ligado: "${f}"`);
 cena = () => ({ ...real, pc: { ligado: false }, pedidos: [pedido({ tipo: "ajuste", estado: "esperando", progresso: null })] });
 await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await wait(1500);
 f = await texto(page, "#faixa-estado");
@@ -112,7 +112,7 @@ const aj = await texto(page, "main");
 check(["Acertar o tempo de uma frase", "Colar a letra certa", "Desfazer o último ajuste", "Desfazer todos os meus ajustes"].every((t) => aj.includes(t))
   && (await page.$$eval(".col .opt small", (s) => s.filter((x) => !x.closest("[hidden]")).length)) >= 4, "Ajustes: cada ajuste com o nome do que faz e uma linha de explicação");
 await page.tap("#comeco"); await wait(400);
-check((await texto(page, "#folha-comeco")).includes("Desfazer todos os seus ajustes?"), "\"Desfazer todos os meus ajustes\" pergunta antes");
+check((await texto(page, "#folha-comeco")).includes("Desfazer todos os meus ajustes?"), "\"Desfazer todos os meus ajustes\" pergunta antes");
 await page.tap("#folha-comeco .fechar"); await wait(300);
 check(await page.$eval("#folha-comeco", (x) => x.hidden), "\"Deixa como está\" fecha sem desfazer");
 await page.close();

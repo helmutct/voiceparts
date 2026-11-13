@@ -1,4 +1,4 @@
-// Conferência do "Tá estranho" (2.19), hoje "Letra errada": no Chrome sem janela, em tamanho de iPhone, no app no ar.
+// Conferência do "Tá estranho" (2.19), hoje "Fora do tempo": no Chrome sem janela, em tamanho de iPhone, no app no ar.
 // Pula para o meio de uma frase conhecida, toca no botão e confere: a frase dela, e a marca na nuvem com a frase certa
 // (pelo song.json da nuvem) e a versão. 12/11/2026: e o ciclo da marca: a frase vira pergunta (`marcada` no song.json),
 // a música vira "quase pronta", e o "Me ajuda a conferir?" pergunta essa frase primeiro. No fim, desfaz a marca e confere
@@ -37,7 +37,7 @@ if (await page.$eval("#ctrls", (c) => c.classList.contains("hide"))) { await pag
 await page.tap("#estranho");
 await page.waitForFunction(() => !document.getElementById("aviso").hidden, { timeout: 8000 }).catch(() => {});
 const dito = await page.$eval("#aviso", (a) => a.innerText);
-check(/^Marquei a parte do \d+:\d\d 👀/.test(dito) && dito.includes("Continuar cantando"), `o aviso diz o que foi marcado e o que dá para fazer: "${dito.replace(/\s+/g, " ")}"`);
+check(/^Marquei a parte do \d+:\d\d 🚩/.test(dito) && dito.includes("Continuar cantando") && dito.includes("Foi sem querer"), `o aviso diz o que foi marcado e o que dá para fazer: "${dito.replace(/\s+/g, " ")}"`);
 // 2.26: e o "Arrumar agora?", que abre essa frase no "Ajustar uma frase"
 const arrumar = await page.$eval("#arrumar", (x) => x.getAttribute("href")).catch(() => null);
 check(arrumar === `/ajustar?musica=${SLUG}&frase=${I}`, `"Arrumar agora" leva para a frase (${arrumar})`);

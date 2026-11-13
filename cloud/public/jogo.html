@@ -28,7 +28,7 @@
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <div style="min-width:0"><div class="brand">Adivinha quem canta!</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
     <div class="col-video">
-    <p class="muted" id="ajuda">Toca a música e, a cada voz, toca na foto de quem está cantando. Quando acabar, o vídeo sai com a escalação. 🎤</p>
+    <p class="muted" id="ajuda">Toca a música e, a cada voz, toca na foto de quem está cantando. Quando acabar, o vídeo sai com o nome de quem canta cada parte, e o Ser um membro fica liberado 🎤</p>
     <div id="previa"></div>
     </div>
     <div class="col">
@@ -51,7 +51,7 @@
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 3200); };
     const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
-    $("voltar").href = `/ajustes?musica=${encodeURIComponent(slug)}`;
+    $("voltar").href = `/video?musica=${encodeURIComponent(slug)}`;
     // o que ela tocou: [tempo da letra, id do membro ou "all"]
     const J = (window.jogo = { song: null, perfil: null, toques: [], previa: null });
     const fim = (l) => l.sungEnd ?? l.end;
@@ -64,11 +64,13 @@
     // as frases marcadas: quem foi tocado em cada uma, na ordem dos toques ("Todos" vale a frase inteira)
     function marcadas() {
       const por = new Map();
-      for (const [t, id] of J.toques) {
+      for (const [t, id, soma] of J.toques) {
         const i = frase(t);
         if (i < 0) continue;
         const q = por.get(i) ?? [];
-        por.set(i, id === "all" || q.includes("all") ? ["all"] : q.includes(id) ? q : [...q, id]);
+        // 13/11/2026: um toque troca quem canta naquela frase (errou? toca na certa); segurar a foto soma mais alguém
+        // (duas cantando juntas). Antes, todo toque somava, e o "Errou? Toca de novo na certa" não era verdade
+        por.set(i, id === "all" ? ["all"] : soma && !q.includes("all") ? (q.includes(id) ? q : [...q, id]) : [id]);
       }
       return por;
     }
@@ -76,13 +78,13 @@
     // ela começar): antes, só o "Começar"; tocando, o principal são as fotos (o tocar/pausar fica discreto); com frases
     // marcadas, aparecem o placar e o "Terminei"
     const placar = () => { const n = marcadas().size; $("placar").textContent = `${n} frases marcadas`; $("placar").hidden = $("terminei").hidden = !n; };
-    J.tocar = (t, id) => { J.toques.push([t, id]); placar(); };
+    J.tocar = (t, id, soma = false) => { J.toques.push([t, id, soma]); placar(); };
     async function carregar() {
       J.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
       $("titulo").textContent = `${J.song.title} · ${J.song.artist}`;
       J.perfil = await fetch(`/api/grupos/${grupoSlug(J.song.artist)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (!J.perfil) {
-        $("ajuda").textContent = `Os membros do ${J.song.artist} chegam com a próxima música do grupo que você pedir ✨`;
+        $("ajuda").textContent = `Eu ainda não conheço os membros do ${J.song.artist}. Quando você pedir outra música dele, eu aprendo quem são ✨`;
         $("tocar").hidden = $("terminei").hidden = true;
         $("ir-seja").href = `/?q=${encodeURIComponent(J.song.artist)}#buscar`; $("ir-seja").innerHTML = `<i aria-hidden="true">🔍</i><span><b>Buscar outra do ${esc(J.song.artist)}</b><small>Uma música nova do grupo traz os membros.</small></span>`; $("ir-seja").hidden = false;
         return;
@@ -105,6 +107,9 @@
       if (!b || !pl) return;
       J.tocar(pl.getCurrentFrame() / Previa.FPS - (J.song.lyrics_offset ?? 0), b.dataset.membro);
       b.classList.add("tocou"); setTimeout(() => b.classList.remove("tocou"), 180);
+      // segurou a foto (meio segundo): essa pessoa canta junto com a anterior
+      const toque = J.toques[J.toques.length - 1], ate = setTimeout(() => { toque[2] = true; placar(); b.classList.add("tocou"); setTimeout(() => b.classList.remove("tocou"), 300); }, 500);
+      b.addEventListener("pointerup", () => clearTimeout(ate), { once: true }); b.addEventListener("pointerleave", () => clearTimeout(ate), { once: true });
     });
     // terminou: as frases marcadas viram quem canta (escolha dela: o PC não recalcula), e o próximo vídeo sai com a escalação
     J.terminar = async () => {
@@ -124,7 +129,7 @@
         J.song = J.salvo; J.previa.atualizar(J.song); $("desfazer").hidden = false;
         // 12/11/2026: o próximo passo do ciclo: com quem canta cada parte, o "Ser um membro" fica disponível
         $("ir-seja").href = `/seja?musica=${encodeURIComponent(slug)}`; $("ir-seja").hidden = false; $("terminei").classList.add("soft");
-        toast(`${por.size} frases marcadas! O vídeo novo sai com a escalação, ${await quandoFica()}`);
+        toast(`${por.size} frases marcadas! O vídeo novo sai com quem canta cada parte, ${await quandoFica()}`);
       } catch { toast(navigator.onLine ? "Não consegui salvar agora 😢" : "Sem internet 📶"); }
     };
     $("terminei").addEventListener("click", () => J.terminar());
@@ -145,7 +150,7 @@
     const tour = ajudaDaTela({ chave: "tourAdivinha", abrirAgora: false, passos: () => [
       { alvo: q("#ajuda"), texto: "🎮 O jogo: a música toca, e a cada voz você toca na foto de quem está cantando. Assim a música aprende quem canta cada parte." },
       { alvo: q("#tocar"), texto: "▶ Começa aqui. Dá pra pausar quando quiser." },
-      { alvo: q("#botoes"), texto: "As fotos dos membros, e ★ Todos quando o grupo canta junto. Errou? Toca de novo na certa." },
+      { alvo: q("#botoes"), texto: "As fotos dos membros, e ★ Todos quando o grupo canta junto. Errou? Toca na certa. Duas cantando juntas? Segura a foto da segunda." },
     ] });
     setTimeout(() => tour.abrir(), 2000);
   </script>

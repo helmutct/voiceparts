@@ -34,7 +34,10 @@ const TELAS = [
   ["Grupo", `/grupo?nome=${encodeURIComponent(grupo)}`],
   ["Gravar", `/gravar?musica=${SLUG}`],
 ];
-const PROIBIDOS = /Seja um membro|Tá estranho|Salvar vídeo|Salvar na galeria|Ajustar uma frase|quase pronta|\bfila\b/i;
+// (13/11/2026: e as promessas falsas; "eu te aviso" com o aviso desligado, como aqui, também é promessa falsa)
+const PROIBIDOS = /Seja um membro|Tá estranho|Salvar vídeo|Salvar na galeria|Ajustar uma frase|quase pronta|\bfila\b|em instantes|ficam prontas agora|troca sozinho|escalação|Letra errada|Quero cantar!|eu te aviso/i;
+// o mapa do app (o "❓" do Início): cada recurso, o que é e quando usar
+const RECURSOS = ["Cantar", "Voz guia", "Treinar", "Ser um membro", "Adivinha quem canta", "Gravar meu cover", "Salvar no celular", "Me ajuda a conferir", "Fora do tempo", "Ajustes da música", "Tema dos vídeos", "Meus grupos", "Avisos"];
 
 // roda na página: o que está fora das regras 1, 2, 6 e 7
 function medir(PROIBIDOS_SRC) {
@@ -78,6 +81,14 @@ for (const [aparelho, tela] of [["celular", { width: 390, height: 844, deviceSca
     const voltou = await page.$eval("#tour", (t) => !t.hidden).catch(() => false);
     check(tourAbriu && !voltou && temAjuda, `${aparelho}, ${nome}: tour na primeira vez (${tourAbriu}), não volta (${!voltou}), "❓" (${temAjuda})`);
     check(!problemas.length, `${aparelho}, ${nome}: ${problemas.length ? problemas.slice(0, 6).join(" | ") : "cada botão diz o que faz, cada opção explica, tem caminho para a frente"}`);
+    // 9. o mapa do app: o "❓" do Início abre "O que dá pra fazer aqui", com cada recurso e quando usar
+    if (nome === "Início") {
+      await page.click("#inicio [data-ajuda]").catch(() => {}); await wait(600);
+      const mapa = await page.$eval("#folha-mapa", (f) => (f.hidden ? "" : f.innerText)).catch(() => "");
+      const faltam = RECURSOS.filter((r) => !mapa.includes(r));
+      check(mapa && !faltam.length && (mapa.match(/Quando usar/gi) || []).length >= RECURSOS.length - 1,
+        `${aparelho}, Início: o "❓" abre o mapa do app com cada recurso e quando usar${faltam.length ? ` (faltam: ${faltam.join(", ")})` : ""}`);
+    }
     await ctx.close();
   }
 }

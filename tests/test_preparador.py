@@ -379,3 +379,28 @@ def test_erro_de_verdade_avisa_o_papai(monkeypatch):
     estado, _ = preparador.prepare({"id": 9, "artista": "Grupo", "titulo": "Música", "itunes_id": 1, "tipo": "musica"})
     assert estado == "erro" and posts[-1]["estado"] == "erro"
     assert len(avisos) == 1 and avisos[0].startswith("Grupo — Música: não deu")
+
+
+def test_letra_colada_num_pedido_que_nao_deu_vem_do_pedido(monkeypatch, tmp_path):
+    # 12/11/2026: o pedido que não deu certo já tem o nome da música (slug); a letra que ela colou nele fica guardada no
+    # pedido (pedidos/<id>/), e não na música. O PC procurava na música, não achava, e o pedido voltava para a fila para
+    # sempre. Agora procura primeiro no pedido; a letra colada nos Ajustes (na música) continua valendo
+    pedidos = {"pedidos/41/letra_colada.txt": "frase um\nfrase dois"}
+    musicas = {"musicas/grupo-musica/letra_colada.txt": "da música\noutra"}
+
+    class R:
+        def __init__(self, texto): self.texto = texto
+        @property
+        def text(self): return self.texto
+        def raise_for_status(self):
+            if self.texto is None: raise preparador.requests.HTTPError("404")
+
+    def get(url, **k):
+        chave = url.split("/files/", 1)[1]
+        return R({**pedidos, **musicas}.get(chave))
+    monkeypatch.setattr(preparador.requests, "get", get)
+    monkeypatch.setattr(preparador.config, "DATA", tmp_path)
+    monkeypatch.setenv("APP_ACCESS_KEY", "x")
+    assert preparador.fetch_pasted({"id": 41, "slug": "grupo-musica", "tipo": "colar"}).read_text(encoding="utf-8") == "frase um\nfrase dois"
+    # colada nos Ajustes (o pedido de refazer não tem arquivo próprio): vem da música
+    assert preparador.fetch_pasted({"id": 42, "slug": "grupo-musica", "tipo": "colar"}).read_text(encoding="utf-8") == "da música\noutra"

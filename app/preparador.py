@@ -266,10 +266,18 @@ def fetch_adjustments(slug: str) -> bool:
 
 def fetch_pasted(p: dict):
     """4.6: a letra colada no app: da música (nos Ajustes) ou do pedido que não deu ("quer colar?")"""
-    path = f"musicas/{p['slug']}/letra_colada.txt" if p.get("slug") else f"pedidos/{p['id']}/letra_colada.txt"
-    r = requests.get(f"{BASE}/files/{path}", timeout=60, cookies={"aos": os.environ["APP_ACCESS_KEY"]},
-                     headers={"User-Agent": config.USER_AGENT, "Cache-Control": "no-cache"})
-    r.raise_for_status()
+    # primeiro a do pedido: um pedido que não deu certo já tem o nome da música, mas a letra colada nele fica no pedido
+    # (12/11/2026: o PC procurava só na música, não achava, e o pedido voltava para a fila para sempre)
+    paths = [f"pedidos/{p['id']}/letra_colada.txt"] + ([f"musicas/{p['slug']}/letra_colada.txt"] if p.get("slug") else [])
+    for i, path in enumerate(paths):
+        r = requests.get(f"{BASE}/files/{path}", timeout=60, cookies={"aos": os.environ["APP_ACCESS_KEY"]},
+                         headers={"User-Agent": config.USER_AGENT, "Cache-Control": "no-cache"})
+        try:
+            r.raise_for_status()
+            break
+        except requests.HTTPError:
+            if i == len(paths) - 1:
+                raise
     out = config.DATA / "tmp" / f"letra-colada-{p['id']}.txt"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(r.text, encoding="utf-8")

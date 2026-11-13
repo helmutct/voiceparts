@@ -115,7 +115,8 @@
     });
     // as músicas que não deram de vez, com o motivo
     fetch("/api/musicas", { cache: "no-store" }).then((r) => r.json()).then((d) => {
-      const ruins = (d.pedidos || []).filter((p) => p.estado === "erro");
+      // (13/11/2026: também os "não dá" por defeito, que dizem a ela "já avisei o papai")
+      const ruins = (d.pedidos || []).filter((p) => p.estado === "erro" || (p.estado === "não dá" && p.codigo === "defeito"));
       $("problemas").hidden = !ruins.length;
       $("problemas-lista").innerHTML = ruins.map((p) => `<li><b>${esc(p.artista)} — ${esc(p.titulo)}</b><br><span class="muted">${esc((p.motivo || "sem motivo").slice(0, 300))}</span></li>`).join("");
     }).catch(() => {});

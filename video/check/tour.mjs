@@ -5,7 +5,7 @@
 // 2. cada botão diz o que faz (ícone com texto) e responde ao toque com uma frase do que mudou;
 // 3. "Treinar" abre a folha da velocidade e do repetir, com a explicação; "Mais" abre salvar, cover e ajustes, cada um
 //    com uma linha do que faz;
-// 4. "Ser um membro" só aparece em música que tem membros;
+// 4. "Ser um membro" aparece apagado em música que ainda não sabe quem canta cada parte, e o toque explica o caminho;
 // 5. a tela de fim leva a todos os próximos passos, inclusive voltar ao Início.
 // Uso: node check/tour.mjs <url> <slug com membros> <slug sem membros>
 import { readdirSync, statSync } from "node:fs";
@@ -48,13 +48,13 @@ for (const [nome, tela] of [["celular", { width: 390, height: 844, deviceScaleFa
     await toque(page, "#tour-proximo"); await wait(300);
   }
   const ids = passos.map((p) => p.alvo);
-  check(["guia", "treinar", "seja", "estranho", "mais"].every((id) => ids.includes(id)), `${nome}: o tour aponta Voz guia, Treinar, Ser um membro, Letra errada e Mais (${ids.join(", ")})`);
+  check(["guia", "treinar", "seja", "estranho", "mais"].every((id) => ids.includes(id)), `${nome}: o tour aponta Voz guia, Treinar, Ser um membro, Fora do tempo e Mais (${ids.join(", ")})`);
   check(passos.every((p) => p.texto.length > 40), `${nome}: cada passo explica o botão numa frase (${passos.map((p) => p.texto.length).join(", ")} letras)`);
   await page.reload({ waitUntil: "domcontentloaded" }); await wait(3000);
   check(!(await visivel(page, "#tour")), `${nome}: visto uma vez, o tour não volta`);
 
   // 2. cada botão diz o que faz, e responde ao toque
-  check((await texto(page, "#guia")).includes("Voz guia") && (await texto(page, "#estranho")).includes("Letra errada") && (await texto(page, "#treinar")).includes("Treinar")
+  check((await texto(page, "#guia")).includes("Voz guia") && (await texto(page, "#estranho")).includes("Fora do tempo") && (await texto(page, "#treinar")).includes("Treinar")
     && (await texto(page, "#seja")).includes("membro"), `${nome}: os botões com ícone e texto: "${(await texto(page, ".acoes")).replace(/\s+/g, " ")}"`);
   await toque(page, "#guia"); await wait(500);
   check((await texto(page, "#aviso")).includes("Voz guia ligada"), `${nome}: ligar a voz guia diz o que mudou: "${await texto(page, "#aviso")}"`);
@@ -95,9 +95,12 @@ for (const [nome, tela] of [["celular", { width: 390, height: 844, deviceScaleFa
   check(!(await page.evaluate(() => document.getElementById("v").paused)) && !(await visivel(page, "#tour")), `${nome}: com o tour aberto, o play toca, e o tour sai da frente`);
   await page.close();
 
-  // 4. sem membros, sem "Ser um membro"
+  // 4. sem membros: "Ser um membro" apagado, e o toque explica como liberar (13/11/2026: antes ele sumia)
   page = await abrir(ctx2, tela, SEM);
-  check(!(await visivel(page, "#seja")), `${nome}: música sem membros não mostra "Ser um membro"`);
+  await page.evaluate(() => { const t = document.getElementById("tour"); if (t) t.hidden = true; document.querySelector(".tour-alvo")?.classList.remove("tour-alvo"); });
+  check(await page.$eval("#seja", (s) => s.classList.contains("apagado")).catch(() => false), `${nome}: música sem membros mostra "Ser um membro" apagado`);
+  await toque(page, "#seja"); await wait(500);
+  check((await texto(page, "#folha-sem-membros")).includes("quem canta cada parte"), `${nome}: o toque no apagado explica como liberar: "${(await texto(page, "#folha-sem-membros")).slice(0, 90)}"`);
   await page.close();
 }
 await browser.close();

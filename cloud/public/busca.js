@@ -59,10 +59,12 @@ function score(f, q, canal = "") {
 // 12/11/2026: uma versão que pode não dar (o pipeline só aceita a gravação oficial, em coreano): o aviso aparece antes de
 // ela pedir, em vez de ela esperar 20 minutos e receber um "não dá". Só um aviso: ela pode pedir assim mesmo
 export function risco(titulo, album = "") {
-  const t = `${titulo} ${album}`;
-  if (/[\u3040-\u30ff]/.test(titulo) || /\b(japanese|japan|jp)\b/i.test(t)) return "Parece a versão em japonês, e eu ainda não sei cantar em japonês";
-  if (/\b(live|ao vivo|concert)\b/i.test(t)) return "Parece uma versão ao vivo: pode não dar, porque eu uso a gravação do álbum";
-  if (/\b(remix|sped up|slowed|acoustic|instrumental|inst)\b/i.test(t)) return "Parece outra versão (remix ou instrumental): pode não dar, porque eu uso a gravação original";
+  // (13/11/2026: os mesmos padrões que o computador recusa, app/identity.py OTHER_VERSION, e o porquê)
+  const t = `${titulo} ${album}`, porque = "eu preciso da gravação oficial do álbum, em coreano";
+  if (/[\u3040-\u30ff]/.test(titulo) || /\b(japanese|japan|jp)\b/i.test(t)) return `Parece a versão em japonês, e ${porque}`;
+  if (/\b(english|chinese|eng)\b\s*(ver|version)?/i.test(t) || /\bver\.|\bversion\b|versi[oó]n|vers[aã]o/i.test(titulo)) return `Parece outra versão da música, e ${porque}`;
+  if (/\b(live|ao vivo|en vivo|concert)\b/i.test(t)) return `Parece uma versão ao vivo, e ${porque}`;
+  if (/\b(remix(es)?|sped up|slowed|acoustic|ac[uú]stico|instrumental|inst|karaoke|cover|playback|mr)\b/i.test(t)) return `Parece outra gravação (remix, instrumental, karaokê ou cover), e ${porque}`;
   return null;
 }
 
@@ -114,6 +116,8 @@ export async function buscar(pedido) {
       ano: f.releaseDate ? Number(f.releaseDate.slice(0, 4)) : null,
       capa: f.artworkUrl100 ? f.artworkUrl100.replace(/100x100bb/, "600x600bb") : null,
       aviso: risco(f.trackName, f.collectionName ?? ""),
+      // 13/11/2026: a duração separa versões de mesmo nome (o single, o álbum, a versão estendida)
+      duracao: f.trackTimeMillis ? Math.round(f.trackTimeMillis / 1000) : null,
     })),
   };
 }

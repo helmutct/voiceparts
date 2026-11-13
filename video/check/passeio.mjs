@@ -1,8 +1,9 @@
 // O passeio dela pelo app inteiro (12/11/2026), como uma pessoa: num celular novo (nada visto antes), com toques de
 // verdade, no app no ar. Nada muda na nuvem: o pedido, a marca e a lista de músicas são respondidos dentro do navegador.
 // Em cada tela nova, confere que ela entende onde está (o tour da primeira vez, ou o "❓") e que o próximo passo existe:
-// primeiro acesso → apresentação → buscar → pedir → Preparando → ficou pronta → cantar → Letra errada → acertar a frase →
-// voltar → Mais (cover, ajustes) → ser um membro → volta ao Início.
+// primeiro acesso → apresentação → o mapa do app → buscar → pedir → Preparando → ficou pronta → cantar → Fora do tempo
+// (e "Foi sem querer") → acertar a frase → voltar → Mais (cover, ajustes e o "Algo errado na letra?") → ser um membro →
+// conferir (sair pelo ‹ guarda as respostas) → volta ao Início.
 // Uso: node check/passeio.mjs <url> <slug com membros>   (FOTOS=<pasta> guarda uma foto de cada passo)
 import { mkdirSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -25,7 +26,7 @@ const real = await (await fetch(`${BASE}/api/musicas`, { headers: { Cookie: cook
 const musica = real.musicas.find((m) => m.slug === SLUG);
 
 // a nuvem, dentro do navegador: a lista muda conforme o passeio
-let cena = { ...real, pc: { ligado: true }, pedidos: [] };
+let cena = { ...real, pc: { ligado: true }, pedidos: [] }, desfeitas = 0, salvas = 0;
 const ctx = await browser.createBrowserContext();
 const page = await ctx.newPage();
 await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -37,6 +38,8 @@ page.on("request", (r) => {
   if (u.pathname === "/api/musicas" && r.method() === "GET") return r.respond({ status: 200, contentType: "application/json", body: JSON.stringify(cena) });
   if (u.pathname === "/api/pedidos" && r.method() === "POST") return r.respond({ status: 200, contentType: "application/json", body: '{"ok":true,"id":999100}' });
   if (u.pathname === "/api/marcas" && r.method() === "POST") return r.respond({ status: 200, contentType: "application/json", body: '{"ok":true,"id":0,"frase":5}' });
+  if (/^\/api\/marcas\/\d+\/desfazer$/.test(u.pathname)) { desfeitas++; return r.respond({ status: 200, contentType: "application/json", body: '{"ok":true}' }); }
+  if (/^\/api\/musicas\/[^/]+\/song$/.test(u.pathname) && r.method() === "PUT") { salvas++; return r.respond({ status: 200, contentType: "application/json", body: '{"ok":true,"pedido":0,"perguntas":2}' }); }
   if (u.pathname === "/api/tocou" || u.pathname === "/api/eventos") return r.respond({ status: 200, contentType: "application/json", body: '{"ok":true}' });
   r.continue();
 });
@@ -58,6 +61,12 @@ async function tourDaTela(nome, minimo = 2) {
 await page.goto(BASE, { waitUntil: "networkidle2" });
 await tourDaTela("Início", 4);
 check((await texto("#pc")).includes("computador do papai"), `o Início diz o papel do computador: "${await texto("#pc")}"`);
+// o mapa do app: o "❓" do Início
+await page.tap("#inicio [data-ajuda]"); await wait(600);
+const mapa = await texto("#folha-mapa");
+check((mapa.match(/Quando usar/g) || []).length >= 12, `o "❓" abre o mapa do app, com quando usar cada coisa (${(mapa.match(/Quando usar/g) || []).length} recursos)`);
+await foto(page, "mapa");
+await page.tap("#folha-mapa .fechar"); await wait(400);
 
 // 2. buscar e pedir
 await page.tap("#inicio .cabeca .search"); await wait(800);
@@ -90,12 +99,19 @@ await tourDaTela("Player", 4);
 await page.tap("#bigplay"); await wait(2500);
 check(!(await page.evaluate(() => document.getElementById("v").paused)), "o play toca");
 
-// 5. Letra errada → acertar a frase
-if (await page.$eval("#ctrls", (c) => c.classList.contains("hide"))) { await page.tap("#v"); await wait(300); }
+// 5. Fora do tempo: marcou sem querer, desfaz; marca de novo e acerta a frase
+const barra = async () => { if (await page.$eval("#ctrls", (c) => c.classList.contains("hide"))) { await page.tap("#v"); await wait(300); } };
+await barra();
+check((await texto("#estranho")).includes("Fora do tempo"), "o botão diz que é sobre o tempo: \"Fora do tempo\"");
 await page.tap("#estranho");
 await page.waitForSelector("#arrumar", { timeout: 8000 }).catch(() => {});
-await foto(page, "letra-errada");
-check((await texto("#aviso")).startsWith("Marquei a parte"), "Letra errada: o aviso diz o que foi marcado e oferece arrumar");
+await foto(page, "fora-do-tempo");
+check((await texto("#aviso")).startsWith("Marquei a parte"), "Fora do tempo: o aviso diz o que foi marcado e oferece acertar");
+const semQuerer = await page.$$eval("#aviso button", (bs) => bs.findIndex((b) => b.textContent.includes("Foi sem querer")));
+if (semQuerer >= 0) { await (await page.$$("#aviso button"))[semQuerer].tap(); await wait(800); }
+check(desfeitas === 1 && (await texto("#aviso")).includes("desmarquei"), "\"Foi sem querer\" desfaz a marca");
+await barra(); await page.tap("#estranho");
+await page.waitForSelector("#arrumar", { timeout: 8000 }).catch(() => {});
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#arrumar")]).catch(() => fails.push("sem o Arrumar agora"));
 await wait(1500);
 check((await texto(".top .brand")) === "Acertar o tempo de uma frase", `a tela tem o nome do que faz: "${await texto(".top .brand")}"`);
@@ -117,6 +133,8 @@ await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), pa
 await page.waitForFunction(() => window.ajustes?.song, { timeout: 30000 }).catch(() => {});
 await wait(1000);
 await tourDaTela("Ajustes");
+const oque = await texto("#o-que");
+check(["toda chega antes ou depois", "Só uma frase", "palavras estão erradas"].every((t) => oque.includes(t)), "Ajustes: \"Algo errado na letra?\" diz onde consertar cada problema");
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 await wait(2000);
 
@@ -130,7 +148,19 @@ await foto(page, "membro");
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 await wait(1500);
 
-// 8. de volta ao Início
+// 8. o conferir: respondeu uma e saiu pelo ‹ — o que respondeu fica guardado
+await page.goto(`${BASE}/conferir?musica=${SLUG}`, { waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => document.querySelector("#pergunta [data-r]"), { timeout: 30000 }).catch(() => {});
+await tourDaTela("Conferir");
+const certo = await page.$("#pergunta [data-r='A'], #pergunta [data-r='certo'], #pergunta [data-r='sim']");
+if (certo) {
+  await certo.tap(); await wait(800);
+  await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => {}), page.tap("#voltar")]);
+  check(salvas === 1, `saindo do conferir pelo ‹, a resposta fica guardada (${salvas} salva)`);
+} else check(false, "o conferir não mostrou pergunta");
+await page.goto(`${BASE}/video?musica=${SLUG}`, { waitUntil: "domcontentloaded" }); await wait(2500);
+
+// 9. de volta ao Início
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap(".ptop .back")]);
 await wait(1500);
 check(new URL(page.url()).pathname === "/" && !(await visivel("#tour")), "de volta ao Início, sem o tour de novo");

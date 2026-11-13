@@ -17,6 +17,13 @@ const PROIBIDOS = [
   [/Ajustar uma frase/i, "Acertar o tempo de uma frase"],
   [/quase pronta/i, "tem partes pra conferir"],
   [/\bfila\b/i, "(palavra de sistema: diga o que acontece)"],
+  // 13/11/2026: promessas que não são verdade, e nomes que confundem
+  [/em instantes/i, "o tempo medido (um ajuste leva uns 10 minutos)"],
+  [/ficam prontas agora/i, "uma música nova fica pronta em uns 20 minutos"],
+  [/troca sozinho/i, "o player te oferece trocar"],
+  [/escalação/i, "quem canta cada parte"],
+  [/Letra errada/, "Fora do tempo (o botão é sobre o tempo da letra)"],
+  [/Quero cantar!/, "Pedir essa música (ela não fica pronta na hora)"],
 ];
 // o que aparece para ela. Textos entre aspas que são só códigos de estado (comparados no código, nunca mostrados) não contam
 const CODIGOS = new Set(['"quase pronta"', "'quase pronta'"]);

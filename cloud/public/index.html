@@ -41,6 +41,13 @@
       background: var(--text); color: var(--ink); font-style: normal; font-weight: 900; font-size: 16px; transition: transform .12s var(--ease); }
     .destaque:hover em { transform: scale(1.04); }
     @media (min-width: 960px) { .destaque { grid-template-columns: 180px 1fr; gap: 28px; padding: 22px; } .destaque .art { width: 180px; } .destaque b { font-size: 34px; } }
+    .mapa { max-height: 86dvh; overflow-y: auto; }
+    .recurso { display: flex; gap: 12px; align-items: flex-start; padding: 10px 2px; border-top: 1px solid var(--line); }
+    .recurso > i { flex: none; width: 36px; font-style: normal; font-size: 22px; text-align: center; }
+    .recurso > span { display: flex; flex-direction: column; gap: 2px; }
+    .recurso small { font-size: 15px; font-weight: 700; color: var(--muted); line-height: 1.35; }
+    .recurso em { font-style: normal; color: var(--text); }
+    .pedir-nota { font-size: 15px; color: var(--muted); font-weight: 700; text-align: center; margin-top: 6px; }
     .rodape { display: flex; flex-wrap: wrap; gap: 6px 20px; padding-top: 8px; border-top: 1px solid var(--line); }
     .rodape p { font-size: 16px; padding-top: 12px; }
     .marca-linha { display: flex; align-items: center; gap: 12px; }
@@ -53,6 +60,7 @@
     .link { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 900; font-size: 16px; text-align: left; }
     .aviso-versao { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); font-weight: 800; font-size: 16px; }
     /* o 👀 na capa: um sinal com nome */
+    .cell .membro-pronto { position: absolute; top: 8px; right: 8px; min-height: 44px; padding: 0 14px; font-size: 16px; border-radius: 22px; }
     .cell .eye.sinal { top: 8px; left: 8px; width: auto; min-width: 0; height: 44px; padding: 0 14px; font-size: 16px; border-radius: 22px; }
     /* Buscar: a coluna de leitura */
     #buscar { max-width: 720px; }
@@ -68,7 +76,7 @@
     <!-- 12/11/2026: o que não deu certo fica separado, com o motivo e as saídas à vista (antes, um item apagadinho no
          meio do "Preparando", e o motivo só aparecia tocando nele) -->
     <section id="nao-deu" class="secao" hidden><h2>Não deu certo 😢</h2><div id="lista-nao-deu" class="nao-deu"></div></section>
-    <section id="preparando" class="secao" hidden><h2>Preparando</h2><p class="muted nota">O computador do papai está fazendo. Toca numa pra ver em que parte está.</p><div id="lista-pedidos" class="strip"></div></section>
+    <section id="preparando" class="secao" hidden><h2>Preparando</h2><p class="muted nota" id="preparando-nota">O computador do papai está fazendo. Toca numa pra ver em que parte está.</p><div id="lista-pedidos" class="strip"></div></section>
     <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2><a id="ver-grupo" class="ver-grupo" hidden>👥 Ver o grupo</a></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div>
       <p id="legenda" class="muted nota" hidden></p><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem música aqui. Busca a primeira lá em cima: em uns 20 minutos ela fica pronta ✨</p></section>
     <!-- 12/11/2026: os grupos (a tela do grupo era inalcançável com um grupo só) e os covers (só apareciam dentro do Gravar) -->
@@ -83,6 +91,34 @@
       <label class="search" style="flex:1"><span aria-hidden="true">🔍</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Música, grupo ou link" aria-label="Buscar música"></label></div>
     <div id="resultados" style="display:flex;flex-direction:column;gap:12px"></div>
   </main>
+  <!-- 13/11/2026: o mapa do app, no "❓" do Início: cada recurso, o que é, quando usar e onde fica (antes, ela só
+       descobria Ser um membro, cover, ajustes e tema por acaso, lá dentro do player) -->
+  <div class="scrim" id="folha-mapa" hidden><div class="sheet mapa" role="dialog" aria-label="O que dá pra fazer aqui">
+    <div class="folha-topo"><h3>O que dá pra fazer aqui 🎤</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
+    <p class="muted">Eu sou o VOICEPARTS ON STAGE, o seu karaokê de K-pop. Você pede uma música, eu preparo no computador do papai (uns 20 minutos), e você canta com a letra no tempo certo, em coreano e romanizada (o coreano escrito com as nossas letras).</p>
+    <div class="recurso"><i aria-hidden="true">🎤</i><span><b>Cantar</b><small>O karaokê, com a letra acendendo no tempo da voz. <em>Quando usar:</em> sempre que quiser cantar. <em>Onde:</em> toca na capa da música.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🔍</i><span><b>Pedir uma música</b><small>Você busca, escolhe a versão certa, e eu preparo. <em>Quando usar:</em> quando a música ainda não está nas suas. <em>Onde:</em> na busca, lá em cima.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🎧</i><span><b>Voz guia</b><small>A voz da cantora baixinho junto com a música. <em>Quando usar:</em> quando você ainda não sabe a música direito. <em>Onde:</em> no player, embaixo.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🐢</i><span><b>Treinar</b><small>A música mais devagar (o tom não muda) ou um pedaço repetindo. <em>Quando usar:</em> nas partes rápidas ou difíceis, como os raps. <em>Onde:</em> no player.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">⭐</i><span><b>Ser um membro</b><small>Um vídeo em que a voz de um membro some nas partes que ele canta sozinho, e quem canta é você. <em>Quando usar:</em> pra cantar como se você fosse do grupo. <em>Onde:</em> no player; os vídeos prontos aparecem na capa com ⭐. ⭐ apagado = falta saber quem canta cada parte: toca nele que eu digo o que fazer.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🎮</i><span><b>Adivinha quem canta</b><small>Um jogo: a música toca e você toca na foto de quem está cantando. <em>Quando usar:</em> quando a música ainda não sabe quem canta cada parte; é isso que libera o Ser um membro. <em>Onde:</em> no player, tocando no ⭐ apagado (se eu já conheço os membros do grupo).</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🎬</i><span><b>Gravar meu cover</b><small>Você canta e eu junto a sua voz (ou a sua câmera) com o karaokê, num vídeo seu. <em>Quando usar:</em> pra ter um vídeo seu cantando. <em>Onde:</em> no player, em ⋯ Mais, ou no fim da música.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo do karaokê pra galeria. <em>Quando usar:</em> pra ver sem internet ou postar. <em>Onde:</em> no ⋯ de cada capa.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">👀</i><span><b>Me ajuda a conferir</b><small>Perguntinhas sobre partes que eu não tenho certeza se ficaram no tempo. <em>Quando usar:</em> quando a capa mostra 👀 conferir. <em>Onde:</em> no 👀 da capa.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🚩</i><span><b>Fora do tempo</b><small>Marca a parte em que a letra não acompanhou a voz. <em>Quando usar:</em> na hora em que você vê, cantando. <em>Onde:</em> no player.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>Consertar a letra: toda adiantada ou atrasada, uma frase só, ou as palavras erradas. <em>Quando usar:</em> quando você já sabe o que está errado. <em>Onde:</em> no ⋯ de cada capa.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🎨</i><span><b>Tema dos vídeos</b><small>A cor e a letra dos vídeos: Clássico, Neon ou Pastel. <em>Quando usar:</em> pra mudar o visual. Vale para as músicas novas e para as que forem refeitas (quando você faz um ajuste nelas). <em>Onde:</em> aqui embaixo.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">👥</i><span><b>Meus grupos</b><small>As fotos, as cores e a sua bias (o seu membro favorito) de cada grupo. <em>Quando usar:</em> pra trocar uma foto ou a cor de um membro. <em>Onde:</em> no Início, em Meus grupos.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🔔</i><span><b>Avisos</b><small>Um aviso no celular quando uma música, um vídeo de membro ou um cover fica pronto. <em>Quando usar:</em> liga uma vez e pronto. <em>Onde:</em> no fim do Início.</small></span></div>
+    <button class="btn" type="button" id="mapa-tema">🎨 Escolher o tema dos vídeos</button>
+    <button class="btn soft" type="button" id="mapa-tour">▶ Ver o passo a passo desta tela</button>
+  </div></div>
+  <!-- o tema dos vídeos (vale para todas as músicas): antes só dava para mudar dentro dos Ajustes de uma música -->
+  <div class="scrim" id="folha-tema" hidden><div class="sheet" role="dialog" aria-label="Tema dos vídeos">
+    <div class="folha-topo"><h3>🎨 Tema dos vídeos</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
+    <p class="muted">A cor e a letra dos vídeos. Vale para as músicas novas e para as que forem refeitas; as que você já tem continuam como estão até serem refeitas (uma música é refeita quando você faz um ajuste nela). Pra ver como fica antes, use os Ajustes de uma música.</p>
+    <div class="chips" id="temas-inicio" role="group" aria-label="Tema dos vídeos"></div>
+  </div></div>
   <div id="toast" class="toast" role="status" hidden></div>
   <div id="folha" class="scrim" hidden><div class="sheet" id="folha-conteudo" role="dialog" aria-modal="true"></div></div>
   <script>
@@ -123,7 +159,7 @@
       document.getElementById("lista-pedidos").innerHTML = abertos.map((p) => {
         const h = hue(p.artista);
         return `<button class="mini" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
-          <b>${esc(UI.nomeDoPedido(p))}</b><span>${esc(UI.linhaDoPedido(p, pc.ligado))}</span>
+          <b>${esc(UI.nomeDoPedido(p))}</b><span>${esc(UI.linhaDoPedido(p, pc.ligado, UI.antesDe(p, abertos)))}</span>
           ${p.estado === "preparando" && pc.ligado && p.progresso != null ? `<div class="bar" aria-hidden="true"><div style="width:${Math.max(3, Math.round(p.progresso * 100))}%"></div></div>` : ""}</button>`;
       }).join("");
       document.getElementById("nao-deu").hidden = !naoDeu.length;
@@ -133,8 +169,11 @@
           <div class="acoes-nd">${colar ? `<button class="btn" data-nd="colar">📋 Colar a letra</button>` : ""}
           <button class="btn ${colar ? "soft" : ""}" data-nd="procurar">🔍 Procurar outra versão</button><button class="btn soft" data-nd="tirar">Tirar da lista</button></div></div>`;
       }).join("");
-      document.getElementById("pc").textContent = pc.ligado ? "💻 O computador do papai está ligado: as músicas ficam prontas agora" : "💻 O computador do papai está desligado: as músicas esperam ele ligar";
+      document.getElementById("pc").textContent = pc.ligado ? "💻 O computador do papai está ligado: uma música nova fica pronta em uns 20 minutos" : "💻 O computador do papai está desligado: as músicas pedidas esperam ele ligar";
+      document.getElementById("preparando-nota").textContent = (pc.ligado ? "O computador do papai está fazendo, uma de cada vez. Toca numa pra ver em que parte está." : "O computador do papai está desligado: elas começam quando ele ligar.")
+        + (musicas.length ? " Enquanto isso, canta uma das suas 👇" : "");
       desenharExtras();
+      if (location.hash === "#buscar" && !$("q").value && $("exemplos")) $("resultados").innerHTML = AJUDA();
       return true;
     }
     // (?grupo=NewJeans: o Início já filtrado no grupo, vindo da tela do grupo)
@@ -162,11 +201,12 @@
         return `<div class="cell"><a class="cover${NOVAS.has(m.slug) ? " glow" : ""}${m.limpa ? " limpa" : ""}" data-slug="${esc(m.slug)}"${m.limpa ? " data-limpa" : ""} href="/video?musica=${encodeURIComponent(m.slug)}" style="${corDaCapa(m)}">
           <i class="art" aria-hidden="true" style="${m.capa ? "background-image:var(--capa)" : ""}"></i><b>${esc(m.titulo)}</b><span>${esc(m.limpa ? "💤 guardada: toca pra trazer de volta" : m.artista)}</span></a>
           ${temConferir(m) ? `<a class="eye sinal" href="/conferir?musica=${encodeURIComponent(m.slug)}" aria-label="Me ajuda a conferir ${esc(m.titulo)}">👀 conferir</a>` : ""}
+          ${m.membros_prontos?.length ? `<a class="sinal membro-pronto" href="/video?musica=${encodeURIComponent(m.slug)}&v=seja-${encodeURIComponent(m.membros_prontos[0])}" aria-label="Cantar ${esc(m.titulo)} como ${esc(nomeMembro(m.membros_prontos[0]))}">⭐ membro</a>` : ""}
           <button class="more" data-mais="${esc(m.slug)}" data-universal aria-label="Mais opções de ${esc(m.titulo)}" title="Mais opções">⋯</button></div>`;
       }).join("");
       // a legenda dos sinais que estão na tela
-      const leg = [MUSICAS.some(temConferir) && "👀 conferir = tem partes que eu não tenho certeza se ficaram no tempo",
-        MUSICAS.some((m) => m.limpa) && "💤 guardada = o vídeo saiu da nuvem pra economizar espaço; toca e ele volta", "⋯ = salvar no celular, o grupo, apagar"].filter(Boolean);
+      const leg = [MUSICAS.some(temConferir) && "👀 conferir = tem partes que eu não tenho certeza se ficaram no tempo", MUSICAS.some((m) => m.membros_prontos?.length) && "⭐ membro = tem vídeo de Ser um membro pronto",
+        MUSICAS.some((m) => m.limpa) && "💤 guardada = o vídeo saiu da nuvem pra economizar espaço; toca e ele volta", "⋯ = cantar, salvar no celular, ajustes, o grupo, apagar"].filter(Boolean);
       document.getElementById("legenda").textContent = leg.join(" · "); document.getElementById("legenda").hidden = !MUSICAS.length;
     }
     document.getElementById("grupos").addEventListener("click", (e) => {
@@ -176,6 +216,8 @@
       if (b) { FILTRO = b.dataset.grupo; desenharMusicas(); }
     });
     const verGrupo = (g) => `/grupo?nome=${encodeURIComponent(g)}`;
+    const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
+    const nomeMembro = (id) => id.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
     // a música tem partes para ela conferir (a situação "quase pronta", que ela nunca vê com esse nome)
     const QUASE = ["quase", "pronta"].join(" ");
     const temConferir = (m) => m.situacao === QUASE;
@@ -185,14 +227,19 @@
       const grupos = [...new Map(MUSICAS.map((m) => [m.artista, m])).values()];
       document.getElementById("meus-grupos").hidden = !grupos.length;
       document.getElementById("lista-grupos").innerHTML = grupos.map((m) => `<a class="mini" href="${verGrupo(m.artista)}"><span class="art" aria-hidden="true" style="${corDaCapa(m)};background-image:var(--capa, linear-gradient(140deg, var(--c1), var(--c2)))"></span>
-        <b>${esc(m.artista)}</b><span>Fotos, cores e bias</span></a>`).join("");
+        <b>${esc(m.artista)}</b><span data-grupo-linha="${esc(m.artista)}">Fotos, cores e a sua bias</span></a>`).join("");
+      // (13/11/2026: o grupo sem os membros aqui abria uma página vazia; agora diz antes)
+      for (const m of grupos) fetch(`/api/grupos/${grupoSlug(m.artista)}`, { cache: "no-store" }).then((r) => {
+        if (r.ok) return;
+        const s = document.querySelector(`[data-grupo-linha="${CSS.escape(m.artista)}"]`); if (s) s.textContent = "Ainda não conheço os membros: pede outra música do grupo";
+      }).catch(() => {});
       try { COVERS = (await (await fetch("/api/gravacoes", { cache: "no-store" })).json()).gravacoes || []; } catch {}
       const covers = COVERS.filter((g) => !g.erro).slice(0, 12);
       document.getElementById("meus-covers").hidden = !covers.length;
       document.getElementById("lista-covers").innerHTML = covers.map((g) => {
         const m = MUSICAS.find((x) => x.slug === g.slug) || { titulo: g.slug, artista: "", slug: g.slug };
         return `<a class="mini" href="/gravar?musica=${encodeURIComponent(g.slug)}"><span class="art" aria-hidden="true" style="${corDaCapa(m)};background-image:var(--capa, linear-gradient(140deg, var(--c1), var(--c2)))"></span>
-          <b>Cover de ${esc(m.titulo)}</b><span>${g.cover ? "🎬 Pronto: toca pra ver" : `⏳ Montando… fica pronto ${UI.quando(PC, 5)}`}</span></a>`;
+          <b>Cover de ${esc(m.titulo)}</b><span>${g.cover ? "🎬 Pronto: toca pra ver" : PC ? "⏳ O computador está montando" : "⏳ Fica pronto quando o computador ligar 💻"}</span></a>`;
       }).join("");
     }
     // as cores do grupo (enquanto a capa não chega) e a capa de verdade, como variáveis do CSS
@@ -211,7 +258,10 @@
         ? `<h3>Apagar ${esc(m.titulo)}?</h3><p class="muted">Ela sai das suas músicas. Dá pra pedir de novo depois.</p>
            <button class="btn danger" data-acao="apagar-sim">Apagar</button><button class="btn soft" data-acao="fechar">Deixa</button>`
         : `<div class="folha-topo"><h3>${esc(m.titulo)}</h3><button class="fechar" type="button" data-acao="fechar" aria-label="Fechar">✕</button></div>
-           <a class="opt" href="/video?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">▶</i><span><b>Cantar</b><small>Abre o karaokê dessa música.</small></span></a>
+           ${m.limpa ? `<button class="opt" data-acao="trazer"><i aria-hidden="true">💤</i><span><b>Trazer de volta</b><small>O vídeo foi guardado pra economizar espaço. Fica pronta ${UI.quando(PC)}.</small></span></button>`
+             : `<a class="opt" href="/video?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">▶</i><span><b>Cantar</b><small>Abre o karaokê dessa música.</small></span></a>`}
+           ${(m.membros_prontos || []).map((id) => `<a class="opt" href="/video?musica=${encodeURIComponent(slug)}&v=seja-${encodeURIComponent(id)}"><i aria-hidden="true">⭐</i><span><b>Cantar como ${esc(nomeMembro(id))}</b><small>O vídeo de Ser um membro: a voz de ${esc(nomeMembro(id))} some nas partes que canta sozinha, e quem canta é você.</small></span></a>`).join("")}
+           <a class="opt" href="/ajustes?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>A letra adiantada ou atrasada, uma frase fora do tempo, ou as palavras erradas.</small></span></a>
            <button class="opt" data-acao="salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo para a galeria, para ver ou postar depois.</small></span></button>
            ${temConferir(m) ? `<a class="opt" href="/conferir?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">👀</i><span><b>Me ajuda a conferir?</b><small>Tem partes que eu não tenho certeza se ficaram no tempo. Leva 1 minutinho.</small></span></a>` : ""}
            <a class="opt" href="${verGrupo(m.artista)}"><i aria-hidden="true">👥</i><span><b>O grupo</b><small>Fotos, cores e a sua bias. Os próximos vídeos saem assim.</small></span></a>
@@ -235,7 +285,7 @@
         try {
           const r = await fetch(`/api/musicas/${encodeURIComponent(limpa.dataset.slug)}/trazer`, { method: "POST" });
           if (!r.ok) throw new Error(r.status);
-          toast(PC ? "Vou preparar de novo ✨ — fica pronta em instantes" : "Vou preparar de novo quando o computador ligar 💻");
+          toast(`Vou trazer de volta ✨ Fica pronta ${UI.quando(PC)}`);
           carregar();
         } catch { toast(navigator.onLine ? "Não consegui agora 😢 — tenta de novo" : "Sem internet 📶"); }
         return;
@@ -308,6 +358,7 @@
       if (!acao || !m) return;
       if (acao === "fechar") return fechar();
       if (acao === "apagar") return abrirFolha(slug, true);
+      if (acao === "trazer") { fechar(); document.querySelector(`.cover[data-slug="${CSS.escape(slug)}"]`)?.click(); return; }
       if (acao === "salvar") {
         const { salvador, nomeDoArquivo } = await salvarPronto;
         let guia = false; try { guia = localStorage.getItem("vozGuia") === "1"; } catch {}
@@ -393,20 +444,40 @@
     var tourInicio = null, tourBuscar = null;
     tela();
     ui.then((m) => {
-      tourInicio = m.ajudaDaTela({ chave: "tourInicio", onde: document.querySelector("#inicio .marca-linha"), abrirAgora: false,
+      // o "❓" do Início abre o mapa do app; o mapa tem o passo a passo e o tema
+      const mapa = m.ligarFolha($("folha-mapa")), tema = m.ligarFolha($("folha-tema"));
+      tourInicio = m.ajudaDaTela({ chave: "tourInicio", onde: document.querySelector("#inicio .marca-linha"), abrirAgora: false, aoAjuda: () => mapa.abrir(),
         aoTerminar: () => perguntarAviso().catch(() => {}), passos: () => [
-          { alvo: document.querySelector("#inicio h1"), texto: "🎤 Aqui você canta K-pop com a letra no tempo certo. Busca uma música, e ela vira karaokê, com a letra em coreano e a romanização." },
-          { alvo: document.querySelector("#inicio .cabeca .search"), texto: "🔍 Busca pelo nome da música ou do grupo, ou cola um link do YouTube." },
-          { alvo: $("pc"), texto: "💻 Quem prepara as músicas é o computador do papai. Uma música nova leva uns 20 minutos, e só anda com ele ligado. Enquanto isso, ela aparece em Preparando." },
-          { alvo: document.querySelector("#musicas .cell"), texto: "▶ Toca na capa pra cantar. No ⋯ tem salvar no celular, o grupo e apagar." },
-          { alvo: $("legenda"), texto: "Os sinais: 👀 conferir = tem partes pra você me ajudar a conferir · 💤 guardada = toca pra trazer de volta · ★ = sua bias · ⭐ = ser um membro." },
-          { alvo: $("meus-grupos"), texto: "👥 Seus grupos: troca as fotos e as cores dos membros, e marca a sua bias." },
+          { id: "oi", alvo: document.querySelector("#inicio h1"), texto: "🎤 Oi! Eu sou o VOICEPARTS ON STAGE, o seu karaokê de K-pop. Você pede uma música, eu preparo, e você canta com a letra no tempo certo, em coreano e romanizada (o coreano escrito com as nossas letras)." },
+          { id: "busca", alvo: document.querySelector("#inicio .cabeca .search"), texto: "🔍 Busca pelo nome da música ou do grupo, ou cola um link do YouTube." },
+          { id: "pc", alvo: $("pc"), texto: "💻 Eu preparo as músicas no computador do papai. Uma música nova leva uns 20 minutos, e só anda com ele ligado. Enquanto isso, ela aparece em Preparando." },
+          { id: "capa", alvo: document.querySelector("#musicas .cell"), texto: "▶ Toca na capa pra cantar. No ⋯ tem salvar no celular, os ajustes, o grupo e apagar." },
+          { id: "sinais", alvo: $("legenda"), texto: "Os sinais nas capas: 👀 conferir = tem partes pra você me ajudar a conferir · ⭐ membro = tem vídeo de Ser um membro pronto · 💤 guardada = toca pra trazer de volta." },
+          { id: "grupos", alvo: $("meus-grupos"), texto: "👥 Seus grupos: troca as fotos e as cores dos membros, e marca a sua bias (o seu membro favorito)." },
+          { id: "mapa", alvo: document.querySelector("#inicio [data-ajuda]"), texto: "❓ Aqui tem o mapa de tudo o que dá pra fazer no app: voz guia, treinar, ser um membro, gravar cover, tema… e quando usar cada um." },
         ] });
       tourBuscar = m.ajudaDaTela({ chave: "tourBuscar", onde: document.querySelector("#buscar .top"), abrirAgora: false, passos: () => [
         { alvo: document.querySelector("#buscar .search"), texto: "🔍 Digita o nome da música ou do grupo, ou cola um link do YouTube. A mais provável aparece em cima, com “É essa?”." },
         { alvo: $("exemplos"), texto: "Ou toca num grupo pra ver as músicas dele." },
         { alvo: document.querySelector("#buscar .back"), texto: "‹ Volta para as suas músicas, no Início. O que você pedir aparece lá, em Preparando." },
       ] });
+      $("mapa-tour").addEventListener("click", () => { mapa.fechar(); scrollTo({ top: 0 }); tourInicio.abrir(true); });
+      $("mapa-tema").addEventListener("click", async () => {
+        mapa.fechar(); tema.abrir();
+        const NOMES = { classico: "Clássico", neon: "Neon", pastel: "Pastel" };
+        let d = { tema: "classico", temas: Object.keys(NOMES) };
+        try { d = await (await fetch("/api/tema", { cache: "no-store" })).json(); } catch {}
+        const desenhar = () => ($("temas-inicio").innerHTML = d.temas.map((t) => `<button class="chip" data-tema="${esc(t)}" aria-pressed="${t === d.tema}">${esc(NOMES[t] || t)}</button>`).join(""));
+        desenhar();
+        $("temas-inicio").onclick = async (e) => {
+          const b = e.target.closest("[data-tema]"); if (!b || b.dataset.tema === d.tema) return;
+          try {
+            const r = await fetch("/api/tema", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tema: b.dataset.tema }) });
+            if (!r.ok) throw new Error(r.status);
+            d.tema = b.dataset.tema; desenhar(); toast(`Tema ${NOMES[d.tema] || d.tema}: as músicas novas e as refeitas saem assim ✨`);
+          } catch { toast("Não consegui trocar o tema agora 😢 — tenta de novo"); }
+        };
+      });
       if (location.hash === "#buscar") tourBuscar.abrir(); else primeiraCarga.then(() => tourInicio.abrir());
     });
     function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200); }
@@ -414,8 +485,9 @@
     function botao(r) {
       if (r.ja_tem) return `<a class="btn" href="/video?musica=${encodeURIComponent(r.ja_tem)}">Você já tem essa! Cantar 🎶</a>`;
       if (r.a_caminho) return `<a class="btn soft" href="#inicio">Já está a caminho ✨</a>`;
-      return `<button class="btn" data-pedir="${r.itunes_id}">Quero cantar!</button>`;
+      return `<button class="btn" data-pedir="${r.itunes_id}">Pedir essa música 🎤</button><p class="pedir-nota">Fica pronta em uns 20 minutos. Até lá, ela aparece em Preparando, no Início.</p>`;
     }
+    const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
     const etiqueta = (r) => (r.ja_tem ? "já é sua" : r.a_caminho ? "a caminho" : "");
     function mostrar(res) {
       ultimos = res;
@@ -423,10 +495,10 @@
       $("resultados").innerHTML = !top
         ? `<div class="card"><h3>Não achei 😢</h3><p class="muted">Tenta só o nome da música. Se você tiver o link dela no YouTube, pode colar aqui.</p><button class="btn soft" data-colar>Colar o link da música</button></div>`
         : `<div class="big"><div class="art" style="${capa(top)}" aria-hidden="true"></div><div class="info"><span class="eyebrow">É essa?</span><h3>${esc(top.titulo)}</h3>
-            <p>${esc(top.artista)}${top.ano ? ` · ${top.ano}` : ""}${top.album ? ` · ${esc(top.album)}` : ""}</p>
+            <p>${esc(top.artista)}${top.ano ? ` · ${top.ano}` : ""}${top.album ? ` · ${esc(top.album)}` : ""}${top.duracao ? ` · ${mmss(top.duracao)}` : ""}</p>
             ${top.aviso && !top.ja_tem ? `<p class="aviso-versao">⚠️ ${esc(top.aviso)}. Dá pra pedir assim mesmo, ou procurar a outra versão.</p>` : ""}${botao(top)}</div></div>
           ${resto.length ? `<section style="display:flex;flex-direction:column;gap:8px"><h2>Outras opções</h2>${resto.map((r, i) => `<button class="row" data-escolher="${i + 1}">
-            <span class="art" style="${capa(r)}" aria-hidden="true"></span><div><b>${esc(r.titulo)}</b><span>${esc(r.artista)}${r.ano ? ` · ${r.ano}` : ""}${r.aviso && !r.ja_tem ? " · ⚠️ pode não dar" : ""}</span></div><em>${etiqueta(r)}</em></button>`).join("")}</section>` : ""}`;
+            <span class="art" style="${capa(r)}" aria-hidden="true"></span><div><b>${esc(r.titulo)}</b><span>${esc(r.artista)}${r.album ? ` · ${esc(r.album)}` : r.ano ? ` · ${r.ano}` : ""}${r.duracao ? ` · ${mmss(r.duracao)}` : ""}${r.aviso && !r.ja_tem ? " · ⚠️ outra versão" : ""}</span></div><em>${etiqueta(r)}</em></button>`).join("")}</section>` : ""}`;
     }
     async function procurar(q) {
       const n = ++busca;
