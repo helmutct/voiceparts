@@ -29,7 +29,7 @@
   <main class="app">
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <div style="min-width:0"><div class="brand">O grupo</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
-    <p class="muted" id="nota">Toca na foto pra trocar, no quadrado colorido pra mudar a cor, e em ★ Bias pra marcar a sua bias. Vale para as músicas novas do grupo e para as que forem refeitas; as que você já tem continuam como estão até serem refeitas (uma música é refeita quando você faz um ajuste nela).</p>
+    <p class="muted" id="nota">Toca na foto pra trocar, no quadrado colorido pra mudar a cor, e em ★ Bias pra marcar a sua bias (o seu membro favorito). Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas.</p>
     <section class="card" style="gap:12px"><div id="membros"></div></section>
     <p class="muted" id="vazio" hidden>Eu ainda não conheço os membros desse grupo. Quando você pedir outra música dele, eu aprendo quem são ✨</p>
     <a class="btn" id="buscar-grupo" href="/#buscar" hidden>🔍 Pedir outra música do grupo</a>
@@ -69,13 +69,13 @@
     }
     $("membros").addEventListener("change", async (e) => {
       const c = e.target.closest("[data-cor]"), f = e.target.closest("[data-foto]");
-      if (c) salvar({ cores: { [c.dataset.cor]: c.value } }, "Cor trocada 🎨 — as músicas novas e as refeitas saem assim");
+      if (c) salvar({ cores: { [c.dataset.cor]: c.value } }, "Cor trocada 🎨 — as músicas novas já saem assim");
       if (f && f.files[0]) {
         try {
           const r = await fetch(`/api/grupos/${slug}/membros/${encodeURIComponent(f.dataset.foto)}/foto`, { method: "POST", headers: { "Content-Type": f.files[0].type || "image/jpeg" }, body: f.files[0] });
           if (r.status === 413) { toast("Essa foto é grande demais 😅"); return; }
           if (!r.ok) throw new Error(r.status);
-          G.perfil = await r.json(); desenhar(); toast("Foto trocada 📸 — o computador recorta no rosto");
+          G.perfil = await r.json(); desenhar(); toast("Foto trocada 📸 — o computador ajusta a foto em volta do rosto");
         } catch { toast(navigator.onLine ? "Não consegui mandar a foto 😢 — tenta de novo" : "Sem internet 📶"); }
       }
     });
@@ -94,7 +94,7 @@
     const q = (s) => document.querySelector(s);
     faixaDeEstado();
     const tour = ajudaDaTela({ chave: "tourGrupo", abrirAgora: false, passos: () => [
-      { alvo: q(".foto"), texto: "📸 Toca na foto pra trocar. Eu recorto no rosto." },
+      { alvo: q(".foto"), texto: "📸 Toca na foto pra trocar. Eu ajusto a foto em volta do rosto." },
       { alvo: q(".cor"), texto: "🎨 Toca no quadrado pra escolher a cor do membro: é a cor do nome dele no vídeo." },
       { alvo: q(".bias"), texto: "★ Marca a sua bias (o seu membro favorito): ela fica marcada aqui, e vem primeiro no Ser um membro." },
     ] });

@@ -76,11 +76,11 @@
     <!-- 12/11/2026: o que não deu certo fica separado, com o motivo e as saídas à vista (antes, um item apagadinho no
          meio do "Preparando", e o motivo só aparecia tocando nele) -->
     <section id="nao-deu" class="secao" hidden><h2>Não deu certo 😢</h2><div id="lista-nao-deu" class="nao-deu"></div></section>
-    <section id="preparando" class="secao" hidden><h2>Preparando</h2><p class="muted nota" id="preparando-nota">O computador do papai está fazendo. Toca numa pra ver em que parte está.</p><div id="lista-pedidos" class="strip"></div></section>
+    <section id="preparando" class="secao" hidden><h2>Preparando</h2><p class="muted nota" id="preparando-nota">O computador do papai está preparando. Toca numa pra ver em que parte está.</p><div id="lista-pedidos" class="strip"></div></section>
     <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2><a id="ver-grupo" class="ver-grupo" hidden>👥 Ver o grupo</a></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div>
       <p id="legenda" class="muted nota" hidden></p><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem música aqui. Busca a primeira lá em cima: em uns 20 minutos ela fica pronta ✨</p></section>
     <!-- 12/11/2026: os grupos (a tela do grupo era inalcançável com um grupo só) e os covers (só apareciam dentro do Gravar) -->
-    <section id="meus-grupos" class="secao" hidden><h2>Meus grupos</h2><p class="muted nota">Fotos, cores e a sua bias de cada grupo. Os próximos vídeos saem assim.</p><div id="lista-grupos" class="strip"></div></section>
+    <section id="meus-grupos" class="secao" hidden><h2>Meus grupos</h2><p class="muted nota">Fotos, cores e a sua bias (o seu membro favorito) de cada grupo. Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas.</p><div id="lista-grupos" class="strip"></div></section>
     <section id="meus-covers" class="secao" hidden><h2>Meus covers 🎬</h2><div id="lista-covers" class="strip"></div></section>
     <footer class="rodape"><p id="pc" class="muted"></p><button id="ligar-avisos" class="link" hidden>🔔 Me avisa quando uma música ficar pronta</button></footer>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
@@ -102,12 +102,12 @@
     <div class="recurso"><i aria-hidden="true">🐢</i><span><b>Treinar</b><small>A música mais devagar (o tom não muda) ou um pedaço repetindo. <em>Quando usar:</em> nas partes rápidas ou difíceis, como os raps. <em>Onde:</em> no player.</small></span></div>
     <div class="recurso"><i aria-hidden="true">⭐</i><span><b>Ser um membro</b><small>Um vídeo em que a voz de um membro some nas partes que ele canta sozinho, e quem canta é você. <em>Quando usar:</em> pra cantar como se você fosse do grupo. <em>Onde:</em> no player; os vídeos prontos aparecem na capa com ⭐. ⭐ apagado = falta saber quem canta cada parte: toca nele que eu digo o que fazer.</small></span></div>
     <div class="recurso"><i aria-hidden="true">🎮</i><span><b>Adivinha quem canta</b><small>Um jogo: a música toca e você toca na foto de quem está cantando. <em>Quando usar:</em> quando a música ainda não sabe quem canta cada parte; é isso que libera o Ser um membro. <em>Onde:</em> no player, tocando no ⭐ apagado (se eu já conheço os membros do grupo).</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🎬</i><span><b>Gravar meu cover</b><small>Você canta e eu junto a sua voz (ou a sua câmera) com o karaokê, num vídeo seu. <em>Quando usar:</em> pra ter um vídeo seu cantando. <em>Onde:</em> no player, em ⋯ Mais, ou no fim da música.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🎬</i><span><b>Gravar meu cover</b><small>Você grava a sua voz (ou um vídeo seu cantando) e eu junto tudo com o karaokê, num vídeo seu. <em>Quando usar:</em> pra ter um vídeo seu cantando. <em>Onde:</em> no player, em ⋯ Mais, ou no fim da música.</small></span></div>
     <div class="recurso"><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo do karaokê pra galeria. <em>Quando usar:</em> pra ver sem internet ou postar. <em>Onde:</em> no ⋯ de cada capa.</small></span></div>
     <div class="recurso"><i aria-hidden="true">👀</i><span><b>Me ajuda a conferir</b><small>Perguntinhas sobre partes que eu não tenho certeza se ficaram no tempo. <em>Quando usar:</em> quando a capa mostra 👀 conferir. <em>Onde:</em> no 👀 da capa.</small></span></div>
     <div class="recurso"><i aria-hidden="true">🚩</i><span><b>Fora do tempo</b><small>Marca a parte em que a letra não acompanhou a voz. <em>Quando usar:</em> na hora em que você vê, cantando. <em>Onde:</em> no player.</small></span></div>
     <div class="recurso"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>Consertar a letra: toda adiantada ou atrasada, uma frase só, ou as palavras erradas. <em>Quando usar:</em> quando você já sabe o que está errado. <em>Onde:</em> no ⋯ de cada capa.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🎨</i><span><b>Tema dos vídeos</b><small>A cor e a letra dos vídeos: Clássico, Neon ou Pastel. <em>Quando usar:</em> pra mudar o visual. Vale para as músicas novas e para as que forem refeitas (quando você faz um ajuste nelas). <em>Onde:</em> aqui embaixo.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🎨</i><span><b>Tema dos vídeos</b><small>As cores e o tipo de letra dos vídeos: Clássico, Neon ou Pastel. <em>Quando usar:</em> pra mudar o visual. Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas. <em>Onde:</em> aqui embaixo.</small></span></div>
     <div class="recurso"><i aria-hidden="true">👥</i><span><b>Meus grupos</b><small>As fotos, as cores e a sua bias (o seu membro favorito) de cada grupo. <em>Quando usar:</em> pra trocar uma foto ou a cor de um membro. <em>Onde:</em> no Início, em Meus grupos.</small></span></div>
     <div class="recurso"><i aria-hidden="true">🔔</i><span><b>Avisos</b><small>Um aviso no celular quando uma música, um vídeo de membro ou um cover fica pronto. <em>Quando usar:</em> liga uma vez e pronto. <em>Onde:</em> no fim do Início.</small></span></div>
     <button class="btn" type="button" id="mapa-tema">🎨 Escolher o tema dos vídeos</button>
@@ -116,7 +116,7 @@
   <!-- o tema dos vídeos (vale para todas as músicas): antes só dava para mudar dentro dos Ajustes de uma música -->
   <div class="scrim" id="folha-tema" hidden><div class="sheet" role="dialog" aria-label="Tema dos vídeos">
     <div class="folha-topo"><h3>🎨 Tema dos vídeos</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
-    <p class="muted">A cor e a letra dos vídeos. Vale para as músicas novas e para as que forem refeitas; as que você já tem continuam como estão até serem refeitas (uma música é refeita quando você faz um ajuste nela). Pra ver como fica antes, use os Ajustes de uma música.</p>
+    <p class="muted">As cores e o tipo de letra dos vídeos. Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas. Pra ver como fica antes, use os Ajustes de uma música.</p>
     <div class="chips" id="temas-inicio" role="group" aria-label="Tema dos vídeos"></div>
   </div></div>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -170,7 +170,7 @@
           <button class="btn ${colar ? "soft" : ""}" data-nd="procurar">🔍 Procurar outra versão</button><button class="btn soft" data-nd="tirar">Tirar da lista</button></div></div>`;
       }).join("");
       document.getElementById("pc").textContent = pc.ligado ? "💻 O computador do papai está ligado: uma música nova fica pronta em uns 20 minutos" : "💻 O computador do papai está desligado: as músicas pedidas esperam ele ligar";
-      document.getElementById("preparando-nota").textContent = (pc.ligado ? "O computador do papai está fazendo, uma de cada vez. Toca numa pra ver em que parte está." : "O computador do papai está desligado: elas começam quando ele ligar.")
+      document.getElementById("preparando-nota").textContent = (pc.ligado ? "O computador do papai está preparando, uma de cada vez. Toca numa pra ver em que parte está." : "O computador do papai está desligado: elas começam quando ele ligar.")
         + (musicas.length ? " Enquanto isso, canta uma das suas 👇" : "");
       desenharExtras();
       if (location.hash === "#buscar" && !$("q").value && $("exemplos")) $("resultados").innerHTML = AJUDA();
@@ -206,7 +206,7 @@
       }).join("");
       // a legenda dos sinais que estão na tela
       const leg = [MUSICAS.some(temConferir) && "👀 conferir = tem partes que eu não tenho certeza se ficaram no tempo", MUSICAS.some((m) => m.membros_prontos?.length) && "⭐ membro = tem vídeo de Ser um membro pronto",
-        MUSICAS.some((m) => m.limpa) && "💤 guardada = o vídeo saiu da nuvem pra economizar espaço; toca e ele volta", "⋯ = cantar, salvar no celular, ajustes, o grupo, apagar"].filter(Boolean);
+        MUSICAS.some((m) => m.limpa) && "💤 guardada = o vídeo foi guardado pra economizar espaço; toca e ele volta", "⋯ = cantar, salvar no celular, ajustes, o grupo, apagar"].filter(Boolean);
       document.getElementById("legenda").textContent = leg.join(" · "); document.getElementById("legenda").hidden = !MUSICAS.length;
     }
     document.getElementById("grupos").addEventListener("click", (e) => {
@@ -264,7 +264,7 @@
            <a class="opt" href="/ajustes?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>A letra adiantada ou atrasada, uma frase fora do tempo, ou as palavras erradas.</small></span></a>
            <button class="opt" data-acao="salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo para a galeria, para ver ou postar depois.</small></span></button>
            ${temConferir(m) ? `<a class="opt" href="/conferir?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">👀</i><span><b>Me ajuda a conferir?</b><small>Tem partes que eu não tenho certeza se ficaram no tempo. Leva 1 minutinho.</small></span></a>` : ""}
-           <a class="opt" href="${verGrupo(m.artista)}"><i aria-hidden="true">👥</i><span><b>O grupo</b><small>Fotos, cores e a sua bias. Os próximos vídeos saem assim.</small></span></a>
+           <a class="opt" href="${verGrupo(m.artista)}"><i aria-hidden="true">👥</i><span><b>O grupo</b><small>As fotos e as cores dos membros, e a sua bias (o seu membro favorito).</small></span></a>
            <button class="opt danger" data-acao="apagar"><i aria-hidden="true">🗑️</i><span><b>Apagar</b><small>Ela sai das suas músicas. Dá pra pedir de novo depois.</small></span></button>`;
       folha.hidden = false; abertaEm = Date.now();
     }
@@ -450,7 +450,7 @@
         aoTerminar: () => perguntarAviso().catch(() => {}), passos: () => [
           { id: "oi", alvo: document.querySelector("#inicio h1"), texto: "🎤 Oi! Eu sou o VOICEPARTS ON STAGE, o seu karaokê de K-pop. Você pede uma música, eu preparo, e você canta com a letra no tempo certo, em coreano e romanizada (o coreano escrito com as nossas letras)." },
           { id: "busca", alvo: document.querySelector("#inicio .cabeca .search"), texto: "🔍 Busca pelo nome da música ou do grupo, ou cola um link do YouTube." },
-          { id: "pc", alvo: $("pc"), texto: "💻 Eu preparo as músicas no computador do papai. Uma música nova leva uns 20 minutos, e só anda com ele ligado. Enquanto isso, ela aparece em Preparando." },
+          { id: "pc", alvo: $("pc"), texto: "💻 Eu preparo as músicas no computador do papai. Uma música nova fica pronta em uns 20 minutos, e o computador precisa estar ligado. Enquanto isso, ela aparece em Preparando." },
           { id: "capa", alvo: document.querySelector("#musicas .cell"), texto: "▶ Toca na capa pra cantar. No ⋯ tem salvar no celular, os ajustes, o grupo e apagar." },
           { id: "sinais", alvo: $("legenda"), texto: "Os sinais nas capas: 👀 conferir = tem partes pra você me ajudar a conferir · ⭐ membro = tem vídeo de Ser um membro pronto · 💤 guardada = toca pra trazer de volta." },
           { id: "grupos", alvo: $("meus-grupos"), texto: "👥 Seus grupos: troca as fotos e as cores dos membros, e marca a sua bias (o seu membro favorito)." },
@@ -474,7 +474,7 @@
           try {
             const r = await fetch("/api/tema", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tema: b.dataset.tema }) });
             if (!r.ok) throw new Error(r.status);
-            d.tema = b.dataset.tema; desenhar(); toast(`Tema ${NOMES[d.tema] || d.tema}: as músicas novas e as refeitas saem assim ✨`);
+            d.tema = b.dataset.tema; desenhar(); toast(`Tema ${NOMES[d.tema] || d.tema}: as músicas novas já saem assim ✨`);
           } catch { toast("Não consegui trocar o tema agora 😢 — tenta de novo"); }
         };
       });

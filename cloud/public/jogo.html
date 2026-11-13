@@ -36,7 +36,7 @@
     <div id="botoes"></div>
     <span class="placar" id="placar" hidden>0 frases marcadas</span>
     <button class="btn" id="terminei" hidden>✓ Terminei</button>
-    <a class="opt" id="ir-seja" hidden href="#"><i aria-hidden="true">⭐</i><span><b>Agora: ser um membro</b><small>Escolha um membro: ele fica mudo nas partes dele, e quem canta é você.</small></span></a>
+    <a class="opt" id="ir-seja" hidden href="#"><i aria-hidden="true">⭐</i><span><b>Agora: ser um membro</b><small>Escolha um membro: a voz dele some nas partes que ele canta sozinho, e quem canta é você.</small></span></a>
     <button class="btn soft" id="desfazer" hidden>↩️ Desfazer</button>
     </div>
   </main>
@@ -129,7 +129,7 @@
         J.song = J.salvo; J.previa.atualizar(J.song); $("desfazer").hidden = false;
         // 12/11/2026: o próximo passo do ciclo: com quem canta cada parte, o "Ser um membro" fica disponível
         $("ir-seja").href = `/seja?musica=${encodeURIComponent(slug)}`; $("ir-seja").hidden = false; $("terminei").classList.add("soft");
-        toast(`${por.size} frases marcadas! O vídeo novo sai com quem canta cada parte, ${await quandoFica()}`);
+        toast(`${por.size} frases marcadas! O vídeo novo, com quem canta cada parte, fica pronto ${await quandoFica()}`);
       } catch { toast(navigator.onLine ? "Não consegui salvar agora 😢" : "Sem internet 📶"); }
     };
     $("terminei").addEventListener("click", () => J.terminar());

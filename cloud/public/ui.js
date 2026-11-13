@@ -184,7 +184,7 @@ export function linhaDoPedido(p, ligado, antes = 0) {
   if (p.estado === "esperando" && !p.tentativas) return p.tipo === "ajuste" ? "Seu ajuste: já vai começar ✨" : "Já vai começar ✨";
   const resto = Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))));
   if (p.tipo === "ajuste") return `Seu ajuste: fica pronto em ~${resto} min`;
-  if (p.tipo === "refazer") return `Voltando: fica pronta em ~${resto} min`;
+  if (p.tipo === "refazer") return `Trazendo de volta: fica pronta em ~${resto} min`;
   return falta(p);
 }
 // quantos pedidos abertos estão antes deste
