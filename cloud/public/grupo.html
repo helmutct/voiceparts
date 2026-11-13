@@ -31,8 +31,7 @@
       <div style="min-width:0"><div class="brand">O grupo</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
     <p class="muted" id="nota">Toca na foto pra trocar, no quadrado colorido pra mudar a cor, e em ★ Bias pra marcar a sua bias (o seu membro favorito). Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas.</p>
     <section class="card" style="gap:12px"><div id="membros"></div></section>
-    <p class="muted" id="vazio" hidden>Eu ainda não conheço os membros desse grupo. Quando você pedir outra música dele, eu aprendo quem são ✨</p>
-    <a class="btn" id="buscar-grupo" href="/#buscar" hidden>🔍 Pedir outra música do grupo</a>
+    <p class="muted" id="vazio" hidden>Eu ainda não conheço os membros desse artista. Os membros de um grupo de K-pop chegam do site de letras de K-pop, que mostra quem canta cada parte; cantor solo e banda com um vocalista não precisam disso ✨</p>
     <a class="btn" id="cantar-grupo" href="/">🎤 Cantar as músicas do grupo</a>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -84,7 +83,7 @@
       if (b) salvar({ bias: G.perfil.bias === b.dataset.bias ? null : b.dataset.bias }, G.perfil.bias === b.dataset.bias ? "Bias desmarcada" : "Bias marcada ★");
     });
     fetch(`/api/grupos/${slug}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((p) => {
-      if (!p) { $("vazio").hidden = false; $("nota").hidden = true; $("buscar-grupo").href = `/?q=${encodeURIComponent(nome)}#buscar`; $("buscar-grupo").hidden = false; return; }
+      if (!p) { $("vazio").hidden = false; $("nota").hidden = true; return; }
       G.perfil = p; desenhar();
     }).catch(() => toast("Sem internet 📶"));
   </script>

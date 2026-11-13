@@ -60,7 +60,7 @@ function score(f, q, canal = "") {
 // ela pedir, em vez de ela esperar 20 minutos e receber um "não dá". Só um aviso: ela pode pedir assim mesmo
 export function risco(titulo, album = "") {
   // (13/11/2026: os mesmos padrões que o computador recusa, app/identity.py OTHER_VERSION, e o porquê)
-  const t = `${titulo} ${album}`, porque = "eu preciso da gravação oficial do álbum, em coreano";
+  const t = `${titulo} ${album}`, porque = "eu preciso da gravação oficial do álbum";
   if (/[\u3040-\u30ff]/.test(titulo) || /\b(japanese|japan|jp)\b/i.test(t)) return `Parece a versão em japonês, e ${porque}`;
   if (/\b(english|chinese|eng)\b\s*(ver|version)?/i.test(t) || /\bver\.|\bversion\b|versi[oó]n|vers[aã]o/i.test(titulo)) return `Parece outra versão da música, e ${porque}`;
   if (/\b(live|ao vivo|en vivo|concert)\b/i.test(t)) return `Parece uma versão ao vivo, e ${porque}`;

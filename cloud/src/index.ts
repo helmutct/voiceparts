@@ -636,6 +636,14 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (!m.limpa) return Response.json({ ok: true, pronta: true });
     return Response.json({ ok: true, pedido: await refazer(env, trazer[1], m, "refazer") });
   }
+  // 13/11/2026: refazer o vídeo de uma música com o que é de agora (tema, cores, fotos, membros que chegaram depois)
+  const refazerVideo = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/refazer$/);
+  if (refazerVideo && request.method === "POST") {
+    const m = await env.DB.prepare("select titulo, artista, itunes_id, capa from musicas where slug = ?").bind(refazerVideo[1])
+      .first<{ titulo: string; artista: string; itunes_id: number | null; capa: string | null }>();
+    if (!m) return notFound();
+    return Response.json({ ok: true, pedido: await refazer(env, refazerVideo[1], m, "ajuste") });
+  }
   // 3.17: o "Seja um membro": ela escolhe o membro; o PC faz o áudio sem a voz dele e o vídeo do modo
   const seja = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/seja$/);
   if (seja && request.method === "POST") {
@@ -764,7 +772,7 @@ export default {
     if (url.pathname === "/manifest.webmanifest") {
       return new Response(JSON.stringify({
         id: "/", name: "VOICEPARTS ON STAGE", short_name: "Voiceparts On Stage", lang: "pt-BR",
-        description: "O karaokê de K-pop da Voiceparts: a letra no tempo certo, em coreano e romanizada; ser um membro do grupo; gravar o seu cover.",
+        description: "O karaokê da Voiceparts, de K-pop e outras músicas: a letra no tempo certo (romanizada nas em coreano), ser um membro do grupo, gravar o seu cover.",
         start_url: `/?k=${encodeURIComponent(env.APP_ACCESS_KEY)}`, scope: "/", display: "standalone",
         background_color: "#100b1f", theme_color: "#100b1f",
         icons: [{ src: "/icone-192.png", sizes: "192x192", type: "image/png" }, { src: "/icone-512.png", sizes: "512x512", type: "image/png" }],

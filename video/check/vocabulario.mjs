@@ -29,6 +29,9 @@ const PROIBIDOS = [
   [/nuvem/i, "\"guardado pra economizar espaço\" (nuvem é palavra técnica)"],
   [/só anda/i, "\"o computador precisa estar ligado\" (música não anda)"],
   [/fica mudo/i, "\"a voz dele some nas partes que ele canta sozinho\""],
+  [/da cantora/i, "\"a voz original\" (há vocalista homem, e banda)"],
+  [/karaokê de K-pop/i, "\"o seu karaokê: K-pop e outras músicas\""],
+  [/outra música d(o grupo|ele)/i, "(pedir outra música não traz membros para quem não é grupo)"],
   [/recorto no rosto/i, "\"ajusto a foto em volta do rosto\""],
 ];
 // o que aparece para ela. Textos entre aspas que são só códigos de estado (comparados no código, nunca mostrados) não contam

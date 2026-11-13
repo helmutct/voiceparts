@@ -123,7 +123,7 @@
       <!-- 12/11/2026: cada botão com ícone e nome do que faz; o que é de treinar e o que é "a mais" fica em folhas, cada
            opção com uma linha de explicação. O tour da primeira vez aponta cada um (ui.js) -->
       <div class="togs acoes">
-        <button class="acao" id="guia" aria-pressed="false" title="Liga a voz da cantora baixinho, para ajudar quando você ainda não sabe a música"><i aria-hidden="true">🎧</i><span>Voz guia</span></button>
+        <button class="acao" id="guia" aria-pressed="false" title="Liga a voz original baixinho, para ajudar quando você ainda não sabe a música"><i aria-hidden="true">🎧</i><span>Voz guia</span></button>
         <button class="acao" id="treinar" aria-haspopup="dialog" title="Deixar mais devagar ou repetir um pedaço"><i aria-hidden="true">🐢</i><span>Treinar</span><small id="treinar-estado" hidden></small></button>
         <a class="acao" id="seja" href="#" hidden title="Escolha um membro: a voz dele some nas partes que ele canta sozinho, e quem canta é você"><i aria-hidden="true">⭐</i><span>Ser um membro</span></a>
         <button class="acao" id="estranho" title="A letra não acompanhou a voz? Toca na hora e eu marco esse ponto"><i aria-hidden="true">🚩</i><span>Fora do tempo</span></button>
@@ -154,7 +154,7 @@
     <a class="opt" id="cover-mais" href="#"><i aria-hidden="true">🎤</i><span><b>Gravar meu cover</b><small>Grava só a sua voz, ou com a câmera, ou manda um vídeo: eu junto tudo com o karaokê, num vídeo seu.</small></span></a>
     <a class="opt" id="ir-ajustes" href="#"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>Consertar a letra (toda adiantada ou atrasada, uma frase, as palavras), quem canta cada parte, o tema.</small></span></a>
     <a class="opt" id="ir-jogo-mais" href="#" hidden><i aria-hidden="true">🎮</i><span><b>Adivinha quem canta</b><small>Um jogo: você toca na foto de quem está cantando. Assim a música aprende quem canta cada parte, e o Ser um membro fica liberado.</small></span></a>
-    <a class="opt" id="ir-grupo" href="#"><i aria-hidden="true">👥</i><span><b>O grupo</b><small>As fotos, as cores e a sua bias (o seu membro favorito).</small></span></a>
+    <a class="opt" id="ir-grupo" href="#" hidden><i aria-hidden="true">👥</i><span><b>O grupo</b><small>As fotos, as cores e a sua bias (o seu membro favorito).</small></span></a>
     <button class="opt" id="rever-tour"><i aria-hidden="true">❓</i><span><b>Como funciona</b><small>Mostra de novo o que cada botão faz.</small></span></button>
   </div></div>
   <section class="end" id="fim" hidden>
@@ -203,19 +203,20 @@
     const cancaoDados = fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const cancao = cancaoDados.then((s) => {
       if (!s) return;
-      // "Ser um membro": liberado em música que sabe quem canta cada parte; sem isso, apagado, e o toque explica o caminho
-      // (o jogo, se o grupo tem os membros aqui; senão, outra música do grupo). No vídeo de membro, não aparece
-      $("seja").hidden = !!seja; $("fim-seja").hidden = !(s.members?.length && !seja);
-      $("ir-grupo").href = `/grupo?nome=${encodeURIComponent(s.artist)}`;
-      if (!s.members?.length && !seja) {
-        $("seja").classList.add("apagado"); $("seja").removeAttribute("href"); $("seja").setAttribute("role", "button");
-        fetch(`/api/grupos/${grupoSlug(s.artist)}`, { cache: "no-store" }).then((r) => {
-          if (r.ok) { $("sem-membros-ir").href = $("ir-jogo-mais").href = `/jogo?musica=${enc}`; $("ir-jogo-mais").hidden = false; return; }
-          $("sem-membros-ir").href = `/?q=${encodeURIComponent(s.artist)}#buscar`;
-          $("sem-membros-ir").innerHTML = `<i aria-hidden="true">🔍</i><span><b>Pedir outra do ${s.artist.replace(/[<>&"]/g, "")}</b><small>Eu ainda não conheço os membros desse grupo. Quando você pedir outra música dele, eu aprendo quem são.</small></span>`;
-        }).catch(() => {});
+      // "Ser um membro" e o grupo (13/11/2026): só em música de grupo que eu conheço. Com quem canta cada parte, liberado;
+      // de um grupo conhecido sem isso na música, apagado, e o toque leva ao jogo que descobre; de quem não é grupo
+      // conhecido (cantor solo, banda com um vocalista, fora do K-pop), não aparece: o karaokê já é cantar no lugar
+      // (antes, convidava a "pedir outra música do grupo", o que nunca traz membros para quem não é grupo)
+      $("seja").hidden = true; $("fim-seja").hidden = !(s.members?.length && !seja);
+      if (s.members?.length && !seja) $("seja").hidden = false;
+      fetch(`/api/grupos/${grupoSlug(s.artist)}`, { cache: "no-store" }).then((r) => {
+        if (!r.ok) return;
+        $("ir-grupo").href = `/grupo?nome=${encodeURIComponent(s.artist)}`; $("ir-grupo").hidden = false;
+        $("ir-jogo-mais").href = $("sem-membros-ir").href = `/jogo?musica=${enc}`; $("ir-jogo-mais").hidden = false;
+        if (s.members?.length || seja) return;
+        $("seja").hidden = false; $("seja").classList.add("apagado"); $("seja").removeAttribute("href"); $("seja").setAttribute("role", "button");
         $("seja").addEventListener("click", async (e) => { e.preventDefault(); e.stopPropagation(); await ui; folhas.semMembros.abrir(); });
-      }
+      }).catch(() => {});
       $("titulo").textContent = `${s.title} · ${s.artist}`;
       import("/salvar.js").then(({ nomeDoArquivo }) => (nome = nomeDoArquivo(s.title, s.artist)));
       $("fimtexto").textContent = `Chegou no fim de ${s.title}! 🎤`;
@@ -425,7 +426,7 @@
       try { localStorage.setItem("vozGuia", guia ? "1" : "0"); } catch {}
       v.src = arquivo(guia);
       v.addEventListener("loadedmetadata", () => { v.currentTime = t; if (tocando) tocar(); }, { once: true });
-      avisar(guia ? "🎧 Voz guia ligada: a cantora canta baixinho junto com você" : "🎧 Voz guia desligada: agora só a música, quem canta é você 🎤");
+      avisar(guia ? "🎧 Voz guia ligada: a voz original canta baixinho junto com você" : "🎧 Voz guia desligada: agora só a música, quem canta é você 🎤");
       mostrar();
     });
     // o que está ligado no treino aparece no botão "Treinar" (a velocidade, ou o 🔁 do pedaço repetindo)
@@ -482,9 +483,9 @@
     // o tour da primeira vez (ui.js): com a música parada no começo, aponta cada botão e diz o que ele faz. Não trava a
     // tela: dar play tira o tour da frente (e ele volta numa próxima vez, até ela ver inteiro ou pular)
     const PASSOS = () => [
-      { alvo: $("guia"), texto: "🎧 Voz guia: liga a voz da cantora baixinho, para te ajudar quando você ainda não sabe a música." },
+      { alvo: $("guia"), texto: "🎧 Voz guia: liga a voz original baixinho, para te ajudar quando você ainda não sabe a música." },
       { alvo: $("treinar"), texto: "🐢 Treinar: deixa a música mais devagar ou repete um pedaço até você aprender." },
-      { id: "seja", alvo: $("seja"), texto: "⭐ Ser um membro: escolha um membro do grupo. A voz dele some nas partes que ele canta sozinho, e quem canta é você. Apagado = essa música ainda não sabe quem canta cada parte (toca pra ver como liberar)." },
+      { id: "seja", alvo: $("seja"), texto: "⭐ Ser um membro (nas músicas de grupo): escolha um membro. A voz dele some nas partes que ele canta sozinho, e quem canta é você. Apagado = essa música ainda não sabe quem canta cada parte (toca pra ver como liberar)." },
       { id: "fora", alvo: $("estranho"), texto: "🚩 Fora do tempo: a letra não acompanhou a voz? Toca na hora. Eu marco esse ponto, e você acerta agora ou depois, no 👀 conferir." },
       { alvo: $("mais"), texto: "⋯ Mais: salvar no celular, gravar o seu cover, o grupo e os ajustes da música." },
       { id: "somem", alvo: $("seek"), texto: "Enquanto você canta, os botões somem pra não tapar a letra. Toca na tela (no computador, passa o mouse aqui embaixo) pra eles voltarem." },

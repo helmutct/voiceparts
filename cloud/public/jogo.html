@@ -84,9 +84,8 @@
       $("titulo").textContent = `${J.song.title} · ${J.song.artist}`;
       J.perfil = await fetch(`/api/grupos/${grupoSlug(J.song.artist)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (!J.perfil) {
-        $("ajuda").textContent = `Eu ainda não conheço os membros do ${J.song.artist}. Quando você pedir outra música dele, eu aprendo quem são ✨`;
+        $("ajuda").textContent = "O jogo é pra música de grupo, quando eu conheço os membros. Pra cantor solo ou banda com um vocalista, não precisa: quem canta é sempre a mesma voz 🎤";
         $("tocar").hidden = $("terminei").hidden = true;
-        $("ir-seja").href = `/?q=${encodeURIComponent(J.song.artist)}#buscar`; $("ir-seja").innerHTML = `<i aria-hidden="true">🔍</i><span><b>Buscar outra do ${esc(J.song.artist)}</b><small>Uma música nova do grupo traz os membros.</small></span>`; $("ir-seja").hidden = false;
         return;
       }
       const foto = (m) => m.foto_nova ? `/files/${m.foto_nova}` : m.photo ? `/files/grupos/${m.photo}` : "";

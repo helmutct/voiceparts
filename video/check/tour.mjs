@@ -5,7 +5,8 @@
 // 2. cada botão diz o que faz (ícone com texto) e responde ao toque com uma frase do que mudou;
 // 3. "Treinar" abre a folha da velocidade e do repetir, com a explicação; "Mais" abre salvar, cover e ajustes, cada um
 //    com uma linha do que faz;
-// 4. "Ser um membro" aparece apagado em música que ainda não sabe quem canta cada parte, e o toque explica o caminho;
+// 4. "Ser um membro" só em música de grupo que o app conhece (13/11/2026: cantor solo, banda e grupo ainda sem os membros
+//    aqui não têm o ⭐, e nada convida a "pedir outra música");
 // 5. a tela de fim leva a todos os próximos passos, inclusive voltar ao Início.
 // Uso: node check/tour.mjs <url> <slug com membros> <slug sem membros>
 import { readdirSync, statSync } from "node:fs";
@@ -95,12 +96,10 @@ for (const [nome, tela] of [["celular", { width: 390, height: 844, deviceScaleFa
   check(!(await page.evaluate(() => document.getElementById("v").paused)) && !(await visivel(page, "#tour")), `${nome}: com o tour aberto, o play toca, e o tour sai da frente`);
   await page.close();
 
-  // 4. sem membros: "Ser um membro" apagado, e o toque explica como liberar (13/11/2026: antes ele sumia)
+  // 4. de quem não é grupo conhecido: sem o ⭐, e o "Mais" sem o grupo
   page = await abrir(ctx2, tela, SEM);
-  await page.evaluate(() => { const t = document.getElementById("tour"); if (t) t.hidden = true; document.querySelector(".tour-alvo")?.classList.remove("tour-alvo"); });
-  check(await page.$eval("#seja", (s) => s.classList.contains("apagado")).catch(() => false), `${nome}: música sem membros mostra "Ser um membro" apagado`);
-  await toque(page, "#seja"); await wait(500);
-  check((await texto(page, "#folha-sem-membros")).includes("quem canta cada parte"), `${nome}: o toque no apagado explica como liberar: "${(await texto(page, "#folha-sem-membros")).slice(0, 90)}"`);
+  await wait(1500);
+  check(!(await visivel(page, "#seja")) && !(await visivel(page, "#ir-grupo")), `${nome}: música de quem não é grupo conhecido não mostra "Ser um membro" nem "O grupo"`);
   await page.close();
 }
 await browser.close();

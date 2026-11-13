@@ -65,11 +65,9 @@
       if (!S.song.members?.length) {
         $("ajuda").textContent = perfil
           ? "Para ser um membro, primeiro a música precisa saber quem canta cada parte. Descobre no jogo: ouve a música e toca na foto de quem está cantando. Leva o tempo da música ✨"
-          : `Eu ainda não conheço os membros do ${S.song.artist}. Quando você pedir outra música dele, eu aprendo quem são. Aí dá pra ser um membro ✨`;
-        // sem os membros do grupo: o caminho é pedir outra música do grupo (antes, um beco sem saída)
-        $("ir-jogo").href = perfil ? `/jogo?musica=${encodeURIComponent(slug)}` : `/?q=${encodeURIComponent(S.song.artist)}#buscar`;
-        if (!perfil) $("ir-jogo").textContent = `🔍 Buscar outra do ${S.song.artist}`;
-        $("ir-jogo").hidden = false;
+          : "Ser um membro funciona em música de grupo, quando eu sei quem canta cada parte. Pra cantor solo ou banda com um vocalista, o karaokê normal já é cantar no lugar dele 🎤";
+        // 13/11/2026: de quem não é grupo conhecido, nada de "pedir outra música": não traz membros
+        if (perfil) { $("ir-jogo").href = `/jogo?musica=${encodeURIComponent(slug)}`; $("ir-jogo").hidden = false; }
         return;
       }
       S.bias = perfil?.bias ?? null;
