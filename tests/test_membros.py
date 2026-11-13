@@ -75,3 +75,12 @@ def test_musica_em_ingles_usa_o_bloco_cantado(monkeypatch):
     monkeypatch.setattr(membros, "post_content", lambda p: post)
     r = membros.import_post(1)
     assert [_quem(l) for l in r["linhas"]] == [[("Me and my girlies", "Karina", False)], [("Party", "todos", False)]]
+
+
+def test_cor_sem_legenda_nao_vira_cantor():
+    """13/11/2026: o post antigo da TWICE tem as cores mas não a legenda: todo trecho vinha como quem = "?", e a música
+    ficava com "?" cantando todas as frases. Cor sem nome é "não sei quem canta": a frase fica sem cantor"""
+    imp = {"legenda": {}, "linhas": [{"trechos": [{"texto": "say yeah", "quem": ["?"]}]}, {"trechos": [{"texto": "say yes", "quem": ["?"]}]}]}
+    lines = [{"text": "Say yeah"}, {"text": "Say yes"}]
+    r = membros.attach(lines, imp)
+    assert r["com_cantor"] == 0 and not any("singers" in l for l in lines)

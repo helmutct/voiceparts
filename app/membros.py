@@ -218,6 +218,10 @@ def attach(lines: list[dict], imp: dict, profile: dict | None = None) -> dict:
     post = []   # (palavra comparável, ids)
     for l in imp["linhas"]:
         for t in l["trechos"]:
+            # cor sem nome na legenda ("?"): não sei quem canta; a palavra fica sem cantor (13/11/2026: o post antigo da
+            # TWICE, só com cores, punha "?" cantando a música inteira)
+            if all(q == "?" for q in t["quem"]):
+                continue
             ids = _ids(t["quem"], profile)
             post += [(key(w), ids) for w in re.split(r"[\s\-‐]+", t["texto"]) if key(w)]
     # casar por pedaços: "Ooh-ooh-ooh" é uma palavra na letra e três no post
