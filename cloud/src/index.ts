@@ -137,6 +137,19 @@ async function marcarFrase(env: Env, slug: string, frase: number, marcar: boolea
   else await env.DB.prepare("update musicas set situacao = 'pronta' where slug = ? and situacao = 'quase pronta'").bind(slug).run();
 }
 
+// 12/11/2026: cada aviso no celular grava o próprio texto e o próprio link (antes, o celular perguntava "o que mudou
+// por último" e adivinhava). Com o texto gravado, dá para avisar coisas diferentes: música pronta, vídeo de membro,
+// cover montado e "não deu certo"
+async function avisarCom(env: Env, aviso: { titulo: string; corpo: string; url: string }) {
+  // (sem a tabela ainda, migração 0016 não aplicada: o aviso sai do mesmo jeito, com o texto do jeito antigo)
+  await env.DB.prepare("insert into avisos_enviados (titulo, corpo, url, criado) values (?, ?, ?, ?)").bind(aviso.titulo, aviso.corpo, aviso.url, now()).run()
+    .catch((e) => console.error("avisos_enviados:", e));
+  if (!env.VAPID_PUBLIC || !env.VAPID_PRIVATE_JWK) return null;
+  const r = await avisar(env.DB, env.VAPID_PUBLIC, env.VAPID_PRIVATE_JWK);
+  if (r.falhas.length) console.error("aviso:", r.falhas.join(" | "));
+  return r;
+}
+
 async function signal(env: Env): Promise<void> {
   await env.DB.prepare("insert into pc (id, ultimo_sinal) values (1, ?) on conflict(id) do update set ultimo_sinal = excluded.ultimo_sinal")
     .bind(now()).run();
@@ -205,6 +218,11 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     if (!cover && !erro) return bad("sem cover e sem erro");
     if (cover && !cover.startsWith("gravacoes/")) return bad("cover fora das gravações");
     const r = await env.DB.prepare("update gravacoes set montada = ?, cover = ?, erro = ? where id = ?").bind(now(), cover, erro, Number(montada[1])).run();
+    // 12/11/2026: o cover montado (ou que não deu) avisa o celular; antes, só aparecia com a tela do Gravar aberta
+    const g = await env.DB.prepare("select g.slug, m.titulo from gravacoes g left join musicas m on m.slug = g.slug where g.id = ?").bind(Number(montada[1])).first<{ slug: string; titulo: string | null }>();
+    if (r.meta.changes && g) await avisarCom(env, cover
+      ? { titulo: `🎬 Seu cover de ${g.titulo ?? g.slug} ficou pronto!`, corpo: "Toca pra ver e salvar no celular", url: `/gravar?musica=${encodeURIComponent(g.slug)}` }
+      : { titulo: `Não deu pra montar o seu cover de ${g.titulo ?? g.slug} 😢`, corpo: "Toca pra gravar de novo", url: `/gravar?musica=${encodeURIComponent(g.slug)}` });
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
   }
   // 8.1: a limpeza semanal da nuvem: os vídeos das músicas salvas na galeria, enviados há mais de `dias` (30) e salvos
@@ -284,13 +302,19 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
         .bind(new Date(Date.now() + b.tentar_em_s * 1000).toISOString(), Number(m[1])).run();
     }
     await signal(env);
-    // 12/11/2026: o vídeo do "Seja um membro" ficou pronto: avisa os celulares, como uma música nova (antes, ela só
-    // descobria voltando à tela do membro)
-    if (r.meta.changes && estado === "pronta" && env.VAPID_PUBLIC && env.VAPID_PRIVATE_JWK) {
-      const p = await env.DB.prepare("select tipo from pedidos where id = ?").bind(Number(m[1])).first<{ tipo: string | null }>();
-      if (p?.tipo?.startsWith("seja:")) {
-        const avisos = await avisar(env.DB, env.VAPID_PUBLIC, env.VAPID_PRIVATE_JWK);
-        if (avisos.falhas.length) console.error("aviso:", avisos.falhas.join(" | "));
+    // 12/11/2026: o vídeo do "Ser um membro" ficou pronto, ou um pedido não deu certo: avisa os celulares (antes, ela só
+    // descobria voltando à tela do membro, ou abrindo o Início)
+    if (r.meta.changes && ["pronta", "não dá", "erro"].includes(estado)) {
+      const p = await env.DB.prepare("select tipo, titulo, artista, slug from pedidos where id = ?").bind(Number(m[1]))
+        .first<{ tipo: string | null; titulo: string; artista: string; slug: string | null }>();
+      if (p && estado === "pronta" && p.tipo?.startsWith("seja:") && p.slug) {
+        const id = p.tipo.slice(5);
+        const song = await (await env.FILES.get(`musicas/${p.slug}/song.json`))?.json<{ members?: { id: string; name: string }[] }>().catch(() => null);
+        const membro = song?.members?.find((x) => x.id === id)?.name ?? id;
+        await avisarCom(env, { titulo: `⭐ Seu vídeo como ${membro} ficou pronto!`, corpo: `${p.titulo} · toca pra cantar as partes de ${membro}`,
+          url: `/video?musica=${encodeURIComponent(p.slug)}&v=seja-${encodeURIComponent(id)}` });
+      } else if (p && estado !== "pronta" && !["ajuste", "refazer"].includes(p.tipo ?? "")) {
+        await avisarCom(env, { titulo: `Não deu certo 😢 ${p.titulo}`, corpo: "Toca pra ver o motivo e o que dá pra fazer", url: "/" });
       }
     }
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
@@ -318,11 +342,7 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
       situacao = excluded.situacao, atualizada = excluded.atualizada, capa = coalesce(excluded.capa, musicas.capa), limpa = null`)
       .bind(slug, titulo, artista, itunes, situacao, now(), capa).run();
     // 2.18: ficou pronta: avisa os celulares inscritos
-    let avisos = null;
-    if (env.VAPID_PUBLIC && env.VAPID_PRIVATE_JWK) {
-      avisos = await avisar(env.DB, env.VAPID_PUBLIC, env.VAPID_PRIVATE_JWK);
-      if (avisos.falhas.length) console.error("aviso:", avisos.falhas.join(" | "));
-    }
+    const avisos = await avisarCom(env, { titulo: `${titulo} ficou pronta! 🎤`, corpo: `${artista} · toca pra cantar`, url: `/video?musica=${encodeURIComponent(slug)}` });
     return Response.json({ ok: true, avisos });
   }
   return notFound();
@@ -347,6 +367,8 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     return Response.json({ ok: true });
   }
   if (path === "/api/avisos/ultimo" && request.method === "GET") {
+    const a = await env.DB.prepare("select titulo, corpo, url, id from avisos_enviados order by id desc limit 1").first<{ titulo: string; corpo: string; url: string; id: number }>().catch(() => null);
+    if (a) return Response.json({ aviso: a }, { headers: { "Cache-Control": "no-store" } });
     const m = await env.DB.prepare("select slug, titulo, artista, atualizada from musicas order by atualizada desc limit 1").first<{ slug: string; titulo: string; artista: string; atualizada: string }>();
     // 12/11/2026: o que ficou pronto por último pode ser um vídeo de membro: o aviso diz qual, e abre esse vídeo
     const s = await env.DB.prepare(`select p.slug, p.tipo, p.atualizado, m.titulo, m.artista from pedidos p join musicas m on m.slug = p.slug

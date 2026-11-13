@@ -47,9 +47,15 @@
       <div class="chips" role="group" aria-label="Qual celular" style="margin:8px 0"><button class="chip" data-aparelho="iPhone" aria-pressed="true">iPhone</button><button class="chip" data-aparelho="Android" aria-pressed="false">Android</button></div>
       <div id="cel" style="display:flex;flex-direction:column;gap:14px"></div>
     </details>
+    <!-- 8.1: quanto da nuvem grátis está em uso (saiu do Início dela em 12/11/2026: é coisa do papai) -->
+    <p id="espaco" class="muted" hidden></p>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <script>
+    fetch("/api/espaco", { cache: "no-store" }).then((r) => r.json()).then((d) => {
+      const gb = (x) => (x / 1024 ** 3).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+      const e = document.getElementById("espaco"); e.textContent = `☁️ ${gb(d.usado)} de ${gb(d.limite)} GB da nuvem em uso`; e.hidden = false;
+    }).catch(() => {});
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 2500); };

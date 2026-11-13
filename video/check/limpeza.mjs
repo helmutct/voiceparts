@@ -48,8 +48,12 @@ check(!existsSync(WAV), "o WAV do PC saiu (o original fica)");
 await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
 await page.waitForSelector(`.cover[data-slug="${SLUG}"]`, { timeout: 30000 });
 check(await page.$eval(`.cover[data-slug="${SLUG}"]`, (a) => a.hasAttribute("data-limpa") && a.innerText.includes("trazer de volta")), "a capa aparece apagadinha: \"💤 toca para trazer de volta\"");
+// (o espaço da nuvem fica na página do papai: em 12/11/2026 saiu do Início dela)
+await page.goto(`${BASE}/papai`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => !document.getElementById("espaco").hidden, { timeout: 30000 }).catch(() => {});
-check(/GB da nuvem em uso/.test(await page.$eval("#espaco", (e) => e.innerText)), `o espaço aparece: "${await page.$eval("#espaco", (e) => e.innerText)}"`);
+check(/GB da nuvem em uso/.test(await page.$eval("#espaco", (e) => e.innerText)), `o espaço aparece na /papai: "${await page.$eval("#espaco", (e) => e.innerText)}"`);
+await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
+await page.waitForSelector(`.cover[data-slug="${SLUG}"]`, { timeout: 30000 });
 await page.tap(`.cover[data-slug="${SLUG}"]`);
 await page.waitForFunction(() => !document.getElementById("toast").hidden, { timeout: 15000 }).catch(() => {});
 check((await page.$eval("#toast", (t) => t.innerText)).includes("preparar de novo") && page.url().endsWith("/"), `o toque não abre o player e avisa: "${await page.$eval("#toast", (t) => t.innerText)}"`);

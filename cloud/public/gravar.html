@@ -33,7 +33,7 @@
 
     <section class="card" id="inicio" style="gap:10px">
       <h3>🎧 Põe o fone e canta junto</h3>
-      <p class="muted">O karaokê toca no fone e eu gravo só a sua voz.</p>
+      <p class="muted">🎤 Só a voz: o karaokê toca no fone e eu gravo a sua voz, junto com a música. 🎥 Com a câmera: o vídeo é você cantando, com a letra embaixo. O computador monta o cover em uns 5 minutos.</p>
       <div class="two"><button class="btn" id="voz">🎤 Só a voz</button><button class="btn soft" id="camera">🎥 Com a câmera</button></div>
     </section>
     <section class="card" id="gravando" hidden style="gap:10px">
@@ -129,13 +129,24 @@
       $("lista").innerHTML = lista.map((g) => g.cover
         ? `<video controls playsinline preload="metadata" data-cover="${g.id}" src="/files/${esc(g.cover)}" style="width:100%;border-radius:14px;background:#000"></video>`
         : g.erro ? `<p class="muted" data-cover="${g.id}">Esse não deu para montar 😢 — grava de novo?</p>`
-        : `<p class="muted" data-cover="${g.id}">Montando o seu cover… ⏳ (fica pronto quando o computador estiver ligado)</p>`).join("");
+        : `<p class="muted" data-cover="${g.id}">Montando o seu cover… ⏳ Fica pronto em uns 5 minutos com o computador ligado, e eu te aviso.</p>`).join("");
       if (lista.some((g) => !g.cover && !g.erro)) covers.t = setTimeout(covers, 10000);
     }
     covers();
     $("enviar").addEventListener("click", () => G.blob && enviar(G.blob, G.tipo, G.inicio));
     $("arquivo").addEventListener("change", () => { const f = $("arquivo").files[0]; if (f) enviar(f, "video", null); $("arquivo").value = ""; });
   </script>
-  <script type="module" src="/ui.js"></script>
+  <script type="module">
+    // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
+    import { ajudaDaTela, faixaDeEstado } from "/ui.js";
+    const q = (s) => document.querySelector(s);
+    faixaDeEstado();
+    const tour = ajudaDaTela({ chave: "tourGravar", abrirAgora: false, passos: () => [
+      { alvo: q("#voz"), texto: "🎤 Só a voz: põe o fone, o karaokê toca nele, e eu gravo a sua voz. Depois junto com a música." },
+      { alvo: q("#camera"), texto: "🎥 Com a câmera: o vídeo é você cantando, com a letra embaixo." },
+      { alvo: q("label[for=arquivo]"), texto: "📤 Gravou com a câmera do celular? Manda o vídeo aqui." },
+    ] });
+    setTimeout(() => tour.abrir(), 2000);
+  </script>
 </body>
 </html>

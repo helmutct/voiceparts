@@ -34,7 +34,7 @@
 <body>
   <main class="app">
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
-      <div style="min-width:0"><div class="brand">Ajustar uma frase</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+      <div style="min-width:0"><div class="brand">Acertar o tempo de uma frase</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
     <section id="marcar" class="card" style="gap:14px">
       <h3>Toca uma vez em cada palavra</h3>
       <p class="muted">A frase toca devagar, sem parar. Toca junto com a voz, como num jogo de ritmo 🎮</p>
@@ -114,7 +114,7 @@
         o.frequency.value = 880; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
         o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.1);
       }
-      $("dica").textContent = "Primeiro, toca junto com os 4 bipes 🥁"; $("conta").textContent = "nos bipes";
+      $("dica").textContent = "Primeiro, 4 bipes 🥁: toca junto com eles. É pra eu saber o atraso do seu fone ou da tela"; $("conta").textContent = "nos bipes";
       setTimeout(() => {
         const a = atrasoDaCalibracao(E.toquesCal, E.bipes);
         if (a === null) { $("dica").textContent = "Vamos de novo: um toque em cada bipe 🥁"; return calibrar(); }
@@ -181,8 +181,11 @@
       const d = await r.json();
       if (!r.ok) throw new Error(d.erro || r.status);
       E.salvo = d;
-      toast(`Salvo! O vídeo novo fica pronto ${await quandoFica()} e troca sozinho no player`);
-      setTimeout(() => (location.href = `/video?musica=${encodeURIComponent(slug)}`), 1600);
+      // 12/11/2026: não volta sozinha (antes, voltava ao player em 1,6 s sem ela pedir): diz o que acontece e os caminhos
+      $("rever").innerHTML = `<h3>Salvo! ✨</h3><p class="muted">O vídeo novo fica pronto ${await quandoFica()} e troca sozinho no player. Até lá, você canta com o de antes.</p>
+        <a class="btn" href="/video?musica=${encodeURIComponent(slug)}">▶ Voltar a cantar</a>
+        <a class="opt" href="/ajustes?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">⏱️</i><span><b>Acertar outra frase</b><small>Nos Ajustes da música, em "Acertar o tempo de uma frase".</small></span></a>`;
+      $("rever").hidden = false; $("marcar").hidden = true;
     }
     $("pronto").addEventListener("click", () => {
       previa?.player()?.pause();
@@ -200,6 +203,16 @@
     const falhou = (e) => { console.warn("salvar:", e); toast(navigator.onLine ? "Não consegui salvar agora 😢 — tenta de novo" : "Sem internet 📶"); };
     window.ajustePronto = true;
   </script>
-  <script type="module" src="/ui.js"></script>
+  <script type="module">
+    // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
+    import { ajudaDaTela, faixaDeEstado } from "/ui.js";
+    const q = (s) => document.querySelector(s);
+    faixaDeEstado();
+    const tour = ajudaDaTela({ chave: "tourAcertar", abrirAgora: false, passos: () => [
+      { alvo: q("#palavras"), texto: "Essas são as palavras da frase. Você vai tocar uma vez em cada uma, no ritmo da voz, como num jogo de ritmo 🎮" },
+      { alvo: q("#comecar"), texto: "Primeiro, 4 bipes 🥁: toca junto com eles, pra eu saber o atraso do seu fone. Depois a frase toca devagar, sem parar: toca no botão grande a cada palavra." },
+    ] });
+    setTimeout(() => tour.abrir(), 2000);
+  </script>
 </body>
 </html>

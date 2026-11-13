@@ -21,17 +21,18 @@
     .nome { font-weight: 900; font-size: 19px; color: var(--c); min-width: 0; }
     .acoes { display: flex; gap: 8px; align-items: center; }
     .cor { width: 48px; height: 48px; border: 0; padding: 0; border-radius: 14px; background: none; cursor: pointer; }
-    .bias { width: 48px; height: 48px; border-radius: 14px; border: 2px solid var(--line, #3b305f); background: transparent; font-size: 24px; color: var(--muted); cursor: pointer; }
+    .bias { min-width: 48px; padding: 0 10px; font-weight: 900; font-size: 16px; height: 48px; border-radius: 14px; border: 2px solid var(--line, #3b305f); background: transparent; font-size: 24px; color: var(--muted); cursor: pointer; }
     .bias[aria-pressed="true"] { background: var(--gold); color: var(--ink); border-color: var(--gold); }
   </style>
 </head>
 <body>
   <main class="app">
-    <div class="top"><a class="back" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+    <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <div style="min-width:0"><div class="brand">O grupo</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
-    <p class="muted" id="nota">Toca na foto para trocar, na cor para mudar, e na ★ para marcar a sua bias. Os próximos vídeos do grupo saem assim.</p>
+    <p class="muted" id="nota">Toca na foto pra trocar, no quadrado colorido pra mudar a cor, e em ★ Bias pra marcar a sua bias. Os vídeos já prontos não mudam; os próximos do grupo saem assim.</p>
     <section class="card" style="gap:12px"><div id="membros"></div></section>
     <p class="muted" id="vazio" hidden>Esse grupo ainda não tem os membros. Eles chegam com a próxima música dele. ✨</p>
+    <a class="btn" id="cantar-grupo" href="/">🎤 Cantar as músicas do grupo</a>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <script>
@@ -54,7 +55,7 @@
           <div class="nome">${esc(m.name)}</div>
           <div class="acoes">
             <input class="cor" type="color" value="${esc(m.color)}" data-cor="${esc(m.id)}" aria-label="Cor de ${esc(m.name)}">
-            <button class="bias" data-bias="${esc(m.id)}" aria-pressed="${p.bias === m.id}" aria-label="${esc(m.name)} é a minha bias">★</button>
+            <button class="bias" data-bias="${esc(m.id)}" aria-pressed="${p.bias === m.id}" aria-label="${esc(m.name)} é a minha bias">★ Bias</button>
           </div>
         </div>`).join("");
     }
@@ -85,6 +86,19 @@
       if (!p) { $("vazio").hidden = false; $("nota").hidden = true; return; }
       G.perfil = p; desenhar();
     }).catch(() => toast("Sem internet 📶"));
+  </script>
+  <script type="module">
+    // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
+    import { ajudaDaTela, faixaDeEstado } from "/ui.js";
+    const q = (s) => document.querySelector(s);
+    faixaDeEstado();
+    const tour = ajudaDaTela({ chave: "tourGrupo", abrirAgora: false, passos: () => [
+      { alvo: q(".foto"), texto: "📸 Toca na foto pra trocar. Eu recorto no rosto." },
+      { alvo: q(".cor"), texto: "🎨 Toca no quadrado pra escolher a cor do membro: é a cor do nome dele no vídeo." },
+      { alvo: q(".bias"), texto: "★ Marca a sua bias: ela aparece em destaque, e vem primeiro no Ser um membro." },
+    ] });
+    setTimeout(() => tour.abrir(), 2000);
+    q("#cantar-grupo").href = `/?grupo=${encodeURIComponent(new URLSearchParams(location.search).get("nome") ?? "")}`;
   </script>
 </body>
 </html>

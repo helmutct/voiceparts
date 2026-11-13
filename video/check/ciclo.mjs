@@ -49,12 +49,12 @@ const pedido = (extra) => ({ id: 999001, slug: SLUG, titulo: musica.titulo, arti
 // 1. o player: o vídeo novo do ajuste a caminho, e a troca
 cena = () => ({ ...real, pc: { ligado: true }, pedidos: [pedido({ tipo: "ajuste" })] });
 let page = await abrir(`/video?musica=${SLUG}&v=karaoke`);
-await page.waitForFunction(() => !document.getElementById("faixa").hidden, { timeout: 10000 }).catch(() => {});
-let f = await texto(page, "#faixa");
+await page.waitForFunction(() => !document.getElementById("faixa-estado").hidden, { timeout: 10000 }).catch(() => {});
+let f = await texto(page, "#faixa-estado");
 check(/vídeo com o seu ajuste \(40%\): fica pronto em instantes/.test(f) && f.includes("o de antes"), `player, PC ligado: "${f}"`);
 cena = () => ({ ...real, pc: { ligado: false }, pedidos: [pedido({ tipo: "ajuste", estado: "esperando", progresso: null })] });
 await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await wait(1500);
-f = await texto(page, "#faixa");
+f = await texto(page, "#faixa-estado");
 check(f.includes("quando o computador ligar 💻"), `player, PC desligado: "${f}"`);
 await page.evaluate(() => { const v = document.getElementById("v"); v.currentTime = 30; });
 await wait(800);
@@ -62,7 +62,7 @@ cena = () => ({ ...real, pc: { ligado: true }, pedidos: [], musicas: real.musica
 await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 await page.waitForSelector("#trocar", { timeout: 10000 }).catch(() => {});
 const aviso = await texto(page, "#aviso");
-check(aviso.includes("ficou pronto") && (await texto(page, "#faixa")) === "", `pronto: a faixa sai e o aviso oferece a troca ("${aviso.replace(/\s+/g, " ")}")`);
+check(aviso.includes("ficou pronto") && (await texto(page, "#faixa-estado")) === "", `pronto: a faixa sai e o aviso oferece a troca ("${aviso.replace(/\s+/g, " ")}")`);
 await page.tap("#trocar").catch(() => fails.push("sem o botão Trocar agora"));
 await page.waitForFunction(() => document.getElementById("v").src.includes("?v=") && document.getElementById("v").readyState >= 1, { timeout: 20000 }).catch(() => {});
 await wait(800);

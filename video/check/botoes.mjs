@@ -56,18 +56,16 @@ const FRASES = { sem_oficial: "Essa ainda não tem versão oficial 😢", sem_le
     check(linha === frase, `${c}: "${linha}"`);
   }
   check((await page.$eval('[data-pedido="200"] span:not(.art)', (e) => e.innerText)) === FRASES.defeito, "erro do programa: a frase do defeito");
-  await page.$eval('[data-pedido="102"]', (e) => e.scrollIntoView({ inline: "center" }));
-  await page.tap('[data-pedido="102"]');
-  await page.waitForFunction(() => !document.getElementById("folha").hidden, { timeout: 5000 }).catch(() => {});
-  const folha = await page.$eval("#folha-conteudo", (f) => f.innerText.replace(/\s+/g, " "));
-  check(folha.includes("japonês") && folha.includes("Procurar outra") && folha.includes("Tirar da lista"), `a folha: ${folha.slice(0, 110)}…`);
-  await page.tap('[data-acao="procurar"]');
+  // (12/11/2026: o "não deu certo" é um cartão com o motivo e as saídas à vista, sem precisar tocar para ver)
+  const cartao = await page.$eval('[data-pedido="102"]', (f) => f.innerText.replace(/\s+/g, " "));
+  check(cartao.includes("japonês") && cartao.includes("Procurar outra") && cartao.includes("Tirar da lista"), `o cartão: ${cartao.slice(0, 110)}…`);
+  await page.$eval('[data-pedido="102"] [data-nd="procurar"]', (e) => e.scrollIntoView({ block: "center" }));
+  await page.tap('[data-pedido="102"] [data-nd="procurar"]');
   await page.waitForFunction(() => location.hash === "#buscar" && document.getElementById("q").value, { timeout: 5000 }).catch(() => {});
   check((await page.$eval("#q", (q) => q.value)) === "Grupo Teste japones", `"Procurar outra" abre a busca preenchida ("${await page.$eval("#q", (q) => q.value)}")`);
   await page.goto(BASE, { waitUntil: "networkidle2" });
-  await page.$eval('[data-pedido="100"]', (e) => e.scrollIntoView({ inline: "center" }));
-  await page.tap('[data-pedido="100"]'); await wait(300);
-  await page.tap('[data-acao="tirar"]'); await wait(800);
+  await page.$eval('[data-pedido="100"] [data-nd="tirar"]', (e) => e.scrollIntoView({ block: "center" }));
+  await page.tap('[data-pedido="100"] [data-nd="tirar"]'); await wait(800);
   check(tirados.includes("100"), "\"Tirar da lista\" pede à nuvem para tirar");
   await page.close();
 }

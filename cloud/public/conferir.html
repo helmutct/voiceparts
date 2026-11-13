@@ -99,7 +99,7 @@
       $("previa").hidden = q.tipo === "letra";
       if (q.tipo === "ab") {
         const l = C.song.lines[q.i];
-        $("pergunta").innerHTML = `<h3>Essa parte ficou certa?</h3><p class="muted">O trecho toca duas vezes: com a letra entrando em <b>A</b> e em <b>B</b>. Qual acompanhou a voz?</p>
+        $("pergunta").innerHTML = `<h3>A ou B: qual ficou no tempo?</h3><p class="muted">Vou tocar o mesmo pedaço duas vezes. Olha quando a letra acende: na <b>A</b> ou na <b>B</b>, ela acompanhou a voz?</p>
           <p style="font-weight:900">${esc(l.rom)}</p>
           <div class="two"><button class="btn" data-r="A">A ficou certo</button><button class="btn" data-r="B">B ficou certo</button></div>
           <div class="two"><button class="btn soft" data-r="ouvir">▶ Ouvir de novo</button><button class="btn soft" data-r="pular">Não sei</button></div>`;
@@ -134,7 +134,7 @@
         const m = C.song.lines[q.i]; delete m.duvidosa; delete m.alternativas; delete m.marcada; m.por_ela = true;
       } else if (r === "errado") {
         // fora do tempo nos dois jeitos: o "Ajustar uma frase" (2.26) conserta, depois desta conferência
-        C.arrumar = q.i;
+        (C.arrumar ||= []).push(q.i);
       } else if (r === "sim") delete C.song.confirmar_letra;
       else if (r === "nao") {
         // a letra é de outra música: o papai olha (aparece no histórico do PC, como o "Tá estranho")
@@ -162,7 +162,7 @@
       $("previa").hidden = true;
       const mudou = C.respostas.some((x) => ["A", "B", "certo", "sim"].includes(x.resposta)) || C.aprendidas > 0;
       let perguntas = C.perguntas.length - C.respostas.filter((x) => ["A", "B", "certo", "sim"].includes(x.resposta)).length;
-      const aprendi = C.aprendidas ? `<p class="muted">Pelo que você respondeu, resolvi mais ${C.aprendidas === 1 ? "1 partinha" : `${C.aprendidas} partinhas`} sozinha ✨ (dá pra desfazer nos Ajustes da música).</p>` : "";
+      const aprendi = C.aprendidas ? `<p class="muted">Pelo que você respondeu, resolvi mais ${C.aprendidas === 1 ? "1 partinha" : `${C.aprendidas} partinhas`} sozinha ✨ <a href="/ajustes?musica=${encodeURIComponent(slug)}">Desfazer nos Ajustes</a></p>` : "";
       if (mudou) {
         try {
           const r = await fetch(`/api/musicas/${encodeURIComponent(slug)}/song`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(C.song) });
@@ -173,7 +173,8 @@
       $("pergunta").innerHTML = perguntas === 0
         ? `<h3>Valeu! Ficou pronta 🎉</h3>${aprendi}<p class="muted">O vídeo novo fica pronto ${await quandoFica()}; até lá, o de antes continua valendo.</p>`
         : `<h3>Valeu! 🎉</h3>${aprendi}<p class="muted">Ainda ${perguntas === 1 ? "tem 1 partinha" : `tem ${perguntas} partinhas`} pra conferir, quando você quiser.</p>`;
-      if (C.arrumar !== undefined) $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${C.arrumar}">Arrumar a parte que ficou fora</a>`);
+      // 12/11/2026: todas as partes que ficaram fora, e não só a última, cada uma com o caminho para acertar
+      if (C.arrumar?.length) $("pergunta").insertAdjacentHTML("beforeend", `<h3>Ficaram fora do tempo:</h3>${C.arrumar.map((i) => `<a class="opt" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${i}"><i aria-hidden="true">⏱️</i><span><b>${esc(C.song.lines[i].rom)}</b><small>Acertar o tempo dessa frase: você toca no ritmo de cada palavra.</small></span></a>`).join("")}`);
       $("pergunta").insertAdjacentHTML("beforeend", `<a class="btn soft" id="cantar" href="/video?musica=${encodeURIComponent(slug)}">Cantar de novo</a>`);
       passos();
       // "Cantar assim mesmo": a versão simples (as frases duvidosas acendem inteiras), sem responder o resto
@@ -196,6 +197,17 @@
       mostrar();
     })();
   </script>
-  <script type="module" src="/ui.js"></script>
+  <script type="module">
+    // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
+    import { ajudaDaTela, faixaDeEstado } from "/ui.js";
+    const q = (s) => document.querySelector(s);
+    faixaDeEstado();
+    const tour = ajudaDaTela({ chave: "tourConferir", abrirAgora: false, passos: () => [
+      { alvo: q("#pergunta"), texto: "👀 Algumas partes eu não tenho certeza se ficaram no tempo. Você ouve e me diz se a letra acompanhou a voz. Leva 1 minutinho, e a música fica certinha." },
+      { alvo: q("#previa"), texto: "▶ Aqui a música toca com a letra. Quando a pergunta é A ou B, o mesmo pedaço toca duas vezes: olha quando a letra acende e escolhe a que acompanhou a voz." },
+      { alvo: q("#passos"), texto: "Cada risquinho é uma pergunta. Dá pra parar quando quiser: o que você respondeu fica guardado." },
+    ] });
+    setTimeout(() => tour.abrir(), 2500);
+  </script>
 </body>
 </html>

@@ -207,3 +207,19 @@ button.row { width: 100%; border: 0; text-align: left; font: inherit; }
 .tour-acoes .btn { width: auto; min-height: 44px; padding: 8px 20px; font-size: 16px; }
 .tour-pular { min-height: 44px; padding: 0 8px; border: 0; background: none; color: #6b6286; font-weight: 900; font-size: 16px; }
 .tour-alvo { position: relative; z-index: 2; border-radius: 18px; box-shadow: 0 0 0 3px var(--gold), 0 0 0 200vmax rgba(5, 3, 11, .62) !important; }
+
+/* 12/11/2026: as peças de toda tela. O aviso com o que dá para fazer agora (o mesmo em todas as telas) */
+.toast .aviso-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 12px; }
+.toast .aviso-acoes .btn { min-height: 46px; padding: 8px 12px; font-size: 16px; box-shadow: none; }
+.toast .aviso-acoes .btn.soft { background: #e9e3f7; color: var(--ink); }
+/* o "❓ Como funciona" no topo de cada tela */
+.ajuda-tela { flex: none; margin-left: auto; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: 20px; display: grid; place-items: center; }
+.ajuda-tela:hover { background: color-mix(in srgb, var(--surface-2) 70%, #fff 12%); }
+/* a faixa de estado: o que está sendo preparado, em qualquer tela; toque leva ao Início */
+.faixa-estado { display: block; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--text); font-weight: 800; font-size: 16px; line-height: 1.35; text-decoration: none; }
+/* a etiqueta de um sinal na capa (👀 conferir, 💤 guardada): o símbolo com o nome */
+.sinal { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 10px; border-radius: 999px; background: rgba(14, 11, 22, .78); backdrop-filter: blur(8px);
+  color: var(--text); font-weight: 900; font-size: 13px; text-decoration: none; }
+/* (a busca no topo encolhe para caber o "❓" ao lado: antes empurrava a página para o lado) */
+.top .search { min-width: 0; }

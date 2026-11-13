@@ -81,7 +81,12 @@
       J.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
       $("titulo").textContent = `${J.song.title} · ${J.song.artist}`;
       J.perfil = await fetch(`/api/grupos/${grupoSlug(J.song.artist)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      if (!J.perfil) { $("ajuda").textContent = "Esse grupo ainda não tem os membros. Eles chegam com a próxima música dele. ✨"; $("tocar").hidden = $("terminei").hidden = true; return; }
+      if (!J.perfil) {
+        $("ajuda").textContent = `Os membros do ${J.song.artist} chegam com a próxima música do grupo que você pedir ✨`;
+        $("tocar").hidden = $("terminei").hidden = true;
+        $("ir-seja").href = `/?q=${encodeURIComponent(J.song.artist)}#buscar`; $("ir-seja").innerHTML = `<i aria-hidden="true">🔍</i><span><b>Buscar outra do ${esc(J.song.artist)}</b><small>Uma música nova do grupo traz os membros.</small></span>`; $("ir-seja").hidden = false;
+        return;
+      }
       const foto = (m) => m.foto_nova ? `/files/${m.foto_nova}` : m.photo ? `/files/grupos/${m.photo}` : "";
       $("botoes").innerHTML = J.perfil.members.map((m) => `<button data-membro="${esc(m.id)}" style="--c:${esc(m.color)}">
         <i style="background-image:${foto(m) ? `url('${esc(foto(m))}')` : "none"}">${foto(m) ? "" : esc(m.name[0] ?? "")}</i>${esc(m.name)}</button>`).join("")
@@ -132,6 +137,17 @@
     });
     J.pronto = carregar();
   </script>
-  <script type="module" src="/ui.js"></script>
+  <script type="module">
+    // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
+    import { ajudaDaTela, faixaDeEstado } from "/ui.js";
+    const q = (s) => document.querySelector(s);
+    faixaDeEstado();
+    const tour = ajudaDaTela({ chave: "tourAdivinha", abrirAgora: false, passos: () => [
+      { alvo: q("#ajuda"), texto: "🎮 O jogo: a música toca, e a cada voz você toca na foto de quem está cantando. Assim a música aprende quem canta cada parte." },
+      { alvo: q("#tocar"), texto: "▶ Começa aqui. Dá pra pausar quando quiser." },
+      { alvo: q("#botoes"), texto: "As fotos dos membros, e ★ Todos quando o grupo canta junto. Errou? Toca de novo na certa." },
+    ] });
+    setTimeout(() => tour.abrir(), 2000);
+  </script>
 </body>
 </html>

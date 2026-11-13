@@ -52,7 +52,7 @@
           <b>${esc(m.name)}${m.id === S.bias ? "<small>★ sua bias</small>" : ""}</b>
           ${S.prontos[m.id] ? `<a class="btn" data-cantar href="/video?musica=${encodeURIComponent(slug)}&v=seja-${encodeURIComponent(m.id)}">▶ Cantar</a>`
             : S.fazendo.has(m.id) ? `<span class="muted" data-fazendo>Fazendo… ✨<br>uns 7 min</span>`
-            : `<button class="btn soft" data-fazer="${esc(m.id)}">Fazer o vídeo</button>`}
+            : `<button class="btn${m.id === (S.bias ?? ms[0]?.id) ? "" : " soft"}" data-fazer="${esc(m.id)}">Fazer o vídeo</button>`}
         </div>`).join("");
     }
     async function carregar() {
@@ -63,8 +63,11 @@
       if (!S.song.members?.length) {
         $("ajuda").textContent = perfil
           ? "Para ser um membro, primeiro a música precisa saber quem canta cada parte. Descobre no jogo: ouve a música e toca na foto de quem está cantando. Leva o tempo da música ✨"
-          : "Essa música ainda não sabe quem canta cada parte, e o grupo ainda não tem os membros aqui. Eles chegam com a próxima música do grupo ✨";
-        if (perfil) { $("ir-jogo").href = `/jogo?musica=${encodeURIComponent(slug)}`; $("ir-jogo").hidden = false; }
+          : `Os membros do ${S.song.artist} chegam com a próxima música do grupo que você pedir ✨ Aí dá pra ser um membro.`;
+        // sem os membros do grupo: o caminho é pedir outra música do grupo (antes, um beco sem saída)
+        $("ir-jogo").href = perfil ? `/jogo?musica=${encodeURIComponent(slug)}` : `/?q=${encodeURIComponent(S.song.artist)}#buscar`;
+        if (!perfil) $("ir-jogo").textContent = `🔍 Buscar outra do ${S.song.artist}`;
+        $("ir-jogo").hidden = false;
         return;
       }
       S.bias = perfil?.bias ?? null;
@@ -101,6 +104,16 @@
     });
     S.pronto = carregar();
   </script>
-  <script type="module" src="/ui.js"></script>
+  <script type="module">
+    // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
+    import { ajudaDaTela, faixaDeEstado } from "/ui.js";
+    const q = (s) => document.querySelector(s);
+    faixaDeEstado();
+    const tour = ajudaDaTela({ chave: "tourMembro", abrirAgora: false, passos: () => [
+      { alvo: q("#ajuda"), texto: "⭐ Ser um membro: você escolhe um membro, ele fica mudo nas partes dele, e quem canta é você, com ★ VOICEPARTS na tela." },
+      { alvo: q("#lista-membros") || q("#ir-jogo"), texto: "Toca em Fazer o vídeo. O computador do papai faz em uns 7 minutos e eu te aviso; aí aparece ▶ Cantar." },
+    ] });
+    setTimeout(() => tour.abrir(), 2000);
+  </script>
 </body>
 </html>

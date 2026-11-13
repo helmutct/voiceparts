@@ -43,6 +43,17 @@
     @media (min-width: 960px) { .destaque { grid-template-columns: 180px 1fr; gap: 28px; padding: 22px; } .destaque .art { width: 180px; } .destaque b { font-size: 34px; } }
     .rodape { display: flex; flex-wrap: wrap; gap: 6px 20px; padding-top: 8px; border-top: 1px solid var(--line); }
     .rodape p { font-size: 16px; padding-top: 12px; }
+    .marca-linha { display: flex; align-items: center; gap: 12px; }
+    .nota { font-size: 16px; margin-top: -6px; }
+    .nao-deu { display: flex; flex-direction: column; gap: 10px; }
+    .nao-deu .card { gap: 8px; }
+    .nao-deu .acoes-nd { display: flex; flex-wrap: wrap; gap: 8px; }
+    .nao-deu .acoes-nd .btn { width: auto; min-height: 44px; padding: 8px 16px; font-size: 16px; }
+    a.mini { text-decoration: none; }
+    .link { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 900; font-size: 16px; text-align: left; }
+    .aviso-versao { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); font-weight: 800; font-size: 16px; }
+    /* o 👀 na capa: um sinal com nome */
+    .cell .eye.sinal { top: 8px; left: 8px; width: auto; min-width: 0; height: 44px; padding: 0 14px; font-size: 16px; border-radius: 22px; }
     /* Buscar: a coluna de leitura */
     #buscar { max-width: 720px; }
   </style>
@@ -50,20 +61,27 @@
 <body>
   <main class="app larga" id="inicio">
     <header class="cabeca">
-      <div><div class="brand">VOICEPARTS ON STAGE</div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
+      <div><div class="marca-linha"><div class="brand">VOICEPARTS ON STAGE</div></div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
       <a class="search" href="#buscar" style="text-decoration:none"><span aria-hidden="true">🔍</span><span style="min-height:44px;display:flex;align-items:center">Buscar música ou colar link</span></a>
     </header>
     <a id="destaque" class="destaque" hidden></a>
-    <section id="preparando" class="secao" hidden><h2>Preparando</h2><div id="lista-pedidos" class="strip"></div></section>
-    <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2><a id="ver-grupo" class="ver-grupo" hidden>👥 Ver o grupo</a></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem nenhuma música aqui. Busque uma lá em cima ✨</p></section>
-    <footer class="rodape"><p id="pc" class="muted"></p><p id="espaco" class="muted" hidden></p></footer>
+    <!-- 12/11/2026: o que não deu certo fica separado, com o motivo e as saídas à vista (antes, um item apagadinho no
+         meio do "Preparando", e o motivo só aparecia tocando nele) -->
+    <section id="nao-deu" class="secao" hidden><h2>Não deu certo 😢</h2><div id="lista-nao-deu" class="nao-deu"></div></section>
+    <section id="preparando" class="secao" hidden><h2>Preparando</h2><p class="muted nota">O computador do papai está fazendo. Toca numa pra ver em que parte está.</p><div id="lista-pedidos" class="strip"></div></section>
+    <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2><a id="ver-grupo" class="ver-grupo" hidden>👥 Ver o grupo</a></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div>
+      <p id="legenda" class="muted nota" hidden></p><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem música aqui. Busca a primeira lá em cima: em uns 20 minutos ela fica pronta ✨</p></section>
+    <!-- 12/11/2026: os grupos (a tela do grupo era inalcançável com um grupo só) e os covers (só apareciam dentro do Gravar) -->
+    <section id="meus-grupos" class="secao" hidden><h2>Meus grupos</h2><p class="muted nota">Fotos, cores e a sua bias de cada grupo. Os próximos vídeos saem assim.</p><div id="lista-grupos" class="strip"></div></section>
+    <section id="meus-covers" class="secao" hidden><h2>Meus covers 🎬</h2><div id="lista-covers" class="strip"></div></section>
+    <footer class="rodape"><p id="pc" class="muted"></p><button id="ligar-avisos" class="link" hidden>🔔 Me avisa quando uma música ficar pronta</button></footer>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
   </main>
   <!-- 2.5: Buscar. A busca roda aqui no celular (busca.js), com o PC desligado também -->
   <main class="app" id="buscar" hidden>
-    <div class="top"><a class="back" href="#inicio" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
-      <label class="search" style="flex:1"><span aria-hidden="true">🔍</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Nome da música ou link" aria-label="Buscar música"></label></div>
-    <div id="resultados" style="display:flex;flex-direction:column;gap:12px"><p class="muted">Pode digitar o nome da música, do grupo, ou colar um link do YouTube.</p></div>
+    <div class="top"><a class="back" href="#inicio" aria-label="Voltar para as suas músicas" style="display:grid;place-items:center;text-decoration:none">‹</a>
+      <label class="search" style="flex:1"><span aria-hidden="true">🔍</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Música, grupo ou link" aria-label="Buscar música"></label></div>
+    <div id="resultados" style="display:flex;flex-direction:column;gap:12px"></div>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
   <div id="folha" class="scrim" hidden><div class="sheet" id="folha-conteudo" role="dialog" aria-modal="true"></div></div>
@@ -71,38 +89,12 @@
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     // cor da capa a partir do nome do grupo, até a capa de verdade chegar (2.5)
     const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-    // 2.12: nenhum termo técnico; PC desligado nunca é erro (o detalhe fica no PC e nos registros do Worker)
-    const OFF = "Fica pronta quando o computador ligar 💻";
-    // 2.23: o motivo de cada "não dá", em linguagem dela, e o que dá para fazer
-    const NAO_DA = {
-      sem_oficial: ["Essa ainda não tem versão oficial 😢", "Eu só uso a música oficial, a que saiu no álbum, pra letra ficar certinha. Quando ela sair, é só pedir de novo!"],
-      sem_letra: ["Não achei a letra dessa 😢", "Ninguém publicou a letra com o tempo de cada frase ainda. Dá pra tentar outra versão da música."],
-      japones: ["Ainda não sei cantar em japonês 😢", "Essa versão é cantada em japonês. Tenta procurar a versão em coreano!"],
-      letra_errada: ["A letra que achei não bate com a música 😢", "A única letra que achei é de outra versão. Dá pra tentar outra versão da música."],
-      defeito: ["Essa está difícil 😢 — já avisei o papai", "Deu um problema do meu lado. O papai vai olhar."],
-      outro: ["Essa ainda não deu certo 😢", "Dá pra procurar outra versão da música."],
-    };
-    // 2.6: o tempo que falta, pela fração da etapa e pelo total medido de cada tipo de pedido (09/11/2026, neste PC):
-    // música nova ~18 min (baixar, separar a voz, acertar o tempo, dois vídeos), refazer uma já baixada ~10, "Seja um membro" ~7
-    const total = (p) => (String(p.tipo || "").startsWith("seja:") ? 7 : ["ajuste", "refazer"].includes(p.tipo) ? 10 : 18);
-    const falta = (p) => `Ficando pronta… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
-    const ESTADO = {
-      // 2.21: uma tentativa que voltou para a fila (serviço fora do ar) continua "Ficando pronta" para ela
-      esperando: (pc, p) => (!pc ? OFF : p.tentativas ? falta(p) : "Já vai começar ✨"),
-      preparando: (pc, p) => (pc ? falta(p) : OFF),
-      // 2.23: cada "não dá" com a frase do motivo (o código vem do PC; nunca o texto técnico)
-      "não dá": (pc, p) => (NAO_DA[p.codigo] || NAO_DA.outro)[0],
-      "tentar depois": (pc, p) => (pc ? falta(p) : OFF),
-      erro: () => "Essa está difícil 😢 — já avisei o papai",
-    };
+    // 2.12: nenhum termo técnico; PC desligado nunca é erro. 12/11/2026: os textos de cada estado vêm do ui.js, para o
+    // Início, a faixa de estado das outras telas e o player dizerem igual
+    let UI = null;
+    const ui = import("/ui.js").then((m) => (UI = m));
     // sem internet (ou a nuvem não respondeu): a última lista fica na tela, com o aviso
     const semInternet = (sim) => { document.getElementById("offline").hidden = !sim; };
-    // 8.1: quanto da nuvem grátis está em uso (10 GB)
-    fetch("/api/espaco", { cache: "no-store" }).then((r) => r.json()).then((d) => {
-      const gb = (x) => (x / 1024 ** 3).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-      document.getElementById("espaco").textContent = `☁️ ${gb(d.usado)} de ${gb(d.limite)} GB da nuvem em uso`;
-      document.getElementById("espaco").hidden = false;
-    }).catch(() => {});
     async function carregar() {
       let dados;
       try {
@@ -115,6 +107,7 @@
         return false;
       }
       semInternet(false);
+      await ui;
       const { musicas, pedidos, pc } = dados;
       // 2.6: a que ficou pronta desde a última vez que ela viu entra com um brilho (também se o app estava fechado)
       const novas = new Set(musicas.map((m) => m.slug).filter((s) => vistas && !vistas.has(s)));
@@ -124,22 +117,28 @@
       MUSICAS = musicas; NOVAS = novas;
       desenharMusicas();
       document.getElementById("vazio").hidden = musicas.length > 0;
-      document.getElementById("preparando").hidden = !pedidos.length;
-      document.getElementById("lista-pedidos").innerHTML = pedidos.map((p) => {
-        const h = hue(p.artista), off = p.estado === "não dá" || p.estado === "erro";
-        // 2.20: um ajuste dela: o vídeo anterior continua valendo enquanto o PC refaz
-        const linha = (p.tipo === "ajuste" || p.tipo === "refazer") && !off ? (pc.ligado ? "Seu ajuste: fica pronto em instantes ✨" : OFF) : (ESTADO[p.estado] || (() => ""))(pc.ligado, p);
-        // 12/11/2026: o que está sendo feito: o vídeo de um membro diz qual ("⭐ Hanni em Cookie")
-        const membro = String(p.tipo || "").startsWith("seja:") ? p.tipo.slice(5).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) : null;
-        const nomeP = membro ? `⭐ ${membro} em ${p.titulo}` : p.titulo;
-        return `<button class="mini${off ? " off" : ""}" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
-          <b>${esc(nomeP)}</b><span>${esc(linha)}</span>
+      // o que está sendo feito, na faixa; o que não deu certo, em cartões com o motivo e as saídas à vista
+      const abertos = pedidos.filter((p) => UI.ABERTOS.includes(p.estado)), naoDeu = pedidos.filter((p) => !UI.ABERTOS.includes(p.estado));
+      document.getElementById("preparando").hidden = !abertos.length;
+      document.getElementById("lista-pedidos").innerHTML = abertos.map((p) => {
+        const h = hue(p.artista);
+        return `<button class="mini" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
+          <b>${esc(UI.nomeDoPedido(p))}</b><span>${esc(UI.linhaDoPedido(p, pc.ligado))}</span>
           ${p.estado === "preparando" && pc.ligado && p.progresso != null ? `<div class="bar" aria-hidden="true"><div style="width:${Math.max(3, Math.round(p.progresso * 100))}%"></div></div>` : ""}</button>`;
       }).join("");
-      document.getElementById("pc").textContent = pc.ligado ? "💻 Computador ligado" : "";
+      document.getElementById("nao-deu").hidden = !naoDeu.length;
+      document.getElementById("lista-nao-deu").innerHTML = naoDeu.map((p) => {
+        const [frase, porque] = p.estado === "erro" ? UI.NAO_DA.defeito : UI.NAO_DA[p.codigo] || UI.NAO_DA.outro, colar = ["sem_letra", "letra_errada"].includes(p.codigo);
+        return `<div class="card" data-pedido="${p.id}"><b>${esc(UI.nomeDoPedido(p))}</b><span class="frase">${esc(frase)}</span><p class="muted">${esc(porque)}</p>
+          <div class="acoes-nd">${colar ? `<button class="btn" data-nd="colar">📋 Colar a letra</button>` : ""}
+          <button class="btn ${colar ? "soft" : ""}" data-nd="procurar">🔍 Procurar outra versão</button><button class="btn soft" data-nd="tirar">Tirar da lista</button></div></div>`;
+      }).join("");
+      document.getElementById("pc").textContent = pc.ligado ? "💻 O computador do papai está ligado: as músicas ficam prontas agora" : "💻 O computador do papai está desligado: as músicas esperam ele ligar";
+      desenharExtras();
       return true;
     }
-    let vistas = null, PEDIDOS = new Map(), PC = false, MUSICAS = [], NOVAS = new Set(), FILTRO = "Todas";
+    // (?grupo=NewJeans: o Início já filtrado no grupo, vindo da tela do grupo)
+    let vistas = null, PEDIDOS = new Map(), PC = false, MUSICAS = [], NOVAS = new Set(), FILTRO = new URLSearchParams(location.search).get("grupo") || "Todas";
     // 2.11: as músicas dela, das cantadas por último primeiro (a ordem vem da nuvem), com filtro por grupo
     function desenharMusicas() {
       const grupos = [...new Set(MUSICAS.map((m) => m.artista))].sort((a, b) => a.localeCompare(b));
@@ -161,10 +160,14 @@
         // 8.1: a música limpa (os vídeos saíram da nuvem): aparece apagadinha, e o toque pede ao PC para refazer
         // (12/11/2026: a capa de verdade nunca aparecia: o style saía vazio, com uma aspa a mais)
         return `<div class="cell"><a class="cover${NOVAS.has(m.slug) ? " glow" : ""}${m.limpa ? " limpa" : ""}" data-slug="${esc(m.slug)}"${m.limpa ? " data-limpa" : ""} href="/video?musica=${encodeURIComponent(m.slug)}" style="${corDaCapa(m)}">
-          <i class="art" aria-hidden="true" style="${m.capa ? "background-image:var(--capa)" : ""}"></i><b>${esc(m.titulo)}</b><span>${esc(m.limpa ? "💤 toca para trazer de volta" : m.artista)}</span></a>
-          ${m.situacao === "quase pronta" ? `<a class="eye" href="/conferir?musica=${encodeURIComponent(m.slug)}" aria-label="Me ajuda a conferir ${esc(m.titulo)}">👀</a>` : ""}
-          <button class="more" data-mais="${esc(m.slug)}" aria-label="Mais opções de ${esc(m.titulo)}">⋯</button></div>`;
+          <i class="art" aria-hidden="true" style="${m.capa ? "background-image:var(--capa)" : ""}"></i><b>${esc(m.titulo)}</b><span>${esc(m.limpa ? "💤 guardada: toca pra trazer de volta" : m.artista)}</span></a>
+          ${temConferir(m) ? `<a class="eye sinal" href="/conferir?musica=${encodeURIComponent(m.slug)}" aria-label="Me ajuda a conferir ${esc(m.titulo)}">👀 conferir</a>` : ""}
+          <button class="more" data-mais="${esc(m.slug)}" data-universal aria-label="Mais opções de ${esc(m.titulo)}" title="Mais opções">⋯</button></div>`;
       }).join("");
+      // a legenda dos sinais que estão na tela
+      const leg = [MUSICAS.some(temConferir) && "👀 conferir = tem partes que eu não tenho certeza se ficaram no tempo",
+        MUSICAS.some((m) => m.limpa) && "💤 guardada = o vídeo saiu da nuvem pra economizar espaço; toca e ele volta", "⋯ = salvar no celular, o grupo, apagar"].filter(Boolean);
+      document.getElementById("legenda").textContent = leg.join(" · "); document.getElementById("legenda").hidden = !MUSICAS.length;
     }
     document.getElementById("grupos").addEventListener("click", (e) => {
       const b = e.target.closest("[data-grupo]");
@@ -173,6 +176,25 @@
       if (b) { FILTRO = b.dataset.grupo; desenharMusicas(); }
     });
     const verGrupo = (g) => `/grupo?nome=${encodeURIComponent(g)}`;
+    // a música tem partes para ela conferir (a situação "quase pronta", que ela nunca vê com esse nome)
+    const QUASE = ["quase", "pronta"].join(" ");
+    const temConferir = (m) => m.situacao === QUASE;
+    // os grupos dela (a capa da última música de cada um) e os covers prontos ou sendo montados
+    let COVERS = [];
+    async function desenharExtras() {
+      const grupos = [...new Map(MUSICAS.map((m) => [m.artista, m])).values()];
+      document.getElementById("meus-grupos").hidden = !grupos.length;
+      document.getElementById("lista-grupos").innerHTML = grupos.map((m) => `<a class="mini" href="${verGrupo(m.artista)}"><span class="art" aria-hidden="true" style="${corDaCapa(m)};background-image:var(--capa, linear-gradient(140deg, var(--c1), var(--c2)))"></span>
+        <b>${esc(m.artista)}</b><span>Fotos, cores e bias</span></a>`).join("");
+      try { COVERS = (await (await fetch("/api/gravacoes", { cache: "no-store" })).json()).gravacoes || []; } catch {}
+      const covers = COVERS.filter((g) => !g.erro).slice(0, 12);
+      document.getElementById("meus-covers").hidden = !covers.length;
+      document.getElementById("lista-covers").innerHTML = covers.map((g) => {
+        const m = MUSICAS.find((x) => x.slug === g.slug) || { titulo: g.slug, artista: "", slug: g.slug };
+        return `<a class="mini" href="/gravar?musica=${encodeURIComponent(g.slug)}"><span class="art" aria-hidden="true" style="${corDaCapa(m)};background-image:var(--capa, linear-gradient(140deg, var(--c1), var(--c2)))"></span>
+          <b>Cover de ${esc(m.titulo)}</b><span>${g.cover ? "🎬 Pronto: toca pra ver" : `⏳ Montando… fica pronto ${UI.quando(PC, 5)}`}</span></a>`;
+      }).join("");
+    }
     // as cores do grupo (enquanto a capa não chega) e a capa de verdade, como variáveis do CSS
     const corDaCapa = (m) => { const h = hue(m.artista); return `--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${m.capa ? `;--capa:url('${esc(m.capa.replace(/'/g, "%27"))}')` : ""}`; };
     // segurar uma capa (ou o "⋯"): Salvar vídeo e Apagar, com a confirmação na própria folha
@@ -188,8 +210,12 @@
       conteudo.innerHTML = confirmar
         ? `<h3>Apagar ${esc(m.titulo)}?</h3><p class="muted">Ela sai das suas músicas. Dá pra pedir de novo depois.</p>
            <button class="btn danger" data-acao="apagar-sim">Apagar</button><button class="btn soft" data-acao="fechar">Deixa</button>`
-        : `<h3>${esc(m.titulo)}</h3><button class="opt" data-acao="salvar" data-salvar>📲 Salvar vídeo</button>
-           <button class="opt danger" data-acao="apagar">🗑️ Apagar</button>`;
+        : `<div class="folha-topo"><h3>${esc(m.titulo)}</h3><button class="fechar" type="button" data-acao="fechar" aria-label="Fechar">✕</button></div>
+           <a class="opt" href="/video?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">▶</i><span><b>Cantar</b><small>Abre o karaokê dessa música.</small></span></a>
+           <button class="opt" data-acao="salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo para a galeria, para ver ou postar depois.</small></span></button>
+           ${temConferir(m) ? `<a class="opt" href="/conferir?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">👀</i><span><b>Me ajuda a conferir?</b><small>Tem partes que eu não tenho certeza se ficaram no tempo. Leva 1 minutinho.</small></span></a>` : ""}
+           <a class="opt" href="${verGrupo(m.artista)}"><i aria-hidden="true">👥</i><span><b>O grupo</b><small>Fotos, cores e a sua bias. Os próximos vídeos saem assim.</small></span></a>
+           <button class="opt danger" data-acao="apagar"><i aria-hidden="true">🗑️</i><span><b>Apagar</b><small>Ela sai das suas músicas. Dá pra pedir de novo depois.</small></span></button>`;
       folha.hidden = false; abertaEm = Date.now();
     }
     let segurando = 0, segurou = false;
@@ -222,13 +248,17 @@
     // pedido, na folha, e o "Agora não" fica guardado (o celular só deixa pedir a permissão a partir de um toque)
     const podeAvisar = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
     if (podeAvisar) navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("sw:", e));
-    async function perguntarAviso() {
-      if (!podeAvisar || Notification.permission !== "default") return;
-      try { if (localStorage.getItem("avisoPerguntado")) return; } catch {}
+    // 12/11/2026: perguntado no fim da apresentação da primeira vez (antes, só depois do primeiro pedido, e nunca mais);
+    // "🔔 Me avisa…" no rodapé pergunta de novo quando ela quiser
+    async function perguntarAviso(deNovo = false) {
+      if (!podeAvisar) return;
+      if (Notification.permission === "denied") return deNovo && toast("O aviso está bloqueado neste aparelho. Libera nas configurações do navegador, em Notificações 🔔");
+      if (Notification.permission !== "default" && !deNovo) return;
+      if (!deNovo) try { if (localStorage.getItem("avisoPerguntado")) return; } catch {}
       const { chave } = await (await fetch("/api/avisos/chave")).json().catch(() => ({}));
       if (!chave) return;
       conteudo.dataset.slug = ""; conteudo.dataset.chave = chave;
-      conteudo.innerHTML = `<h3>Quer que eu te avise quando ficar pronta? 🔔</h3><p class="muted">Aparece um aviso no celular, mesmo com o app fechado.</p>
+      conteudo.innerHTML = `<h3>Quer que eu te avise quando ficar pronta? 🔔</h3><p class="muted">Uma música nova leva uns 20 minutos. Quando ela ficar pronta (ou o vídeo de um membro, ou um cover), aparece um aviso no celular, mesmo com o app fechado.</p>
         <button class="btn" data-acao="aviso-sim">Sim, me avisa 🔔</button><button class="btn soft" data-acao="aviso-nao">Agora não</button>`;
       folha.hidden = false; abertaEm = Date.now();
     }
@@ -253,7 +283,7 @@
         const r = await fetch(`/api/pedidos/${conteudo.dataset.pedido}/colar`, { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ texto: document.getElementById("colar-texto").value }) }).then(async (x) => ({ ok: x.ok, ...(await x.json()) })).catch(() => ({}));
         if (!r.ok) return toast(r.erro ? "Cola a letra inteira, uma frase por linha 🙂" : "Não consegui agora 😢");
-        fechar(); toast("Valeu! Vou acertar o tempo da sua letra 🎤"); carregar(); return;
+        fechar(); toast(`Valeu! Vou acertar o tempo da sua letra 🎤 Fica pronta ${UI.quando(PC, 20)}`); carregar(); return;
       }
       if (nd === "procurar") { fechar(); location.hash = "#buscar"; $("q").value = conteudo.dataset.busca; procurar(conteudo.dataset.busca); return; }
       if (nd === "tirar") {
@@ -268,6 +298,7 @@
         if (aviso === "aviso-sim") {
           const ok = await inscrever(conteudo.dataset.chave).catch((err) => { console.warn("aviso:", err); return false; });
           toast(ok ? "Combinado! Te aviso 🔔" : "Não deu pra ligar o aviso 😢");
+          linhaAvisos();
         }
         return;
       }
@@ -281,7 +312,8 @@
         const { salvador, nomeDoArquivo } = await salvarPronto;
         let guia = false; try { guia = localStorage.getItem("vozGuia") === "1"; } catch {}
         const b = e.target.closest("[data-salvar]");
-        salvador({ rotulo: (t) => { b.textContent = t ?? "📲 Salvar vídeo"; if (t === null) fechar(); }, ocupado: (sim) => (b.disabled = sim), aviso: toast })
+        const normal = b.innerHTML;
+        salvador({ rotulo: (t) => { if (t == null) { b.innerHTML = normal; fechar(); } else b.textContent = t; }, ocupado: (sim) => (b.disabled = sim), aviso: toast })
           (`/files/musicas/${slug}/${guia ? "video-comvoz" : "video-karaoke"}.mp4`, nomeDoArquivo(m.titulo, m.artista));
         return;
       }
@@ -294,16 +326,24 @@
         } catch (err) { console.warn("apagar não deu:", err); fechar(); toast(navigator.onLine ? "Não consegui apagar agora 😢" : "Sem internet 📶"); }
       }
     });
+    // o "🔔 Me avisa…" do rodapé: só enquanto o aviso não está ligado
+    async function linhaAvisos() {
+      let ligado = false;
+      try { ligado = Notification.permission === "granted" && !!(await (await navigator.serviceWorker.ready).pushManager.getSubscription()); } catch {}
+      document.getElementById("ligar-avisos").hidden = !podeAvisar || ligado;
+    }
+    document.getElementById("ligar-avisos").addEventListener("click", () => perguntarAviso(true));
+    if (podeAvisar) linhaAvisos();
     try { const v = JSON.parse(localStorage.getItem("vistas")); if (Array.isArray(v)) vistas = new Set(v); } catch {}
-    carregar();
+    const primeiraCarga = carregar();
     setInterval(carregar, 20000);
     // 2.6: tocando na capinha, a etapa em linguagem dela
     document.getElementById("lista-pedidos").addEventListener("click", (e) => {
       const p = PEDIDOS.get(e.target.closest("[data-pedido]")?.dataset.pedido);
       if (!p) return;
-      // 2.23: um "não dá" (ou erro): o motivo e as saídas que funcionam hoje
-      if (p.estado === "não dá" || p.estado === "erro") {
-        const [frase, porque] = p.estado === "erro" ? NAO_DA.defeito : NAO_DA[p.codigo] || NAO_DA.outro;
+      // (os "não deu certo" estão nos cartões, com as saídas à vista; aqui só o que está sendo feito)
+      if (!UI.ABERTOS.includes(p.estado)) {
+        const [frase, porque] = p.estado === "erro" ? UI.NAO_DA.defeito : UI.NAO_DA[p.codigo] || UI.NAO_DA.outro;
         conteudo.dataset.slug = ""; conteudo.dataset.pedido = p.id; conteudo.dataset.busca = `${p.artista} ${p.titulo}`;
         conteudo.innerHTML = `<h3>${esc(frase)}</h3><p class="muted">${esc(porque)}</p>
           ${["sem_letra", "letra_errada"].includes(p.codigo) ? `<button class="btn" data-acao="colar">📋 Colar a letra</button>` : ""}
@@ -311,22 +351,64 @@
         folha.hidden = false; abertaEm = Date.now();
         return;
       }
-      const txt = p.estado === "preparando" && PC ? `${p.etapa || "Ficando pronta…"} ${Math.round((p.progresso || 0) * 100)}%`
-        : (ESTADO[p.estado] || (() => ""))(PC, p);
-      toast(`${p.titulo}: ${txt}`);
+      const txt = p.estado === "preparando" && PC ? `${p.etapa || "Ficando pronta…"} ${Math.round((p.progresso || 0) * 100)}%` : UI.linhaDoPedido(p, PC);
+      toast(`${UI.nomeDoPedido(p)}: ${txt}`);
+    });
+    // 2.23: o que não deu certo: as saídas, à vista no cartão
+    document.getElementById("lista-nao-deu").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-nd]"), p = PEDIDOS.get(e.target.closest("[data-pedido]")?.dataset.pedido);
+      if (!b || !p) return;
+      conteudo.dataset.slug = ""; conteudo.dataset.pedido = p.id; conteudo.dataset.busca = `${p.artista} ${p.titulo}`;
+      if (b.dataset.nd === "colar") {
+        conteudo.innerHTML = `<h3>Cole a letra aqui</h3><p class="muted">De qualquer lugar: uma frase por linha. Eu acerto o tempo com a música.</p>
+          <textarea id="colar-texto" rows="8" style="width:100%;min-height:160px;padding:12px;border-radius:16px;background:var(--ink);color:var(--text);border:1px solid var(--line);font:inherit;font-size:16px" aria-label="A letra"></textarea>
+          <button class="btn" data-acao="colar-ok">Usar esta letra</button>`;
+        folha.hidden = false; abertaEm = Date.now(); return;
+      }
+      if (b.dataset.nd === "procurar") { location.hash = "#buscar"; $("q").value = conteudo.dataset.busca; procurar(conteudo.dataset.busca); return; }
+      if (b.dataset.nd === "tirar") { await fetch(`/api/pedidos/${p.id}/tirar`, { method: "POST" }).catch(() => {}); toast(`${p.titulo} saiu da lista`); carregar(); }
     });
 
     // ---------- Buscar (2.5) ----------
     const $ = (id) => document.getElementById(id);
-    const AJUDA = `<p class="muted">Pode digitar o nome da música, do grupo, ou colar um link do YouTube.</p>`;
+    // 12/11/2026: começar sem saber o que digitar: os grupos dela (ou alguns conhecidos) para tocar e buscar
+    const AJUDA = () => {
+      const grupos = [...new Set(MUSICAS.map((m) => m.artista))].slice(0, 6), ex = grupos.length ? grupos : ["NewJeans", "aespa", "IVE", "LE SSERAFIM"];
+      return `<p class="muted">Digita o nome da música ou do grupo, ou cola um link do YouTube. A mais provável aparece em cima, com "É essa?".</p>
+        <h2>${grupos.length ? "Mais músicas dos seus grupos" : "Pra começar"}</h2><div class="chips" id="exemplos">${ex.map((g) => `<button class="chip" data-busca="${esc(g)}">🔍 ${esc(g)}</button>`).join("")}</div>
+        <button class="btn soft" data-colar>📋 Colar um link do YouTube</button>`;
+    };
     let busca = 0, timer = 0, ultimos = [];
     function tela() {
       const b = location.hash === "#buscar";
       $("inicio").hidden = b; $("buscar").hidden = !b;
-      if (b) setTimeout(() => $("q").focus(), 50); else carregar();
+      // (?q=ILLIT#buscar: a Buscar já buscando, vinda de "Buscar outra do grupo")
+      const pedido = new URLSearchParams(location.search).get("q");
+      if (b && pedido && !$("q").value) { $("q").value = pedido; procurar(pedido); }
+      if (b) { if (!$("q").value) $("resultados").innerHTML = AJUDA(); setTimeout(() => $("q").focus(), 50); setTimeout(() => tourBuscar?.abrir(), 700); }
+      else carregar();
     }
     addEventListener("hashchange", tela);
+    // os tours do Início (a apresentação da primeira vez, que termina perguntando do aviso) e da Buscar (ui.js)
+    var tourInicio = null, tourBuscar = null;
     tela();
+    ui.then((m) => {
+      tourInicio = m.ajudaDaTela({ chave: "tourInicio", onde: document.querySelector("#inicio .marca-linha"), abrirAgora: false,
+        aoTerminar: () => perguntarAviso().catch(() => {}), passos: () => [
+          { alvo: document.querySelector("#inicio h1"), texto: "🎤 Aqui você canta K-pop com a letra no tempo certo. Busca uma música, e ela vira karaokê, com a letra em coreano e a romanização." },
+          { alvo: document.querySelector("#inicio .cabeca .search"), texto: "🔍 Busca pelo nome da música ou do grupo, ou cola um link do YouTube." },
+          { alvo: $("pc"), texto: "💻 Quem prepara as músicas é o computador do papai. Uma música nova leva uns 20 minutos, e só anda com ele ligado. Enquanto isso, ela aparece em Preparando." },
+          { alvo: document.querySelector("#musicas .cell"), texto: "▶ Toca na capa pra cantar. No ⋯ tem salvar no celular, o grupo e apagar." },
+          { alvo: $("legenda"), texto: "Os sinais: 👀 conferir = tem partes pra você me ajudar a conferir · 💤 guardada = toca pra trazer de volta · ★ = sua bias · ⭐ = ser um membro." },
+          { alvo: $("meus-grupos"), texto: "👥 Seus grupos: troca as fotos e as cores dos membros, e marca a sua bias." },
+        ] });
+      tourBuscar = m.ajudaDaTela({ chave: "tourBuscar", onde: document.querySelector("#buscar .top"), abrirAgora: false, passos: () => [
+        { alvo: document.querySelector("#buscar .search"), texto: "🔍 Digita o nome da música ou do grupo, ou cola um link do YouTube. A mais provável aparece em cima, com “É essa?”." },
+        { alvo: $("exemplos"), texto: "Ou toca num grupo pra ver as músicas dele." },
+        { alvo: document.querySelector("#buscar .back"), texto: "‹ Volta para as suas músicas, no Início. O que você pedir aparece lá, em Preparando." },
+      ] });
+      if (location.hash === "#buscar") tourBuscar.abrir(); else primeiraCarga.then(() => tourInicio.abrir());
+    });
     function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200); }
     const capa = (r) => r.capa ? `background-image:url('${r.capa.replace(/'/g, "%27")}')` : `--c1:hsl(${hue(r.artista)} 70% 45%);--c2:hsl(${(hue(r.artista) + 60) % 360} 75% 60%)`;
     function botao(r) {
@@ -341,13 +423,14 @@
       $("resultados").innerHTML = !top
         ? `<div class="card"><h3>Não achei 😢</h3><p class="muted">Tenta só o nome da música. Se você tiver o link dela no YouTube, pode colar aqui.</p><button class="btn soft" data-colar>Colar o link da música</button></div>`
         : `<div class="big"><div class="art" style="${capa(top)}" aria-hidden="true"></div><div class="info"><span class="eyebrow">É essa?</span><h3>${esc(top.titulo)}</h3>
-            <p>${esc(top.artista)}${top.ano ? ` · ${top.ano}` : ""}${top.album ? ` · ${esc(top.album)}` : ""}</p>${botao(top)}</div></div>
+            <p>${esc(top.artista)}${top.ano ? ` · ${top.ano}` : ""}${top.album ? ` · ${esc(top.album)}` : ""}</p>
+            ${top.aviso && !top.ja_tem ? `<p class="aviso-versao">⚠️ ${esc(top.aviso)}. Dá pra pedir assim mesmo, ou procurar a outra versão.</p>` : ""}${botao(top)}</div></div>
           ${resto.length ? `<section style="display:flex;flex-direction:column;gap:8px"><h2>Outras opções</h2>${resto.map((r, i) => `<button class="row" data-escolher="${i + 1}">
-            <span class="art" style="${capa(r)}" aria-hidden="true"></span><div><b>${esc(r.titulo)}</b><span>${esc(r.artista)}${r.ano ? ` · ${r.ano}` : ""}</span></div><em>${etiqueta(r)}</em></button>`).join("")}</section>` : ""}`;
+            <span class="art" style="${capa(r)}" aria-hidden="true"></span><div><b>${esc(r.titulo)}</b><span>${esc(r.artista)}${r.ano ? ` · ${r.ano}` : ""}${r.aviso && !r.ja_tem ? " · ⚠️ pode não dar" : ""}</span></div><em>${etiqueta(r)}</em></button>`).join("")}</section>` : ""}`;
     }
     async function procurar(q) {
       const n = ++busca;
-      if (q.trim().length < 2) return ($("resultados").innerHTML = AJUDA);
+      if (q.trim().length < 2) return ($("resultados").innerHTML = AJUDA());
       $("resultados").innerHTML = `<p class="muted">Procurando… 🔍</p>`;
       try {
         const { buscar } = await import("/busca.js");
@@ -364,9 +447,17 @@
     $("q").addEventListener("input", (e) => { clearTimeout(timer); timer = setTimeout(() => procurar(e.target.value), 600); });
     $("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(timer); procurar(e.target.value); e.target.blur(); } });
     $("resultados").addEventListener("click", async (e) => {
-      const el = e.target.closest("[data-pedir],[data-escolher],[data-colar]");
+      const el = e.target.closest("[data-pedir],[data-escolher],[data-colar],[data-busca]");
       if (!el) return;
-      if (el.dataset.colar !== undefined) { $("q").value = ""; $("q").placeholder = "Cole aqui o link do YouTube"; $("q").focus(); return; }
+      if (el.dataset.busca) { $("q").value = el.dataset.busca; procurar(el.dataset.busca); return; }
+      // 12/11/2026: "Colar um link" cola de verdade (quando o navegador deixa ler o que ela copiou); senão, explica como
+      if (el.dataset.colar !== undefined) {
+        let t = "";
+        try { t = (await navigator.clipboard.readText()).trim(); } catch {}
+        if (/youtu\.?be/i.test(t)) { $("q").value = t; procurar(t); return; }
+        $("q").value = ""; $("q").placeholder = "Cola aqui o link (segura no campo → Colar)"; $("q").focus();
+        return toast(t ? "O que você copiou não é um link do YouTube. Copia o link do vídeo e cola aqui 🙂" : "Segura no campo de busca e escolhe Colar 📋");
+      }
       if (el.dataset.escolher) { const i = +el.dataset.escolher; mostrar([ultimos[i], ...ultimos.filter((_, k) => k !== i)]); scrollTo({ top: 0, behavior: "smooth" }); return; }
       const r = ultimos.find((x) => String(x.itunes_id) === el.dataset.pedir);
       el.disabled = true;
@@ -375,9 +466,9 @@
         const d = await resp.json();
         if (!resp.ok) throw new Error(d.erro || resp.status);
         if (d.ja_tem) { location.href = `/video?musica=${encodeURIComponent(d.ja_tem)}`; return; }
-        $("q").value = ""; $("resultados").innerHTML = AJUDA;
+        $("q").value = ""; $("resultados").innerHTML = AJUDA();
         location.hash = "";
-        toast("Pedido feito! Te aviso quando ficar pronta 🎤");
+        toast(`Pedido feito! 🎤 Fica pronta ${UI.quando(PC, 20)}. Até lá ela aparece em Preparando, aqui no Início.`);
         perguntarAviso().catch((err) => console.warn("aviso:", err));
       } catch (err) {
         console.warn("pedido não foi:", err);

@@ -40,6 +40,7 @@
     .ptop { display: flex; align-items: center; gap: 10px; }
     .ptop .back { background: rgba(255, 255, 255, .12); backdrop-filter: blur(12px); }
     .ptop .back:hover { background: rgba(255, 255, 255, .22); }
+    .ptop .ajuda-tela { width: 48px; height: 48px; background: rgba(255, 255, 255, .12); backdrop-filter: blur(12px); }
     .ptop .title { flex: 1; min-width: 0; text-align: center; font-weight: 900; font-size: 17px; color: var(--text); text-shadow: 0 1px 8px #000;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     /* embaixo: a linha do tempo (com o pause quando toca) e, abaixo, os botões em pílulas */
@@ -104,21 +105,16 @@
     .end p { color: var(--muted); font-weight: 800; font-size: 18px; }
     .end .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
     /* 2.12: o vídeo não abriu; uma frase dela, nunca o erro do navegador */
-    /* o aviso do que mudou: no alto, abaixo do título (no meio, cobria a letra), com os botões do que dá para fazer */
-    #aviso { position: fixed; z-index: 20; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); top: calc(max(12px, env(safe-area-inset-top)) + 64px);
-      max-width: 480px; margin: 0 auto; padding: 14px 16px; border-radius: 18px; background: rgba(26, 21, 38, .94); backdrop-filter: blur(12px); color: #f7f2ff;
-      font: 800 17px/1.4 "Nunito", "Segoe UI", system-ui, sans-serif; text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); animation: entra-aviso .25s var(--ease); }
-    @keyframes entra-aviso { from { opacity: 0; transform: translateY(-8px); } }
-    .aviso-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-    .aviso-acoes .btn { min-height: 48px; padding: 8px 12px; font-size: 16px; }
+    /* o aviso do que mudou: o mesmo das outras telas (.toast, em estilo.css), por cima do vídeo */
+    #aviso { z-index: 45; }
   </style>
 </head>
 <body>
   <video id="v" playsinline preload="auto"></video>
   <div class="refmenu" id="mini" aria-hidden="true"><span class="dica" id="dica" hidden></span><span class="puxador"></span><div class="linha"><i id="mini-prog"></i></div></div>
   <div class="layer" id="ctrls">
-    <div class="ptop"><a class="back" href="/" aria-label="Voltar para as suas músicas" title="Voltar para as suas músicas" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div><span class="ptop-lado" aria-hidden="true"></span></div>
-    <p class="faixa" id="faixa" role="status" hidden></p>
+    <div class="ptop"><a class="back" href="/" aria-label="Voltar para as suas músicas" title="Voltar para as suas músicas" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div></div>
+    <p class="faixa" id="faixa-estado" role="status" hidden></p>
     <div class="pbottom">
       <div class="tempo"><button class="pp" id="pp" aria-label="Pausar"></button><span id="agora">0:00</span>
         <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Pular para um ponto da música"><span id="total">0:00</span></div>
@@ -165,7 +161,7 @@
       <a class="opt" href="/"><i aria-hidden="true">🏠</i><span><b>Início</b><small>Voltar para as suas músicas.</small></span></a>
     </div>
   </section>
-  <p id="aviso" role="status" hidden></p>
+  <div id="aviso" class="toast" role="status" hidden></div>
   <script>
     const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
     const v = $("v"), aviso = $("aviso"), slug = q.get("musica");
@@ -340,24 +336,8 @@
     });
     v.addEventListener("ended", () => { $("fim").hidden = false; $("ctrls").classList.add("hide"); $("bigplay").hidden = true; });
     $("denovo").addEventListener("click", () => { $("fim").hidden = true; v.currentTime = 0; chegou = false; evento("de_novo", null, {}); tocar(); });
-    // um aviso só de cada vez (antes eram quatro, cada um com o seu prazo, e um apagava o outro antes da hora): a frase
-    // do que mudou e, se for o caso, o que dá para fazer agora. `acoes`: [{ texto, href } | { texto, id, fn }]
-    let avisoAte = 0;
-    function avisar(texto, { acoes = [], ms = 3200 } = {}) {
-      aviso.replaceChildren(Object.assign(document.createElement("span"), { textContent: texto }));
-      if (acoes.length) {
-        const fila = Object.assign(document.createElement("div"), { className: "aviso-acoes" });
-        for (const a of acoes) {
-          const b = document.createElement(a.href ? "a" : "button");
-          b.className = a.principal ? "btn" : "btn soft"; b.textContent = a.texto;
-          if (a.id) b.id = a.id;
-          if (a.href) b.href = a.href; else b.addEventListener("click", (e) => { e.stopPropagation(); a.fn?.(); aviso.hidden = true; });
-          fila.append(b);
-        }
-        aviso.append(fila);
-      }
-      aviso.hidden = false; clearTimeout(avisoAte); avisoAte = setTimeout(() => (aviso.hidden = true), ms);
-    }
+    // o aviso do que mudou (ui.js, o mesmo de todas as telas): um de cada vez, com o que dá para fazer agora
+    const avisar = (texto, op) => ui.then((m) => m.avisar(texto, op));
 
     // as folhas (ui.js): Treinar e Mais
     let folhas = null;
@@ -399,7 +379,7 @@
           $("conferir-texto").textContent = "Você marcou uma parte 🚩 Vamos ver se ela ficou no tempo? Leva 1 minutinho.";
           avisar(`Marquei a parte do ${mmss(instante)} 👀 Quer arrumar agora? Leva 1 minutinho: você toca no ritmo de cada palavra.`, { ms: 9000, acoes: [
             { texto: "Arrumar agora", id: "arrumar", href: `/ajustar?musica=${enc}&frase=${frase}`, principal: true },
-            { texto: "Continuar cantando", fn: () => setTimeout(() => avisar("Combinado! Ela fica guardada no 👀 Me ajuda a conferir, no fim da música e no Início.", { ms: 4500 }), 50) },
+            { texto: "Continuar cantando", fn: () => avisar("Combinado! Ela fica guardada no 👀 Me ajuda a conferir, no fim da música e no Início.", { ms: 4500 }) },
           ] });
         } else avisar(`Marquei a parte do ${mmss(instante)} 👀 Vou olhar essa parte.`);
       } catch (err) {
@@ -479,11 +459,12 @@
       { alvo: $("treinar"), texto: "🐢 Treinar: deixa a música mais devagar ou repete um pedaço até você aprender." },
       { alvo: $("seja"), texto: "⭐ Ser um membro: escolha um membro do grupo. Ele fica mudo nas partes dele, e quem canta é você." },
       { alvo: $("estranho"), texto: "🚩 Letra errada: viu a letra fora do tempo? Toca na hora. Eu marco esse ponto e você pode arrumar." },
-      { alvo: $("mais"), texto: "⋯ Mais: salvar o vídeo no celular, gravar o seu cover e os ajustes da música." },
+      { alvo: $("mais"), texto: "⋯ Mais: salvar no celular, gravar o seu cover, o grupo e os ajustes da música." },
     ];
     let tour = null;
     Promise.all([ui, cancao]).then(([m]) => {
-      tour = m.criarTour({ passos: PASSOS, chave: "tourPlayer" });
+      // o "❓" do topo e o tour (ui.js, o mesmo de todas as telas); aqui ele só abre sozinho com a música parada no começo
+      tour = m.ajudaDaTela({ chave: "tourPlayer", passos: PASSOS, onde: document.querySelector(".ptop"), abrirAgora: false });
       if (v.paused && $("fim").hidden) { mostrar(); tour.abrir(); }
     });
     v.addEventListener("play", () => tour?.interromper());
@@ -493,7 +474,7 @@
     // que o computador faz; até agora o player só continuava com o vídeo de antes, sem dizer nada. Agora uma faixa diz
     // que o novo está a caminho (e quando fica pronto, pelo computador ligado ou não), e, pronto, ela troca com um toque,
     // do mesmo ponto. O vídeo de membro pedido daqui também avisa quando fica pronto
-    const faixa = (t) => { $("faixa").textContent = t ?? ""; $("faixa").hidden = !t; };
+    const faixa = (t) => { $("faixa-estado").textContent = t ?? ""; $("faixa-estado").hidden = !t; };
     let atualizadaVista = null, membrosFazendo = new Set();
     function trocarVideo() {
       const t = v.currentTime, tocava = !v.paused;

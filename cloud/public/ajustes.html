@@ -39,7 +39,7 @@
     <button class="btn" id="tocar">▶ Tocar a música</button>
     <section class="card" style="gap:12px">
       <h3>A letra está fora do tempo?</h3>
-      <p class="muted">Toca a música aqui em cima e ajusta até a letra acender junto com a voz.</p>
+      <p class="muted">Adiantada = a letra acende antes da voz. Atrasada = acende depois. Toca a música aqui em cima e ajusta até a letra acender junto com a voz.</p>
       <div class="two">
         <button class="btn soft" data-mover="0.25">A letra está adiantada</button>
         <button class="btn soft" data-mover="-0.25">A letra está atrasada</button>
@@ -210,6 +210,18 @@
     window.ajustesProntos = carregar();
     temas();
   </script>
-  <script type="module" src="/ui.js"></script>
+  <script type="module">
+    // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
+    import { ajudaDaTela, faixaDeEstado } from "/ui.js";
+    const q = (s) => document.querySelector(s);
+    faixaDeEstado();
+    const tour = ajudaDaTela({ chave: "tourAjustes", abrirAgora: false, passos: () => [
+      { alvo: q("#previa"), texto: "Aqui é a prévia: o que você muda aparece na hora, antes do vídeo novo ficar pronto." },
+      { alvo: q("[data-mover]")?.closest(".card"), texto: "⏱️ A letra toda está antes ou depois da voz? Adiantada = a letra acende antes da voz. Atrasada = acende depois. Toca e escuta." },
+      { alvo: q("#temas")?.closest(".card"), texto: "🎨 O tema muda a cor e a letra dos vídeos. Vale para todas as músicas." },
+      { alvo: q(".ajustes-titulo"), texto: "Mais ajustes: quem canta cada parte, acertar uma frase, colar a letra certa e desfazer. Cada um diz o que faz." },
+    ] });
+    setTimeout(() => tour.abrir(), 2000);
+  </script>
 </body>
 </html>

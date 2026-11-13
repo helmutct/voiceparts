@@ -1,0 +1,42 @@
+// Conferência do vocabulário (12/11/2026): um nome para cada coisa, em todas as telas dela, nos avisos do celular e nas
+// peças comuns. Procura no que aparece para ela (o texto da página e os textos entre aspas do código, fora dos
+// comentários) os nomes antigos ou internos, que confundem: a mesma coisa com dois nomes, ou um termo de dentro do
+// sistema. Uso: node check/vocabulario.mjs
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const PUB = join(import.meta.dirname, "..", "..", "cloud", "public");
+// as telas dela (as do papai e as de teste ficam de fora), o aviso do celular e as peças comuns
+const ARQS = ["index.html", "video.html", "conferir.html", "ajustar.html", "ajustes.html", "seja.html", "jogo.html", "grupo.html", "gravar.html", "sw.js", "ui.js", "salvar.js"];
+// [proibido, o nome certo]
+const PROIBIDOS = [
+  [/Seja um membro/i, "Ser um membro"],
+  [/Tá estranho/i, "Letra errada"],
+  [/Salvar vídeo/i, "Salvar no celular"],
+  [/Salvar na galeria/i, "Salvar no celular"],
+  [/Ajustar uma frase/i, "Acertar o tempo de uma frase"],
+  [/quase pronta/i, "tem partes pra conferir"],
+  [/\bfila\b/i, "(palavra de sistema: diga o que acontece)"],
+];
+// o que aparece para ela. Textos entre aspas que são só códigos de estado (comparados no código, nunca mostrados) não contam
+const CODIGOS = new Set(['"quase pronta"', "'quase pronta'"]);
+const brancos = (m) => m.replace(/[^\n]/g, " ");
+function visivel(fonte, html) {
+  const s = fonte.replace(/<!--[\s\S]*?-->/g, brancos).replace(/\/\*[\s\S]*?\*\//g, brancos)
+    .replace(/(^|[^:"'`\\])(\/\/.*)$/gm, (m, p, c) => p + brancos(c));
+  const out = [];
+  for (const m of s.matchAll(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g)) if (!CODIGOS.has(m[0])) out.push([m.index, m[0]]);
+  if (html) {
+    const semScript = s.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, brancos);
+    for (const m of semScript.matchAll(/>([^<]+)</g)) out.push([m.index, m[1]]);
+  }
+  return out.map(([i, t]) => [s.slice(0, i).split("\n").length, t]);
+}
+let falhas = 0;
+for (const a of ARQS) {
+  for (const [linha, t] of visivel(readFileSync(join(PUB, a), "utf-8"), a.endsWith(".html"))) {
+    for (const [re, certo] of PROIBIDOS) if (re.test(t)) { falhas++; console.log(`FALHOU ${a}:${linha}: "${t.match(re)[0]}" → ${certo}`); }
+  }
+}
+console.log(falhas ? `\n${falhas} problema(s)` : "tudo certo");
+process.exit(falhas ? 1 : 0);
