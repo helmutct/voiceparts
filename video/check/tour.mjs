@@ -3,10 +3,9 @@
 // 1. na primeira vez, um tour curto aponta cada botão e diz o que ele faz; não trava a tela (o play funciona com ele
 //    aberto) e não volta depois de visto; dá para rever em "⋯ Mais" → "Como funciona";
 // 2. cada botão diz o que faz (ícone com texto) e responde ao toque com uma frase do que mudou;
-// 3. "Treinar" abre a folha da velocidade e do repetir, com a explicação; "Mais" abre salvar, cover e ajustes, cada um
-//    com uma linha do que faz;
-// 4. "Ser um membro" só em música de grupo que o app conhece (13/11/2026: cantor solo, banda e grupo ainda sem os membros
-//    aqui não têm o ⭐, e nada convida a "pedir outra música");
+// 3. (17/11/2026: o app simplificado) na barra, Voz guia, You & Me, Gravar e Mais; o "Mais" tem Treinar (a folha da
+//    velocidade e do repetir), Fora do tempo, salvar, ajustes e como funciona, cada um com uma linha do que faz;
+// 4. o "You & Me" só em música de grupo que o app conhece (cantor solo, banda e grupo sem quem canta cada parte: não);
 // 5. a tela de fim leva a todos os próximos passos, inclusive voltar ao Início.
 // Uso: node check/tour.mjs <url> <slug com membros> <slug sem membros>
 import { readdirSync, statSync } from "node:fs";
@@ -49,33 +48,35 @@ for (const [nome, tela] of [["celular", { width: 390, height: 844, deviceScaleFa
     await toque(page, "#tour-proximo"); await wait(300);
   }
   const ids = passos.map((p) => p.alvo);
-  check(["guia", "treinar", "seja", "estranho", "mais"].every((id) => ids.includes(id)), `${nome}: o tour aponta Voz guia, Treinar, Ser um membro, Fora do tempo e Mais (${ids.join(", ")})`);
+  check(["guia", "dueto", "gravar", "mais"].every((id) => ids.includes(id)), `${nome}: o tour aponta Voz guia, You & Me, Gravar e Mais (${ids.join(", ")})`);
   check(passos.every((p) => p.texto.length > 40), `${nome}: cada passo explica o botão numa frase (${passos.map((p) => p.texto.length).join(", ")} letras)`);
   await page.reload({ waitUntil: "domcontentloaded" }); await wait(3000);
   check(!(await visivel(page, "#tour")), `${nome}: visto uma vez, o tour não volta`);
 
   // 2. cada botão diz o que faz, e responde ao toque
-  check((await texto(page, "#guia")).includes("Voz guia") && (await texto(page, "#estranho")).includes("Fora do tempo") && (await texto(page, "#treinar")).includes("Treinar")
-    && (await texto(page, "#seja")).includes("membro"), `${nome}: os botões com ícone e texto: "${(await texto(page, ".acoes")).replace(/\s+/g, " ")}"`);
+  check((await texto(page, "#guia")).includes("Voz guia") && (await texto(page, "#dueto")).includes("You & Me") && (await texto(page, "#gravar")).includes("Gravar")
+    && (await texto(page, "#mais")).includes("Mais"), `${nome}: os botões com ícone e texto: "${(await texto(page, ".acoes")).replace(/\s+/g, " ")}"`);
+  check((await page.$eval("#gravar", (a) => a.getAttribute("href")).catch(() => "")) === `/gravar?musica=${COM}`
+    && (await page.$eval("#dueto", (a) => a.getAttribute("href")).catch(() => "")) === `/dueto?musica=${COM}`, `${nome}: Gravar e You & Me levam à música certa`);
   await toque(page, "#guia"); await wait(500);
   check((await texto(page, "#aviso")).includes("Voz guia ligada"), `${nome}: ligar a voz guia diz o que mudou: "${await texto(page, "#aviso")}"`);
 
-  // 3. as folhas
+  // 3. as folhas: o Treinar fica no Mais
+  await toque(page, "#mais"); await wait(400);
   await toque(page, "#treinar"); await wait(400);
   check(await visivel(page, "#folha-treinar"), `${nome}: "Treinar" abre a folha do treino`);
   const treinar = await texto(page, "#folha-treinar");
   check(/tom/i.test(treinar) && /repet/i.test(treinar), `${nome}: a folha explica a velocidade (o tom não muda) e o repetir`);
   await toque(page, '.vel [data-vel="0.75"]'); await wait(400);
-  check((await texto(page, "#aviso")).includes("75%") && (await texto(page, "#treinar")).includes("75%"), `${nome}: 75% avisa e aparece no botão "Treinar" ("${(await texto(page, "#treinar")).replace(/\s+/g, " ")}")`);
+  check((await texto(page, "#aviso")).includes("75%") && (await texto(page, "#mais")).includes("75%"), `${nome}: 75% avisa e aparece no botão "Mais" ("${(await texto(page, "#mais")).replace(/\s+/g, " ")}")`);
   await toque(page, "#folha-treinar .fechar"); await wait(400);
   check(!(await visivel(page, "#folha-treinar")), `${nome}: a folha fecha`);
   await toque(page, "#mais"); await wait(400);
   const mais = await texto(page, "#folha-mais");
   check(await visivel(page, "#folha-mais"), `${nome}: "⋯ Mais" abre a folha`);
-  check(["Salvar", "cover", "Ajustes", "Como funciona"].every((t) => mais.includes(t)) && (await page.$$eval("#folha-mais .opt small", (s) => s.length)) >= 4,
-    `${nome}: a folha "Mais" tem salvar, cover, ajustes e como funciona, cada um com o que faz`);
-  check((await page.$eval("#folha-mais a[href^='/gravar']", (a) => a.getAttribute("href")).catch(() => "")) === `/gravar?musica=${COM}`
-    && (await page.$eval("#folha-mais a[href^='/ajustes']", (a) => a.getAttribute("href")).catch(() => "")) === `/ajustes?musica=${COM}`, `${nome}: cover e ajustes levam à música certa`);
+  check(["Treinar", "Fora do tempo", "Salvar", "Ajustes", "Como funciona"].every((t) => mais.includes(t)) && (await page.$$eval("#folha-mais .opt small", (s) => s.length)) >= 5,
+    `${nome}: a folha "Mais" tem treinar, fora do tempo, salvar, ajustes e como funciona, cada um com o que faz`);
+  check((await page.$eval("#folha-mais a[href^='/ajustes']", (a) => a.getAttribute("href")).catch(() => "")) === `/ajustes?musica=${COM}`, `${nome}: os ajustes levam à música certa`);
   await toque(page, "#rever-tour"); await wait(500);
   check(await visivel(page, "#tour") && !(await visivel(page, "#folha-mais")), `${nome}: "Como funciona" mostra o tour de novo`);
   await toque(page, "#tour-pular"); await wait(300);
@@ -85,7 +86,7 @@ for (const [nome, tela] of [["celular", { width: 390, height: 844, deviceScaleFa
   await page.evaluate(() => { const v = document.getElementById("v"); v.currentTime = v.duration - 0.3; v.play(); });
   await page.waitForFunction(() => !document.getElementById("fim").hidden, { timeout: 15000 }).catch(() => {});
   const fim = await texto(page, "#fim");
-  check(["Cantar de novo", "Outra música", "Gravar meu cover", "Salvar", "membro"].every((t) => fim.includes(t)) && (await page.$("#fim a[href='/']")) !== null,
+  check(["Cantar de novo", "Outra música", "Gravar", "Salvar", "You & Me"].every((t) => fim.includes(t)) && (await page.$("#fim a[href='/']")) !== null,
     `${nome}: a tela de fim leva a todos os próximos passos, inclusive ao Início`);
   await page.close();
 
@@ -96,10 +97,10 @@ for (const [nome, tela] of [["celular", { width: 390, height: 844, deviceScaleFa
   check(!(await page.evaluate(() => document.getElementById("v").paused)) && !(await visivel(page, "#tour")), `${nome}: com o tour aberto, o play toca, e o tour sai da frente`);
   await page.close();
 
-  // 4. de quem não é grupo conhecido: sem o ⭐, e o "Mais" sem o grupo
+  // 4. de quem não é grupo conhecido: sem o You & Me, na barra e no fim
   page = await abrir(ctx2, tela, SEM);
   await wait(1500);
-  check(!(await visivel(page, "#seja")) && !(await visivel(page, "#ir-grupo")), `${nome}: música de quem não é grupo conhecido não mostra "Ser um membro" nem "O grupo"`);
+  check(!(await visivel(page, "#dueto")) && (await page.$eval("#fim-dueto", (e) => e.hidden)), `${nome}: música de quem não é grupo conhecido não mostra o "You & Me"`);
   await page.close();
 }
 await browser.close();

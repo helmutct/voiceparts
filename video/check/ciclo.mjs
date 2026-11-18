@@ -1,10 +1,10 @@
 // Conferência do ciclo entre as telas (12/11/2026), no app no ar, num Chrome sem janela em tamanho de celular. Nada
 // muda de verdade na nuvem: a lista de pedidos é trocada só dentro do navegador (um ajuste em andamento, o computador
-// desligado, um vídeo de membro sendo feito). Confere:
+// desligado, um You & Me sendo feito). Confere:
 // 1. o player diz que o vídeo novo do ajuste está a caminho (e quando fica pronto, pelo computador ligado ou não) e,
 //    pronto, oferece a troca, que continua do mesmo ponto;
-// 2. o Início diz o que está sendo feito ("⭐ Hanni em Cookie", "Seu ajuste");
-// 3. a tela do membro se atualiza sozinha e avisa quando o vídeo fica pronto;
+// 2. o Início diz o que está sendo feito ("💞 You & Me de Cookie", "Seu ajuste");
+// 3. a tela do You & Me se atualiza sozinha e avisa quando o vídeo fica pronto;
 // 4. o Voltar volta para onde ela estava;
 // 5. nos Ajustes, cada ajuste diz o que faz, e "Desfazer todos os meus ajustes" pergunta antes.
 // Uso: node check/ciclo.mjs <url> <slug com membros>
@@ -25,7 +25,7 @@ const texto = (page, sel) => page.$eval(sel, (e) => (e.closest("[hidden]") ? "" 
 const cookie = { name: "aos", value: process.env.APP_ACCESS_KEY, domain: new URL(BASE).hostname, secure: true, httpOnly: true };
 const real = await (await fetch(`${BASE}/api/musicas`, { headers: { Cookie: `aos=${process.env.APP_ACCESS_KEY}` } })).json();
 const song = await (await fetch(`${BASE}/files/musicas/${SLUG}/song.json`, { headers: { Cookie: `aos=${process.env.APP_ACCESS_KEY}` } })).json();
-const musica = real.musicas.find((m) => m.slug === SLUG), membro = song.members[1];
+const musica = real.musicas.find((m) => m.slug === SLUG), [A, Y] = song.members, PAR = `${A.id}_${Y.id}`;
 
 // a lista de pedidos trocada no navegador: `cena()` devolve o que a nuvem "diz" agora
 let cena = () => real;
@@ -36,7 +36,10 @@ async function abrir(caminho, { referer } = {}) {
   page.on("pageerror", (e) => fails.push(`erro na página: ${e.message}`));
   await page.setRequestInterception(true);
   page.on("request", (r) => {
-    if (new URL(r.url()).pathname === "/api/musicas" && r.method() === "GET") return r.respond({ status: 200, contentType: "application/json", body: JSON.stringify(cena()) });
+    if (new URL(r.url()).pathname === "/api/musicas" && r.method() === "GET") {
+      const c = cena();   // null: a internet piscou (a consulta falha)
+      return c ? r.respond({ status: 200, contentType: "application/json", body: JSON.stringify(c) }) : r.abort("failed");
+    }
     r.continue();
   });
   // (o tour da primeira vez já visto)
@@ -71,35 +74,42 @@ check(tr.src.includes("video-karaoke.mp4?v=") && Math.abs(tr.t - 30) < 1.5, `"Tr
 await page.close();
 
 // 2. o Início diz o que está sendo feito
-cena = () => ({ ...real, pc: { ligado: true }, pedidos: [pedido({ tipo: `seja:${membro.id}`, id: 999002 }), pedido({ tipo: "ajuste", id: 999003 })] });
+cena = () => ({ ...real, pc: { ligado: true }, pedidos: [pedido({ tipo: `dueto:${A.id}:${Y.id}`, id: 999002 }), pedido({ tipo: "ajuste", id: 999003 })] });
 page = await abrir("/");
 await page.waitForSelector('[data-pedido="999002"]', { timeout: 15000 }).catch(() => {});
 const m2 = await texto(page, '[data-pedido="999002"]'), a3 = await texto(page, '[data-pedido="999003"]');
-check(m2.includes(`⭐ ${membro.name} em ${musica.titulo}`), `Início, vídeo de membro: "${m2.replace(/\s+/g, " ")}"`);
+check(m2.includes(`💞 You & Me de ${musica.titulo}`), `Início, You & Me: "${m2.replace(/\s+/g, " ")}"`);
 check(a3.includes("Seu ajuste"), `Início, ajuste: "${a3.replace(/\s+/g, " ")}"`);
 await page.close();
 
-// 3. a tela do membro se atualiza sozinha e avisa quando fica pronto
-cena = () => ({ ...real, pc: { ligado: true }, pedidos: [pedido({ tipo: `seja:${membro.id}`, id: 999002, estado: "esperando", progresso: null })] });
-page = await abrir(`/seja?musica=${SLUG}`);
-await page.waitForSelector(`[data-membro="${membro.id}"] [data-fazendo]`, { timeout: 15000 }).catch(() => {});
-check(!!(await page.$(`[data-membro="${membro.id}"] [data-fazendo]`)), `membro: "${membro.name}" aparece "Fazendo…"`);
-check((await texto(page, "#ajuda")).includes("SUA VEZ"), "membro: a tela explica o que o vídeo tem (★ VOICEPARTS, SUA VEZ)");
-cena = () => ({ ...real, pc: { ligado: true }, pedidos: [] });
+// 3. a tela do You & Me se atualiza sozinha e avisa quando fica pronto
+cena = () => ({ ...real, pc: { ligado: true }, pedidos: [pedido({ tipo: `dueto:${A.id}:${Y.id}`, id: 999002, estado: "esperando", progresso: null })] });
+page = await abrir(`/dueto?musica=${SLUG}`);
+await page.waitForSelector(`[data-par="${PAR}"] [data-fazendo]`, { timeout: 15000 }).catch(() => {});
+check(!!(await page.$(`[data-par="${PAR}"] [data-fazendo]`)), `You & Me: o par ${A.name} e ${Y.name} aparece "Fazendo…"`);
+check(/VOICEPARTS/.test(await texto(page, "#ajuda")) && /YOU/.test(await texto(page, "#ajuda")), "You & Me: a tela explica o que o vídeo tem (VOICEPARTS e YOU)");
+// 17/11/2026: a internet pisca no meio da espera: a tela não pode achar que acabou (antes, avisava "não deu certo" e
+// parava de conferir, e o vídeo pronto nunca aparecia)
+const fazendo = cena; cena = () => null;
+await wait(12000);
+check(!!(await page.$(`[data-par="${PAR}"] [data-fazendo]`)) && !/não deu certo/.test(await texto(page, "#toast")), "You & Me: uma consulta que falha não vira \"não deu certo\", e o par continua \"Fazendo…\"");
+cena = fazendo; await wait(11000);
+cena = () => ({ ...real, pc: { ligado: true }, pedidos: [], musicas: real.musicas.map((m) => (m.slug === SLUG ? { ...m, duetos_prontos: [{ voiceparts: A.id, you: Y.id }] } : m)) });
 await page.waitForFunction(() => !document.getElementById("toast").hidden, { timeout: 15000 }).catch(() => {});
 const t3 = await texto(page, "#toast");
-check(t3.includes(membro.name) && /ficou pronto|não deu certo/.test(t3), `membro: sem recarregar, a tela avisa ("${t3}")`);
+check(t3.includes(A.name) && t3.includes(Y.name) && /ficou pronto/.test(t3), `You & Me: sem recarregar, a tela avisa ("${t3}")`);
+check(!!(await page.$(`[data-par="${PAR}"] a[data-cantar][href*="v=dueto-${PAR}"]`)), "You & Me: pronto, o par ganha ▶ Cantar");
 await page.close();
 
 // 4. o Voltar volta para onde ela estava
 page = await abrir("/");
 await page.waitForSelector(`a.cover[data-slug="${SLUG}"]`, { timeout: 15000 });
-await page.evaluate((s) => (location.href = `/seja?musica=${s}`), SLUG);
+await page.evaluate((s) => (location.href = `/dueto?musica=${s}`), SLUG);
 await page.waitForSelector("#voltar"); await wait(500);
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 check(new URL(page.url()).pathname === "/", `vindo do Início, o Voltar volta ao Início (${new URL(page.url()).pathname})`);
 await page.close();
-page = await abrir(`/seja?musica=${SLUG}`);
+page = await abrir(`/dueto?musica=${SLUG}`);
 await page.waitForSelector("#voltar"); await wait(500);
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 check(page.url().includes(`/video?musica=${SLUG}`), "aberto direto (um aviso, um link), o Voltar vai para o player da música");

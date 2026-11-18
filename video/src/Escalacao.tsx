@@ -9,10 +9,11 @@ import { legivel } from "./cores";
 import { cantando, cantandoAdlib, type Line } from "./timing";
 import type { Tema } from "./temas";
 
-export type Membro = { id: string; name: string; color: string; photo?: string };
+// sub: You & Me, o nome do membro embaixo de "VOICEPARTS" e "YOU"
+export type Membro = { id: string; name: string; color: string; photo?: string; sub?: string };
 
 export const TROCA_S = 0.18;
-const TOPO = 420, LARGURA = 830, VAO = 14, MAX = 116;
+const TOPO = 420, LARGURA = 830, VAO = 14, MAX = 116, MAX_DUPLA = 180;
 
 // o quanto cada membro está aceso em `t` (0 a 1): a fração do último TROCA_S em que ele cantava, o que dá a troca suave
 // a cor de cada membro como aparece no vídeo (3.5)
@@ -37,11 +38,12 @@ function tamanhoNome(nome: string, lado: number, T: Tema): number {
   return size;
 }
 
-export const Escalacao = ({ membros, lines, t, pasta, T, fundo }: { membros: Membro[]; lines: Line[]; t: number; pasta: string; T: Tema; fundo?: string }) => {
-  const lado = Math.min(MAX, Math.floor((LARGURA - VAO * (membros.length - 1)) / membros.length / 1.1));
+// dupla (You & Me): as duas fotos grandes, uma em cada ponta, e o aviso de vez no meio
+export const Escalacao = ({ membros, lines, t, pasta, T, fundo, dupla }: { membros: Membro[]; lines: Line[]; t: number; pasta: string; T: Tema; fundo?: string; dupla?: boolean }) => {
+  const lado = dupla ? MAX_DUPLA : Math.min(MAX, Math.floor((LARGURA - VAO * (membros.length - 1)) / membros.length / 1.1));
   const acesa = luz(lines, membros, t);
   return (
-    <div data-check="escalacao" style={{ position: "absolute", top: TOPO, left: 70, width: LARGURA, display: "flex", justifyContent: "center", gap: VAO }}>
+    <div data-check={dupla ? "dupla" : "escalacao"} style={{ position: "absolute", top: TOPO, left: 70, width: LARGURA, display: "flex", justifyContent: dupla ? "space-between" : "center", gap: VAO }}>
       {membros.map((m) => {
         const a = acesa[m.id], cor = legivel(m.color, fundo);
         return (
@@ -63,6 +65,7 @@ export const Escalacao = ({ membros, lines, t, pasta, T, fundo }: { membros: Mem
               fontSize: tamanhoNome(m.name, lado, T), letterSpacing: 1, color: a > 0.5 ? cor : T.texto, textShadow: "0 0 2px #000, 0 2px 8px rgba(0,0,0,.7)" }}>
               {m.name.toUpperCase()}
             </div>
+            {m.sub && <div data-check="sub" style={{ fontFamily: `"${T.rom.familia}", "Nunito"`, fontWeight: T.rom.peso, fontSize: 24, opacity: 0.8, textShadow: "0 0 2px #000, 0 2px 8px rgba(0,0,0,.7)" }}>{m.sub}</div>}
           </div>
         );
       })}

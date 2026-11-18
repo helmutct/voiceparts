@@ -8,7 +8,10 @@ O ponto difícil é o tempo: onde, na música, a gravação começa.
   junto entra no tempo das frases).
 Em ambos, o encontro grosso (~46 ms) é refinado pelo envelope de volume (10 ms, o da 1.8).
 
-uso: uv run python -m app.cover <pasta da música> <gravação> <tipo: microfone|camera|video> [inicio_s]
+You & Me (17/11/2026): gravada por cima do vídeo do dueto, o cover usa esse vídeo, e a voz dela some nas partes só da
+YOU (com o fade de 20 ms): quem recebe ouve só a música ali, e canta.
+
+uso: uv run python -m app.cover <pasta da música> <gravação> <tipo: microfone|camera|video> [inicio_s] [--dueto <voiceparts>_<you>]
      uv run python -m app.cover --teste <pasta da música> <pasta de saída>   (as gravações de teste da 7.2)
 """
 import json
@@ -19,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config, media_check, mv, separate
+from . import config, dueto, media_check, mv, separate
 
 # a voz dela: um pouco acima do instrumental, com um eco curto (as opções da tela)
 VOZ = 1.0
@@ -59,8 +62,9 @@ def offset(rec_audio: Path, ref_audio: Path, guess: float | None = None) -> tupl
 
 
 def build(folder: Path, pub: Path, rec: Path, tipo: str, inicio_s: float | None, out: Path,
-          voz: float = VOZ, eco: float = ECO, so_voz: bool = False) -> dict:
-    """monta o cover em `out`. `so_voz`: sem a janelinha da câmera (só o karaokê e a voz)"""
+          voz: float = VOZ, eco: float = ECO, so_voz: bool = False, par: tuple[str, str] | None = None) -> dict:
+    """monta o cover em `out`. `so_voz`: sem a janelinha da câmera (só o karaokê e a voz). `par`: o You & Me
+    (VOICEPARTS, YOU) por cima do qual ela gravou"""
     work = out.parent / (out.stem + ".trabalho"); work.mkdir(parents=True, exist_ok=True)
     try:
         audio = _wav(rec, work / "audio.wav")
@@ -75,8 +79,13 @@ def build(folder: Path, pub: Path, rec: Path, tipo: str, inicio_s: float | None,
             voice, leak = separate.separate(work)
             at, c = offset(leak, folder / "instrumental.flac")
         has_video = tipo in ("camera", "video") and not so_voz and _has_video(rec)
-        _mix(pub, folder, voice, rec if has_video else None, at, voz, eco, out, work)
-        return {"inicio_na_musica_s": at, "correlacao": c, "janelinha": has_video}
+        karaoke, mudo = None, []
+        if par:
+            song = json.loads((folder / "song.json").read_text(encoding="utf-8"))
+            karaoke = folder / f"video-dueto-{par[0]}_{par[1]}.mp4"
+            mudo = dueto.partes(song, dueto.lados(song, *par), dueto.YOU)
+        _mix(pub, folder, voice, rec if has_video else None, at, voz, eco, out, work, karaoke, mudo)
+        return {"inicio_na_musica_s": at, "correlacao": c, "janelinha": has_video, "partes_da_you": len(mudo)}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -87,17 +96,27 @@ def _has_video(path: Path) -> bool:
     return "video" in out
 
 
-def _mix(pub: Path, folder: Path, voice: Path, cam: Path | None, at: float, voz: float, eco: float, out: Path, work: Path):
-    """o vídeo do karaokê com o som trocado: o instrumental limpo e a voz dela no ponto `at` da música"""
-    karaoke = folder / "video-karaoke.mp4"
+def _mix(pub: Path, folder: Path, voice: Path, cam: Path | None, at: float, voz: float, eco: float, out: Path, work: Path,
+         karaoke: Path | None = None, mudo=()):
+    """o vídeo do karaokê (ou do dueto) com o som trocado: o instrumental limpo e a voz dela no ponto `at` da música;
+    nos trechos `mudo` (no tempo da música), a voz dela some"""
+    import soundfile as sf
+
+    karaoke = karaoke or folder / "video-karaoke.mp4"
     # a voz no tempo da música: começa `at` s depois do início (ou, antes do início, perde o pedaço que sobra)
     place = f"adelay={int(at * 1000)}:all=1" if at >= 0 else f"atrim=start={-at},asetpts=PTS-STARTPTS"
     echo = f",aecho=1:1:70|140:{eco:.2f}|{eco * 0.5:.2f}" if eco > 0 else ""
-    graph = (f"[1:a]aresample=44100,pan=stereo|c0=c0|c1=c0,highpass=f=80,volume={voz}{echo},{place}[v];"
-             f"[0:a]aresample=44100[i];[i][v]amix=inputs=2:normalize=0:duration=first[a]")
+    placed = work / "voz.wav"
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(voice), "-filter_complex",
+                    f"[0:a]aresample=44100,pan=stereo|c0=c0|c1=c0,highpass=f=80,volume={voz}{echo},{place}[v]", "-map", "[v]",
+                    "-c:a", "pcm_f32le", str(placed)], check=True)
+    if mudo:
+        v, sr = sf.read(placed, dtype="float32", always_2d=True)
+        sf.write(placed, v * dueto.ganho(len(v), sr, mudo)[:, None], sr, subtype="FLOAT")
     mixed = work / "mistura.wav"
-    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(pub / "instrumental.m4a"), "-i", str(voice),
-                    "-filter_complex", graph, "-map", "[a]", "-c:a", "pcm_f32le", str(mixed)], check=True)
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(pub / "instrumental.m4a"), "-i", str(placed),
+                    "-filter_complex", "[0:a]aresample=44100[i];[i][1:a]amix=inputs=2:normalize=0:duration=first[a]",
+                    "-map", "[a]", "-c:a", "pcm_f32le", str(mixed)], check=True)
     sound = work / "som.m4a"
     media_check.normalize(mixed, sound)
     if cam is None:
@@ -142,11 +161,15 @@ def main():
     if sys.argv[1] == "--teste":
         print(json.dumps(test_recordings(Path(sys.argv[2]), Path(sys.argv[3])), ensure_ascii=False))
         return
-    folder, rec, tipo = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
-    inicio = float(sys.argv[4]) if len(sys.argv) > 4 else None
+    args = sys.argv[1:]
+    par = None
+    if "--dueto" in args:
+        k = args.index("--dueto"); par = tuple(args[k + 1].split("_", 1)); del args[k:k + 2]
+    folder, rec, tipo = Path(args[0]), Path(args[1]), args[2]
+    inicio = float(args[3]) if len(args) > 3 else None
     pub = config.VIDEO / "public" / "musicas" / folder.name
     out = folder / "covers" / (rec.stem + "-cover.mp4"); out.parent.mkdir(exist_ok=True)
-    print(json.dumps(build(folder, pub, rec, tipo, inicio, out), ensure_ascii=False))
+    print(json.dumps(build(folder, pub, rec, tipo, inicio, out, par=par), ensure_ascii=False))
 
 
 if __name__ == "__main__":

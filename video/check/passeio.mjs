@@ -2,8 +2,8 @@
 // verdade, no app no ar. Nada muda na nuvem: o pedido, a marca e a lista de músicas são respondidos dentro do navegador.
 // Em cada tela nova, confere que ela entende onde está (o tour da primeira vez, ou o "❓") e que o próximo passo existe:
 // primeiro acesso → apresentação → o mapa do app → buscar → pedir → Preparando → ficou pronta → cantar → Fora do tempo
-// (e "Foi sem querer") → acertar a frase → voltar → Mais (cover, ajustes e o "Algo errado na letra?") → ser um membro →
-// conferir (sair pelo ‹ guarda as respostas) → volta ao Início.
+// pelo ⋯ Mais (e "Foi sem querer") → acertar a frase → voltar → Gravar → ajustes ("Algo errado na letra?") → You & Me
+// (escolher a dupla) → volta ao Início. (17/11/2026: o app simplificado; o conferir e o Ser um membro saíram)
 // Uso: node check/passeio.mjs <url> <slug com membros>   (FOTOS=<pasta> guarda uma foto de cada passo)
 import { mkdirSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -64,7 +64,8 @@ check((await texto("#pc")).includes("computador do papai"), `o Início diz o pap
 // o mapa do app: o "❓" do Início
 await page.tap("#inicio [data-ajuda]"); await wait(600);
 const mapa = await texto("#folha-mapa");
-check((mapa.match(/Quando usar/g) || []).length >= 12, `o "❓" abre o mapa do app, com quando usar cada coisa (${(mapa.match(/Quando usar/g) || []).length} recursos)`);
+check((mapa.match(/Quando usar/g) || []).length >= 4 && ["Karaokê", "You & Me", "Gravar e mandar", "Pedir uma música", "Algo errado?"].every((x) => mapa.includes(x)),
+  `o "❓" abre o mapa do app: os dois jeitos de cantar, gravar, pedir e o que fazer se algo der errado (${(mapa.match(/Quando usar/g) || []).length} com quando usar)`);
 await foto(page, "mapa");
 await page.tap("#folha-mapa .fechar"); await wait(400);
 
@@ -102,7 +103,8 @@ check(!(await page.evaluate(() => document.getElementById("v").paused)), "o play
 // 5. Fora do tempo: marcou sem querer, desfaz; marca de novo e acerta a frase
 const barra = async () => { if (await page.$eval("#ctrls", (c) => c.classList.contains("hide"))) { await page.tap("#v"); await wait(300); } };
 await barra();
-check((await texto("#estranho")).includes("Fora do tempo"), "o botão diz que é sobre o tempo: \"Fora do tempo\"");
+await page.tap("#mais"); await wait(600);
+check((await texto("#estranho")).includes("Fora do tempo"), "no ⋯ Mais, o botão diz que é sobre o tempo: \"Fora do tempo\"");
 await page.tap("#estranho");
 await page.waitForSelector("#arrumar", { timeout: 8000 }).catch(() => {});
 await foto(page, "fora-do-tempo");
@@ -110,7 +112,7 @@ check((await texto("#aviso")).startsWith("Marquei a parte"), "Fora do tempo: o a
 const semQuerer = await page.$$eval("#aviso button", (bs) => bs.findIndex((b) => b.textContent.includes("Foi sem querer")));
 if (semQuerer >= 0) { await (await page.$$("#aviso button"))[semQuerer].tap(); await wait(800); }
 check(desfeitas === 1 && (await texto("#aviso")).includes("desmarquei"), "\"Foi sem querer\" desfaz a marca");
-await barra(); await page.tap("#estranho");
+await barra(); await page.tap("#mais"); await wait(600); await page.tap("#estranho");
 await page.waitForSelector("#arrumar", { timeout: 8000 }).catch(() => {});
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#arrumar")]).catch(() => fails.push("sem o Arrumar agora"));
 await wait(1500);
@@ -120,15 +122,15 @@ await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), pa
 check(page.url().includes(`/video?musica=${SLUG}`), "o Voltar volta ao player");
 await wait(2000);
 
-// 6. Mais: o cover e os ajustes
-await page.tap("#mais"); await wait(500);
-await foto(page, "mais");
-await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#cover-mais")]);
+// 6. Gravar (na barra) e os ajustes (no Mais)
+await barra();
+await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#gravar")]);
 await wait(1500);
 await tourDaTela("Gravar");
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 await wait(2000);
-await page.tap("#mais"); await wait(500);
+await barra(); await page.tap("#mais"); await wait(500);
+await foto(page, "mais");
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#ir-ajustes")]);
 await page.waitForFunction(() => window.ajustes?.song, { timeout: 30000 }).catch(() => {});
 await wait(1000);
@@ -138,27 +140,24 @@ check(["toda chega antes ou depois", "Só uma frase", "palavras estão erradas"]
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 await wait(2000);
 
-// 7. ser um membro
-await page.tap("#seja").catch(async () => { await page.tap("#v"); await wait(300); await page.tap("#seja"); });
-await page.waitForFunction(() => location.pathname === "/seja", { timeout: 10000 }).catch(() => {});
+// 7. You & Me: escolher quem ela vai ser e quem é a YOU (sem pedir o vídeo)
+await barra();
+await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#dueto")]).catch(() => fails.push("sem o You & Me no player"));
+await page.waitForFunction(() => window.dueto?.song, { timeout: 15000 }).catch(() => {});
 await wait(1500);
-await tourDaTela("Ser um membro");
-check(await page.$("[data-fazer], [data-cantar], [data-fazendo]") !== null, "Ser um membro: os membros, cada um com o que fazer");
-await foto(page, "membro");
+await tourDaTela("You & Me");
+if ((await page.$$("#fotos-voiceparts .foto")).length >= 2) {
+  const voiceparts = await page.$$eval("#fotos-voiceparts .foto", (fs) => fs.findIndex((f) => f.getAttribute("aria-pressed") === "true"));
+  if (voiceparts < 0) { await (await page.$$("#fotos-voiceparts .foto"))[0].tap(); await wait(300); }
+  const livre = await page.$$eval("#fotos-you .foto", (fs) => fs.findIndex((f) => !f.disabled));
+  await (await page.$$("#fotos-you .foto"))[livre].tap(); await wait(300);
+  const dupla = await texto("#dupla");
+  check(/VOICEPARTS/.test(dupla) && /YOU/.test(dupla) && !(await page.$eval("#fazer", (b) => b.disabled)), `You & Me: escolhida a dupla, aparece "${dupla.replace(/\s+/g, " ")}" e o "Fazer o vídeo"`);
+  check(await page.$eval("#fotos-you .foto[disabled]", (f) => !!f).catch(() => false), "You & Me: quem ela é fica apagada na escolha da YOU (as duas são diferentes)");
+} else check(false, "You & Me: a tela não mostrou os membros");
+await foto(page, "you-and-me");
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 await wait(1500);
-
-// 8. o conferir: respondeu uma e saiu pelo ‹ — o que respondeu fica guardado
-await page.goto(`${BASE}/conferir?musica=${SLUG}`, { waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => document.querySelector("#pergunta [data-r]"), { timeout: 30000 }).catch(() => {});
-await tourDaTela("Conferir");
-const certo = await page.$("#pergunta [data-r='A'], #pergunta [data-r='certo'], #pergunta [data-r='sim']");
-if (certo) {
-  await certo.tap(); await wait(800);
-  await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => {}), page.tap("#voltar")]);
-  check(salvas === 1, `saindo do conferir pelo ‹, a resposta fica guardada (${salvas} salva)`);
-} else check(false, "o conferir não mostrou pergunta");
-await page.goto(`${BASE}/video?musica=${SLUG}`, { waitUntil: "domcontentloaded" }); await wait(2500);
 
 // 9. de volta ao Início
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap(".ptop .back")]);

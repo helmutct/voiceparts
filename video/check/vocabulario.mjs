@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 const PUB = join(import.meta.dirname, "..", "..", "cloud", "public");
 // as telas dela (as do papai e as de teste ficam de fora), o aviso do celular e as peças comuns
-const ARQS = ["index.html", "video.html", "conferir.html", "ajustar.html", "ajustes.html", "seja.html", "jogo.html", "grupo.html", "gravar.html", "sw.js", "ui.js", "salvar.js"];
+const ARQS = ["index.html", "video.html", "dueto.html", "ajustar.html", "ajustes.html", "grupo.html", "gravar.html", "sw.js", "ui.js", "salvar.js"];
 // [proibido, o nome certo]
 const PROIBIDOS = [
   [/Seja um membro/i, "Ser um membro"],
@@ -33,6 +33,13 @@ const PROIBIDOS = [
   [/karaokê de K-pop/i, "\"o seu karaokê: K-pop e outras músicas\""],
   [/outra música d(o grupo|ele)/i, "(pedir outra música não traz membros para quem não é grupo)"],
   [/recorto no rosto/i, "\"ajusto a foto em volta do rosto\""],
+  // 17/11/2026: o app simplificado: dois jeitos de cantar (Karaokê e You & Me); o que saiu não aparece mais
+  [/Ser um membro|Seja um membro/i, "You & Me (o modo de grupo agora é o dueto)"],
+  [/Adivinha quem canta/i, "(o jogo saiu: música sem quem canta cada parte é karaokê)"],
+  [/Me ajuda a conferir|👀 conferir/i, "(o conferir saiu: Fora do tempo e os Ajustes)"],
+  [/Tema dos vídeos|Escolher o tema/i, "(o tema saiu da tela: os vídeos ficam no Clássico)"],
+  [/Com a câmera|Enviar um vídeo/i, "Gravar (só a voz: o rosto dela não vai nos vídeos)"],
+  [/Gravar meu cover/i, "Gravar"],
 ];
 // o que aparece para ela. Textos entre aspas que são só códigos de estado (comparados no código, nunca mostrados) não contam
 const CODIGOS = new Set(['"quase pronta"', "'quase pronta'"]);

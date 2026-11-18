@@ -1,8 +1,9 @@
 // Conferência do "Gravar meu cover" (7.1): no Chrome sem janela, em tamanho de celular, no app no ar. O microfone é
 // falso e toca um tom de 440 Hz (um arquivo de áudio): gravar 4 s com o karaokê tocando, ouvir e enviar; a gravação
-// chega ao R2 com o tom dentro e o ponto do karaokê em que começou. Depois, "Enviar um vídeo" com um MP4 de teste: chega
-// igual, byte a byte. No fim, as gravações de teste são apagadas.
-// Uso: node check/gravar.mjs <url> <slug>   (CELULAR=android para o tamanho de Android)
+// chega ao R2 com o tom dentro e o ponto do karaokê em que começou. 17/11/2026: só a voz (sem câmera nem "enviar um
+// vídeo"); e por cima de um You & Me, a página toca o vídeo do dueto e a gravação leva o dueto no nome. No fim, as
+// gravações de teste são apagadas.
+// Uso: node check/gravar.mjs <url> <slug> [<dueto-voiceparts_you pronto>]   (CELULAR=android para o tamanho de Android)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -10,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import puppeteer from "puppeteer-core";
 
-const [BASE, SLUG] = process.argv.slice(2);
+const [BASE, SLUG, DUETO] = process.argv.slice(2);
 const dir = mkdtempSync(join(tmpdir(), "gravar-"));
 const TOM = join(dir, "tom.wav"), VIDEO = join(dir, "teste.mp4");
 execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=30", "-ar", "48000", TOM]);
@@ -62,13 +63,23 @@ let cruz = 0; for (let i = 1; i < x.length; i++) if ((x[i - 1] < 0) !== (x[i] < 
 const hz = cruz / 2 / (x.length / 8000), dur = x.length / 8000;
 check(Math.abs(hz - 440) < 15 && dur > 3, `no R2: ${dur.toFixed(1)} s de áudio, com o tom do microfone (${hz.toFixed(0)} Hz)`);
 
-// enviar um vídeo feito com a câmera do celular
-const [input] = [await page.$("#arquivo")];
-await input.uploadFile(VIDEO);
-check((await toast()).includes("Chegou"), "o vídeo enviado foi aceito");
-const v = await page.evaluate(() => window.cover.enviada);
-const igual = createHash("sha1").update(Buffer.from(await baixar(v.chave), "base64")).digest("hex") === createHash("sha1").update(readFileSync(VIDEO)).digest("hex");
-check(v.chave.includes("-video.") && igual, `no R2, igual ao enviado (${v.tamanho} bytes, ${v.chave})`);
+// só a voz: sem câmera e sem "enviar um vídeo" (o rosto dela não vai nos vídeos)
+check(!(await page.$("#camera")) && !(await page.$("#arquivo")), "a gravação é só de voz (sem câmera e sem enviar um vídeo)");
+// por cima de um You & Me: toca o vídeo do dueto, e a gravação leva o dueto no nome (o PC monta o cover em cima dele)
+let v = null;
+if (DUETO) {
+  await page.goto(`${BASE}/gravar?musica=${SLUG}&v=${DUETO}`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.getElementById("karaoke").readyState >= 1, { timeout: 30000 });
+  check((await page.$eval("#karaoke", (k) => k.currentSrc)).includes(`video-${DUETO}.mp4`), `no You & Me, toca o vídeo do dueto (${DUETO})`);
+  await page.tap("#voz");
+  await page.waitForFunction(() => !document.getElementById("gravando").hidden, { timeout: 15000 });
+  await wait(2500); await page.tap("#parar");
+  await page.waitForFunction(() => !document.getElementById("pronta").hidden, { timeout: 15000 });
+  await page.tap("#enviar");
+  check((await toast()).includes("Chegou"), "a gravação do dueto foi aceita");
+  v = await page.evaluate(() => window.cover.enviada);
+  check(v?.chave?.includes(`~${DUETO}.`), `no R2, com o dueto no nome (${v?.chave})`);
+}
 
 // arrumar: as gravações de teste saem da nuvem
 for (const id of [enviada?.id, v?.id].filter(Boolean)) await page.evaluate(async (i) => fetch(`/api/gravacoes/${i}`, { method: "DELETE" }), id);

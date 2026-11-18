@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
   <link rel="stylesheet" href="/estilo.css">
   <style>
-    /* 7.1: gravar o cover. Com fone, o karaokê toca aqui e o app grava o microfone (e a câmera, se ela quiser); ou ela
-       grava com a câmera do celular, com o karaokê em voz alta, e envia o vídeo. A gravação vai para a nuvem (R2) */
+    /* 7.1: gravar o cover. Com fone, o karaokê (ou o You & Me) toca aqui e o app grava a voz. 17/11/2026: só a voz,
+       sem câmera (o rosto dela não vai nos vídeos, decisão 6.1 do PLANO.md). A gravação vai para a nuvem (R2) */
     #karaoke { display: block; height: var(--alto-video, 52dvh); width: auto; max-width: 100%; aspect-ratio: 9 / 16; border-radius: 18px; background: #000; object-fit: contain; }
     #eu { position: absolute; right: 10px; bottom: 10px; width: 28%; aspect-ratio: 9 / 16; border-radius: 12px; object-fit: cover; background: #000; transform: scaleX(-1); }
     .palco { position: relative; align-self: center; margin: 0 auto; }
@@ -25,7 +25,7 @@
 <body>
   <main class="app">
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
-      <div style="min-width:0"><div class="brand">Gravar meu cover</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+      <div style="min-width:0"><div class="brand" id="marca">🎙️ Gravar</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
     <div class="col-video">
     <div class="palco"><video id="karaoke" playsinline preload="auto"></video><video id="eu" playsinline muted hidden></video></div>
     </div>
@@ -33,8 +33,8 @@
 
     <section class="card" id="inicio" style="gap:10px">
       <h3>🎧 Põe o fone e canta junto</h3>
-      <p class="muted">🎤 Só a voz: o karaokê toca no fone e eu gravo a sua voz, junto com a música. 🎥 Com a câmera: o karaokê, com você numa janelinha no canto. Quando o computador estiver ligado, ele monta o seu cover, e ele aparece aqui embaixo e no Início, em Meus covers.</p>
-      <div class="two"><button class="btn" id="voz">🎤 Só a voz</button><button class="btn soft" id="camera">🎥 Com a câmera</button></div>
+      <p class="muted" id="explica">O karaokê toca no fone, e eu gravo a sua voz. Depois o computador do papai junta a sua voz com a música, num vídeo seu, que aparece aqui embaixo pra você salvar ou mandar.</p>
+      <button class="btn" id="voz">🎙️ Gravar</button>
     </section>
     <section class="card" id="gravando" hidden style="gap:10px">
       <span class="rec"><i></i> Gravando… <span id="tempo">0:00</span></span>
@@ -46,12 +46,6 @@
       <button class="btn" id="enviar">✨ Usar esta</button>
       <button class="btn soft" id="denovo">↩️ Gravar de novo</button>
     </section>
-    <section class="card" style="gap:10px">
-      <h3>📱 Gravou com a câmera do celular?</h3>
-      <p class="muted">Filmou em outro celular, com o karaokê tocando alto? Manda o vídeo aqui, e eu junto com a música.</p>
-      <label class="btn soft" for="arquivo" style="cursor:pointer">📤 Enviar um vídeo</label>
-      <input id="arquivo" type="file" accept="video/*" hidden>
-    </section>
     <section class="card" id="covers" hidden style="gap:12px"><h3>🎬 Seus covers</h3><div id="lista" style="display:flex;flex-direction:column;gap:12px"></div></section>
     </div>
   </main>
@@ -62,8 +56,15 @@
     const toast = (t, ms = 3500) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), ms); };
     const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
     const k = $("karaoke");
-    $("voltar").href = `/video?musica=${encodeURIComponent(slug)}`;
-    k.src = `/files/musicas/${encodeURIComponent(slug)}/video-karaoke.mp4`;
+    // You & Me (v=dueto-<voiceparts>_<you>): grava por cima do dueto; no vídeo pronto, a voz dela fica só nas partes dela e
+    // nas das duas, e quem recebe canta as da YOU
+    const dueto = /^dueto-[a-z0-9-]+_[a-z0-9-]+$/.test(new URLSearchParams(location.search).get("v") ?? "") ? new URLSearchParams(location.search).get("v") : null;
+    $("voltar").href = `/video?musica=${encodeURIComponent(slug)}${dueto ? `&v=${encodeURIComponent(dueto)}` : ""}`;
+    k.src = `/files/musicas/${encodeURIComponent(slug)}/${dueto ? `video-${dueto}` : "video-karaoke"}.mp4`;
+    if (dueto) {
+      $("marca").textContent = "🎙️ Gravar a minha parte 💞";
+      $("explica").textContent = "O You & Me toca no fone, e você canta as partes da VOICEPARTS (e as das duas juntas). No vídeo pronto, a sua voz fica só nas suas partes, e quem receber canta as da YOU 🎤";
+    }
     fetch(`/files/musicas/${encodeURIComponent(slug)}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => s && ($("titulo").textContent = `${s.title} · ${s.artist}`)).catch(() => {});
 
     // o formato que este celular grava: webm/opus no Android e no PC, mp4 no iPhone
@@ -99,7 +100,6 @@
       relogio = setInterval(() => ($("tempo").textContent = mmss((Date.now() - t0) / 1000)), 500);
     }
     $("voz").addEventListener("click", () => gravar(false));
-    $("camera").addEventListener("click", () => gravar(true));
     $("parar").addEventListener("click", () => rec?.state === "recording" && rec.stop());
     k.addEventListener("ended", () => rec?.state === "recording" && rec.stop());
     $("denovo").addEventListener("click", () => { $("pronta").hidden = true; $("inicio").hidden = false; G.blob = null; });
@@ -108,6 +108,7 @@
       toast("Enviando… 📤", 60000);
       try {
         const q = new URLSearchParams({ musica: slug, tipo });
+        if (dueto) q.set("v", dueto);
         if (inicio !== null && inicio !== undefined) q.set("inicio", String(inicio));
         const r = await fetch(`/api/gravacoes?${q}`, { method: "POST", headers: { "Content-Type": blob.type || "application/octet-stream" }, body: blob });
         const d = await r.json().catch(() => ({}));
@@ -127,7 +128,9 @@
       const s = e.target.closest("[data-salvar-cover]"), a = e.target.closest("[data-apagar-cover]");
       if (s) {
         const { salvador } = await salvarCover;
-        salvador({ rotulo: (t) => (s.textContent = t ?? "📲 Salvar no celular"), ocupado: (sim) => (s.disabled = sim), aviso: toast })(`/files/${s.dataset.salvarCover}`, `Cover - ${$("titulo").textContent}.mp4`.replace(/[\\/:*?"<>|]/g, ""));
+        const yam = s.dataset.salvarCover.includes("~dueto-");
+        salvador({ rotulo: (t) => (s.textContent = t ?? "📲 Salvar ou mandar"), ocupado: (sim) => (s.disabled = sim), aviso: toast })(`/files/${s.dataset.salvarCover}`,
+          `${yam ? "You & Me" : "Cover"} - ${$("titulo").textContent}.mp4`.replace(/[\\/:*?"<>|]/g, ""), yam ? "Canta comigo! A parte da YOU é sua 🎤💞" : undefined);
       }
       if (a) {
         if (a.dataset.certeza !== "1") { a.dataset.certeza = "1"; a.textContent = "Toca de novo pra apagar"; setTimeout(() => { a.dataset.certeza = ""; a.textContent = "🗑️ Apagar"; }, 4000); return; }
@@ -145,15 +148,14 @@
       const aviso = lista.some((g) => !g.cover && !g.erro) ? await fraseDoAviso() : "";
       // 13/11/2026: cada cover pronto com Salvar no celular e Apagar (antes, só dava para assistir)
       $("lista").innerHTML = lista.map((g) => g.cover
-        ? `<div class="cover-item" data-cover="${g.id}"><video controls playsinline preload="metadata" src="/files/${esc(g.cover)}" style="width:100%;border-radius:14px;background:#000"></video>
-            <div class="two"><button class="btn soft" data-salvar-cover="${esc(g.cover)}">📲 Salvar no celular</button><button class="btn soft" data-apagar-cover="${g.id}">🗑️ Apagar</button></div></div>`
+        ? `<div class="cover-item" data-cover="${g.id}">${g.chave.includes("~dueto-") ? `<b>💞 You & Me</b>` : ""}<video controls playsinline preload="metadata" src="/files/${esc(g.cover)}" style="width:100%;border-radius:14px;background:#000"></video>
+            <div class="two"><button class="btn soft" data-salvar-cover="${esc(g.cover)}">📲 Salvar ou mandar</button><button class="btn soft" data-apagar-cover="${g.id}">🗑️ Apagar</button></div></div>`
         : g.erro ? `<p class="muted" data-cover="${g.id}">Esse não deu pra montar 😢 Grava de novo aqui em cima.</p>`
         : `<p class="muted" data-cover="${g.id}">Montando o seu cover… ⏳ O computador monta quando estiver ligado. ${esc(aviso)}</p>`).join("");
       if (lista.some((g) => !g.cover && !g.erro)) covers.t = setTimeout(covers, 10000);
     }
     covers();
     $("enviar").addEventListener("click", () => G.blob && enviar(G.blob, G.tipo, G.inicio));
-    $("arquivo").addEventListener("change", () => { const f = $("arquivo").files[0]; if (f) enviar(f, "video", null); $("arquivo").value = ""; });
   </script>
   <script type="module">
     // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
@@ -161,9 +163,8 @@
     const q = (s) => document.querySelector(s);
     faixaDeEstado();
     const tour = ajudaDaTela({ chave: "tourGravar", abrirAgora: false, passos: () => [
-      { alvo: q("#voz"), texto: "🎤 Só a voz: põe o fone, o karaokê toca nele, e eu gravo a sua voz. Depois junto com a música." },
-      { alvo: q("#camera"), texto: "🎥 Com a câmera: o karaokê, com você numa janelinha no canto." },
-      { alvo: q("label[for=arquivo]"), texto: "📤 Gravou com a câmera do celular? Manda o vídeo aqui." },
+      { id: "gravar", alvo: q("#voz"), texto: "🎙️ Põe o fone e toca em Gravar: a música toca nele, e eu gravo a sua voz. Depois junto com a música, num vídeo seu." },
+      { id: "mandar", alvo: q("#covers:not([hidden])") || q("#voz"), texto: "📲 Quando ficar pronto, aparece aqui embaixo: dá pra salvar no celular ou mandar pra alguém." },
     ] });
     setTimeout(() => tour.abrir(), 2000);
   </script>

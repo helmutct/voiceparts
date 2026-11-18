@@ -1,0 +1,113 @@
+"""You & Me: cada membro vai inteiro para um lado, os lados ficam equilibrados, e "todos" ou cantores dos dois lados é
+JUNTAS."""
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from app import dueto
+
+REAL = Path(__file__).resolve().parents[1] / "data" / "songs"
+
+
+def _l(start, end, text, singers, words=None, ws=None):
+    l = {"start": start, "end": end, "text": text, "singers": singers}
+    if words:
+        l["words"] = words
+    if ws:
+        l["wordSingers"] = ws
+    return l
+
+
+def _song(segs: dict[str, float], todos: float = 0):
+    """uma frase por membro, com a duração pedida, e uma de todos"""
+    t, lines = 0.0, []
+    for m, s in segs.items():
+        lines.append(_l(t, t + s, "la", [m], [[t, t + s]])); t += s + 1
+    if todos:
+        lines.append(_l(t, t + todos, "la", ["all"], [[t, t + todos]]))
+    return {"members": [{"id": m} for m in segs], "lines": lines}
+
+
+# a divisão de "Kitsch" (IVE): segundos que cada uma canta sozinha
+IVE = {"gaeul": 22.2, "yujin": 26.0, "rei": 22.8, "wonyoung": 19.8, "liz": 8.5, "leeseo": 24.1}
+
+
+def test_cada_membro_num_lado_e_os_escolhidos_no_lado_certo():
+    ls = dueto.lados(_song(IVE), "wonyoung", "yujin")
+    assert set(ls) == set(IVE) and set(ls.values()) == {dueto.VOICEPARTS, dueto.YOU}
+    assert ls["wonyoung"] == dueto.VOICEPARTS and ls["yujin"] == dueto.YOU
+
+
+def test_os_lados_ficam_equilibrados():
+    for a, b in [("wonyoung", "yujin"), ("liz", "leeseo"), ("gaeul", "rei")]:
+        ls = dueto.lados(_song(IVE), a, b)
+        tot = {x: sum(IVE[m] for m in ls if ls[m] == x) for x in (dueto.VOICEPARTS, dueto.YOU)}
+        resto = max(IVE[m] for m in IVE if m not in (a, b))
+        assert abs(tot[dueto.VOICEPARTS] - tot[dueto.YOU]) <= resto, (a, b, tot)
+
+
+def test_a_divisao_mais_equilibrada_nao_a_gulosa():
+    # "Magnetic" (ILLIT): indo do que mais canta para o lado com menos, sobra 20 s de diferença; a melhor dá 3,5
+    segs = {"minju": 29.3, "wonhee": 39.5, "iroha": 26.0, "moka": 22.3, "yunah": 17.4}
+    ls = dueto.lados(_song(segs), "minju", "wonhee")
+    tot = {x: sum(segs[m] for m in ls if ls[m] == x) for x in (dueto.VOICEPARTS, dueto.YOU)}
+    assert abs(tot[dueto.VOICEPARTS] - tot[dueto.YOU]) < 4, tot
+
+
+def test_dupla_fica_como_e():
+    assert dueto.lados(_song({"chanhyuk": 55, "suhyun": 43.5}, 47), "suhyun", "chanhyuk") == {"suhyun": "voiceparts", "chanhyuk": "you"}
+
+
+def test_escolha_errada_nao_passa():
+    for a, b in [("wonyoung", "wonyoung"), ("wonyoung", "karina")]:
+        with pytest.raises(ValueError):
+            dueto.lados(_song(IVE), a, b)
+
+
+def test_juntas_todos_e_dois_lados():
+    ls = {"a": dueto.VOICEPARTS, "c": dueto.VOICEPARTS, "b": dueto.YOU}
+    assert dueto.lado_de(["all"], ls) == dueto.JUNTAS
+    assert dueto.lado_de(["a", "b"], ls) == dueto.JUNTAS
+    assert dueto.lado_de(["a", "c"], ls) == dueto.VOICEPARTS       # dois membros do mesmo lado: é dela
+    assert dueto.lado_de(["b"], ls) == dueto.YOU
+    assert dueto.lado_de(["?"], ls) is None and dueto.lado_de([], ls) is None
+
+
+def test_partes_de_um_lado_por_palavra_e_com_o_atraso_da_letra():
+    ls = {"a": dueto.VOICEPARTS, "b": dueto.YOU}
+    song = {"lyrics_offset": 0.5, "members": [{"id": "a"}, {"id": "b"}], "lines": [
+        _l(1.0, 2.0, "x y", ["a"], [[1.0, 1.4], [1.5, 1.9]]),                       # dela: juntas numa parte
+        _l(3.0, 4.0, "x y", ["a", "b"], [[3.0, 3.4], [3.5, 3.9]], [["a"], ["b"]]),  # troca no meio
+        _l(5.0, 6.0, "x", ["all"], [[5.0, 5.9]]),                                   # todos: de ninguém sozinho
+        _l(7.0, 8.0, "x y", ["b"]),                                                 # sem tempo por palavra: a frase
+    ]}
+    assert dueto.partes(song, ls, dueto.VOICEPARTS) == [(1.5, 2.4), (3.5, 3.9)]
+    assert dueto.partes(song, ls, dueto.YOU) == [(4.0, 4.4), (7.5, 8.5)]
+    assert dueto.partes(song, ls, dueto.JUNTAS) == [(5.5, 6.4)]
+
+
+def test_ganho_zero_dentro_e_fade_por_fora():
+    g = dueto.ganho(3000, 1000, [(1.0, 2.0)], 0.02)
+    assert g[1000:2001].max() == 0 and 0 < g[990] < 1 and g[2025] == 1
+    assert g[:970].min() == 1 and g[2030:].min() == 1
+    assert np.all(dueto.ganho(100, 1000, [], 0.02) == 1)
+
+
+@pytest.mark.parametrize("slug,a,b", [("ive-kitsch", "wonyoung", "yujin"), ("akmu-love-lee", "suhyun", "chanhyuk"),
+                                      ("illit-magnetic", "minju", "wonhee")])
+def test_musicas_de_verdade(slug, a, b):
+    f = REAL / slug / "song.json"
+    if not f.exists():
+        pytest.skip("só no computador do papai")
+    song = json.loads(f.read_text(encoding="utf-8"))
+    ls = dueto.lados(song, a, b)
+    seg = dueto.segundos(song)
+    tot = {x: sum(seg[m] for m in ls if ls[m] == x) for x in (dueto.VOICEPARTS, dueto.YOU)}
+    resto = max([seg[m] for m in seg if m not in (a, b)] or [0])
+    assert abs(tot[dueto.VOICEPARTS] - tot[dueto.YOU]) <= max(resto, abs(seg[a] - seg[b]))
+    # toda frase com cantor conhecido tem um lado
+    for l in song["lines"]:
+        if l.get("singers"):
+            assert dueto.lado_de(l["singers"], ls), l["text"]

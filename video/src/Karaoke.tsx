@@ -19,7 +19,8 @@ const fontsReady = (song: Song, T: Tema) => typeof document === "undefined" ? Pr
 const familias = (...f: string[]) => f.map((x) => `"${x}"`).join(", ");
 
 import { Escalacao, corDe, type Membro } from "./Escalacao";
-import { SUA_VEZ_S, adlibs, cantando, currentLine, danceBreak, entradas, leadDe, retratos, showTime, wordProgress, type Line } from "./timing";
+import { abertura, vezEm, vezes, virar, type Dueto } from "./dueto";
+import { adlibs, cantando, currentLine, danceBreak, leadDe, retratos, showTime, wordProgress, type Line } from "./timing";
 
 // 5.11: a troca de frase, em 0,27 s: a atual sai subindo na primeira metade, e a próxima sobe para o lugar na segunda
 // (as duas juntas se sobrepunham e embaralhavam o texto)
@@ -31,8 +32,8 @@ const SOBE_PX = 46;
 // fundo_letra (3.8): o fundo medido atrás da letra; as cores dos membros são clareadas contra ele
 export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number; fundo?: "mv" | "capa"; members?: Membro[]; fundo_letra?: string };
 // os endereços vêm de fora: no render, arquivos locais; no celular, o R2
-// seja (3.14): o "Seja um membro": o id do membro que ela canta no lugar
-export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string; backgroundVideoUrl?: string; tema?: string; seja?: string };
+// dueto (You & Me): o membro dela, o da parceira e o lado de cada membro (app/dueto.py)
+export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string; backgroundVideoUrl?: string; tema?: string; dueto?: Dueto };
 
 const outline = "0 0 2px #000, 0 0 2px #000, 0 4px 18px rgba(0,0,0,.65)";
 
@@ -121,21 +122,21 @@ const pinta = (c: string, T: Tema): React.CSSProperties => c.startsWith("linear-
   : { color: c, textShadow: c === T.cheio ? T.brilho ?? "none" : "none" };
 
 // "● NOME" na cor de quem canta, acima da frase; todos: "TODOS", dourado
-const Quem = ({ ids, membros, cor, T, size, role, seja }: { ids?: string[]; membros: Membro[]; cor: Record<string, string>; T: Tema; size: number; role: string; seja?: string }) => {
+const Quem = ({ ids, membros, cor, T, size, role, dueto }: { ids?: string[]; membros: Membro[]; cor: Record<string, string>; T: Tema; size: number; role: string; dueto?: boolean }) => {
   if (!ids?.length || !membros.length) return null;
   const todos = ids.includes("all");
   return (
     <div data-check={role} style={{ fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: size, letterSpacing: 2, marginBottom: 8, textShadow: outline }}>
-      {todos ? <span style={{ color: TODOS, textShadow: `0 0 14px ${TODOS}, ${outline}` }}>★ TODOS</span>
+      {todos ? <span style={{ color: TODOS, textShadow: `0 0 14px ${TODOS}, ${outline}` }}>{dueto ? "★ JUNTAS" : "★ TODOS"}</span>
+        : dueto ? ids.map((x) => membros.find((m) => m.id === x)).filter(Boolean).map((m) => (
+          <span key={m!.id} style={{ color: cor[m!.id], marginRight: 18, textShadow: `0 0 14px ${cor[m!.id]}, ${outline}` }}>★ {m!.name}</span>))
         : ids.map((x) => membros.find((m) => m.id === x)).filter(Boolean).map((m) => (
-          m!.id === seja   // 3.14: no lugar do membro, ela
-            ? <span key={m!.id} style={{ color: T.cheio, marginRight: 18, textShadow: `0 0 14px ${T.cheio}, ${outline}` }}>★ VOICEPARTS</span>
-            : <span key={m!.id} style={{ color: cor[m!.id], marginRight: 18 }}>● {m!.name.toUpperCase()}</span>))}
+          <span key={m!.id} style={{ color: cor[m!.id], marginRight: 18 }}>● {m!.name.toUpperCase()}</span>))}
     </div>
   );
 };
 
-const Frase = ({ l, progress, T, membros, fundo, seja }: { l: Line; progress: number[]; T: Tema; membros: Membro[]; fundo?: string; seja?: string }) => {
+const Frase = ({ l, progress, T, membros, fundo, dueto }: { l: Line; progress: number[]; T: Tema; membros: Membro[]; fundo?: string; dueto?: boolean }) => {
   const cor = corDe(membros, fundo);
   const ws = l.text.split(/\s+/).filter(Boolean);
   const romWs = l.rom.split(/\s+/).filter(Boolean);
@@ -146,11 +147,9 @@ const Frase = ({ l, progress, T, membros, fundo, seja }: { l: Line; progress: nu
   const pega = <X,>(xs: X[], adlib: boolean) => xs.filter((_, k) => !sep || ad[k] === adlib);
   const rom = pega(romWs, false).join(" "), han = pega(ws, false).join(" ");
   const quem = l.singers?.includes("all") ? ["all"] : (l.singers ?? []).filter((x) => !sep || ws.some((_, j) => !ad[j] && (l.wordSingers?.[j] ?? l.singers)?.includes(x)));
-  // 3.14: a frase só dela ganha uma moldura brilhante (o contorno não muda o tamanho da letra)
-  const dela = !!seja && quem.length === 1 && quem[0] === seja;
   return (
-    <div data-check={dela ? "moldura" : undefined} style={dela ? { outline: `4px solid ${T.cheio}`, outlineOffset: 14, borderRadius: 18, boxShadow: `0 0 34px ${T.cheio}` } : undefined}>
-      <Quem ids={quem} membros={membros} cor={cor} T={T} size={30} role="quem" seja={seja} />
+    <div>
+      <Quem ids={quem} membros={membros} cor={cor} T={T} size={30} role="quem" dueto={dueto} />
       <FillText role="rom" text={rom} progress={pega(progress, false)} size={Math.round(72 * fitScale(rom, T.rom.familia, 72, T.rom.peso))}
         font={familias(T.rom.familia, "Nunito")} weight={T.rom.peso} T={T} cores={cores && pega(cores, false)} />
       {l.hasHangul && (
@@ -177,12 +176,12 @@ const veu = (T: Tema, mv: boolean) => {
   return `linear-gradient(180deg, ${c(a)} 0%, ${c(a + 0.625 * (b - a))} 12%, ${c(b)} 36%, ${c(b)} 77%, ${c(d)} 92%)`;
 };
 
-export const Karaoke = ({ song: original, audioUrl, backgroundUrl, backgroundVideoUrl, tema, seja }: KaraokeProps) => {
+export const Karaoke = ({ song: original, audioUrl, backgroundUrl, backgroundVideoUrl, tema, dueto }: KaraokeProps) => {
   const T = acharTema(tema);
-  // 3.14: no "Seja um membro", o lugar do membro escolhido é dela: o nome, a cor do tema e sem foto (a inicial)
-  const song = useMemo(() => (original && seja && original.members ? { ...original, members: original.members.map((m) =>
-    m.id === seja ? { id: m.id, name: "VOICEPARTS", color: T.cheio } : m) } : original), [original, seja, T]);
-  const suaVez = useMemo(() => (song && seja ? entradas(song.lines, seja) : []), [song, seja]);
+  // You & Me: a música vira de duas pessoas, VOICEPARTS e YOU, com as fotos dos dois membros escolhidos
+  const song = useMemo(() => (original && dueto && original.members ? virar(original, dueto, T) : original), [original, dueto, T]);
+  const vs = useMemo(() => (song && dueto ? vezes(song.lines) : []), [song, dueto]);
+  const D = !!dueto;
   const [ready, setReady] = useState(false);
   const [handle] = useState(() => delayRender("fontes da letra"));
   const [liberado] = useState(() => ({ feito: false }));
@@ -250,32 +249,44 @@ export const Karaoke = ({ song: original, audioUrl, backgroundUrl, backgroundVid
       </div>
       <div style={{ position: "absolute", top: 310, left: 70, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 26, letterSpacing: 6, color: T.cheio }}>VOICEPARTS ON STAGE</div>
       {/* 3.7: a escalação; as fotos ficam na pasta do fundo (no render, no player e na prévia) */}
-      {song.members?.length ? <Escalacao membros={song.members} lines={song.lines} t={t} pasta={backgroundUrl.slice(0, backgroundUrl.lastIndexOf("/"))} T={T} fundo={song.fundo_letra} /> : null}
+      {song.members?.length ? <Escalacao membros={song.members} lines={song.lines} t={t} pasta={backgroundUrl.slice(0, backgroundUrl.lastIndexOf("/"))} T={T} fundo={song.fundo_letra} dupla={D} /> : null}
+
+      {/* You & Me: o aviso de vez, entre as duas fotos, nos 2 s antes de cada entrada de um lado (ou das duas juntas) */}
+      {D && (() => {
+        const v = vezEm(vs, t);
+        if (!v) return null;
+        const c = v.lado === "all" ? TODOS : corDe(song.members!, song.fundo_letra)[v.lado];
+        return (
+          <div data-check="vez" data-lado={v.lado} style={{ position: "absolute", top: 470, left: 70, width: 830, textAlign: "center", fontFamily: familias(T.rom.familia, "Nunito"),
+            fontWeight: T.rom.peso, fontSize: 54, lineHeight: 1.1, color: c, textShadow: `0 0 18px ${c}, ${outline}`, transform: `scale(${pulso})` }}>
+            {v.lado === "all" ? "JUNTAS" : v.lado === "you" ? "YOU" : "VOICEPARTS"}<br />🎤
+          </div>
+        );
+      })()}
+      {/* You & Me: o cartão de abertura, na introdução sem voz: quem assiste sabe logo que a parte da YOU é dele */}
+      {D && abertura(song.lines, t) && (
+        <div data-check="abertura" style={{ position: "absolute", top: 1120, left: 70, right: 180, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, textShadow: outline }}>
+          <div style={{ fontSize: 92, lineHeight: 1 }}><span style={{ color: T.cheio }}>VOICEPARTS</span> 💞 <span style={{ color: corDe(song.members!, song.fundo_letra).you }}>YOU</span></div>
+          <div style={{ fontSize: 46, marginTop: 24 }}>Canta comigo! A parte da <span style={{ color: corDe(song.members!, song.fundo_letra).you }}>YOU</span> é sua 🎤</div>
+        </div>
+      )}
 
       {saindo && (
         <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left", opacity: Math.max(0, 1 - 2 * k), transform: `translateY(${-SOBE_PX * 1.5 * k}px)` }}>
-          <Frase l={saindo} progress={wordProgress(saindo, t, leadDe(song.lines, i - 1))} T={T} membros={song.members ?? []} fundo={song.fundo_letra} seja={seja} />
+          <Frase l={saindo} progress={wordProgress(saindo, t, leadDe(song.lines, i - 1))} T={T} membros={song.members ?? []} fundo={song.fundo_letra} dueto={D} />
         </div>
       )}
       <div style={{ position: "absolute", top: 760, left: 70, right: 180, textAlign: "left",
-        opacity: intro ? 0.4 : saindo ? Math.max(0, 2 * k - 1) : 1, transform: saindo ? `translateY(${SOBE_PX * (1 - k)}px)` : undefined }}>
-        {line && <Frase l={line} progress={progress} T={T} membros={song.members ?? []} fundo={song.fundo_letra} seja={seja} />}
+        opacity: D && abertura(song.lines, t) ? 0 : intro ? 0.4 : saindo ? Math.max(0, 2 * k - 1) : 1, transform: saindo ? `translateY(${SOBE_PX * (1 - k)}px)` : undefined }}>
+        {line && <Frase l={line} progress={progress} T={T} membros={song.members ?? []} fundo={song.fundo_letra} dueto={D} />}
         {next && (
           <div style={{ marginTop: 56, opacity: 0.5 }}>
             {/* 3.8: a próxima frase já mostra quem vai cantar */}
-            <Quem ids={next.singers?.includes("all") ? ["all"] : next.singers} membros={song.members ?? []} cor={corDe(song.members ?? [], song.fundo_letra)} T={T} size={24} role="quem-next" seja={seja} />
+            <Quem ids={next.singers?.includes("all") ? ["all"] : next.singers} membros={song.members ?? []} cor={corDe(song.members ?? [], song.fundo_letra)} T={T} size={24} role="quem-next" dueto={D} />
             <div data-check="next" style={{ fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso, fontSize: 46, textShadow: outline }}>{next.rom}</div>
           </div>
         )}
       </div>
-
-      {/* 3.14: "SUA VEZ!" nos 2 s antes de cada entrada dela, entre a escalação e a letra */}
-      {suaVez.some((e) => t >= e - SUA_VEZ_S && t < e) && (
-        <div data-check="suavez" style={{ position: "absolute", top: 640, left: 70, right: 180, fontFamily: familias(T.rom.familia, "Nunito"), fontWeight: T.rom.peso,
-          fontSize: 58, letterSpacing: 3, color: T.cheio, textShadow: `0 0 18px ${T.cheio}, ${outline}`, transform: `scale(${pulso})`, transformOrigin: "left center" }}>
-          SUA VEZ! 🎤
-        </div>
-      )}
 
       {db && (
         <div data-check="dance" style={{ position: "absolute", top: 760, left: 70, right: 180, opacity: dbOpacity, transform: `scale(${pulso})`,

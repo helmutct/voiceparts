@@ -23,12 +23,13 @@ await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 3, isMobile
 await page.setCookie({ name: "aos", value: process.env.APP_ACCESS_KEY, domain: new URL(BASE).hostname, secure: true, httpOnly: true });
 page.on("pageerror", (e) => fails.push(`erro na página: ${e.message}`));
 await page.goto(`${BASE}/gravar?musica=${SLUG}`, { waitUntil: "domcontentloaded" });
-await page.waitForSelector("#arquivo");
+await page.waitForSelector("#voz");
 
-// 1) o vídeo da câmera do celular, pelo botão "Enviar um vídeo"
-await (await page.$("#arquivo")).uploadFile(CELULAR);
-await page.waitForFunction(() => window.cover.enviada, { timeout: 60000 });
-const cel = await page.evaluate(() => window.cover.enviada);
+// 1) o vídeo da câmera do celular (17/11/2026: o botão "Enviar um vídeo" saiu da tela; a rota continua aceitando)
+const cel = await page.evaluate(async (b64, slug) => {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  return (await fetch(`/api/gravacoes?musica=${slug}&tipo=video`, { method: "POST", headers: { "Content-Type": "video/mp4" }, body: bytes })).json();
+}, readFileSync(CELULAR).toString("base64"), SLUG);
 // 2) a gravação com fone, como a página manda depois de gravar (tipo microfone, com o ponto anotado do karaokê)
 const fone = await page.evaluate(async (b64, slug, inicio) => {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));

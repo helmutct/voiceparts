@@ -172,6 +172,20 @@ async function perfil(env: Env, slug: string): Promise<Perfil | null> {
 const gravarPerfil = (env: Env, slug: string, p: Perfil) =>
   env.FILES.put(`grupos/${slug}.json`, JSON.stringify(p), { httpMetadata: { contentType: "application/json" } });
 
+// You & Me: os vídeos de dueto de uma música (video-dueto-<voiceparts>_<you>.mp4)
+async function apagarDuetos(env: Env, slug: string): Promise<void> {
+  const l = await env.FILES.list({ prefix: `musicas/${slug}/video-dueto-` }).catch(() => null);
+  if (l?.objects.length) await env.FILES.delete(l.objects.map((o) => o.key));
+}
+// o aviso do You & Me pronto: quem é a VOICEPARTS e a YOU, e o link do vídeo
+async function avisoDueto(env: Env, slug: string, titulo: string, tipo: string): Promise<{ titulo: string; corpo: string; url: string }> {
+  const [, voiceparts, you] = tipo.split(":");
+  const song = await (await env.FILES.get(`musicas/${slug}/song.json`))?.json<{ members?: { id: string; name: string }[] }>().catch(() => null);
+  const nome = (id: string) => song?.members?.find((x) => x.id === id)?.name ?? id;
+  return { titulo: `💞 O seu You & Me ficou pronto!`, corpo: `${titulo} · VOICEPARTS (${nome(voiceparts)}) e YOU (${nome(you)})`,
+    url: `/video?musica=${encodeURIComponent(slug)}&v=dueto-${encodeURIComponent(voiceparts)}_${encodeURIComponent(you)}` };
+}
+
 // 8.1: os vídeos de uma música (o que a limpeza tira da nuvem) e depois de quantos dias
 const VIDEOS = ["video-karaoke.mp4", "video-comvoz.mp4"];
 const LIMPAR_DIAS = 30;
@@ -235,6 +249,7 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
       const v = await env.FILES.head(`musicas/${m.slug}/video-karaoke.mp4`);
       if (!v || Date.now() - v.uploaded.getTime() < dias * 86400000 || Date.parse(m.salva) < v.uploaded.getTime()) continue;
       await env.FILES.delete(VIDEOS.map((f) => `musicas/${m.slug}/${f}`));
+      await apagarDuetos(env, m.slug);
       await env.DB.prepare("update musicas set limpa = ? where slug = ?").bind(now(), m.slug).run();
       limpas.push(m.slug);
     }
@@ -293,8 +308,10 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     if (!b || !estado || !STATES.includes(estado)) return bad("estado inválido");
     const progresso = typeof b.progresso === "number" && b.progresso >= 0 && b.progresso <= 1 ? b.progresso : null;
     // 2.23: o motivo de um "não dá", em código (a frase dela e a saída ficam no app)
+    // (18/11/2026: o aviso da etapa vem sem a música; antes ele apagava o slug do pedido de You & Me, e a tela, que
+    // procura o pedido pela música, achava que tinha acabado)
     const codigo = ["sem_oficial", "sem_letra", "japones", "letra_errada", "defeito"].includes(String(b.codigo)) ? String(b.codigo) : null;
-    const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, progresso = ?, slug = ?, motivo = ?, codigo = ?, atualizado = ? where id = ?")
+    const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, progresso = ?, slug = coalesce(?, slug), motivo = ?, codigo = ?, atualizado = ? where id = ?")
       .bind(estado, text(b.etapa), progresso, text(b.slug), text(b.motivo, 500), codigo, now(), Number(m[1])).run();
     // 2.21: serviço fora do ar; o pedido volta para a fila e só é pego de novo depois da espera
     if (r.meta.changes && typeof b.tentar_em_s === "number" && b.tentar_em_s >= 0 && b.tentar_em_s <= 24 * 3600) {
@@ -302,17 +319,12 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
         .bind(new Date(Date.now() + b.tentar_em_s * 1000).toISOString(), Number(m[1])).run();
     }
     await signal(env);
-    // 12/11/2026: o vídeo do "Ser um membro" ficou pronto, ou um pedido não deu certo: avisa os celulares (antes, ela só
-    // descobria voltando à tela do membro, ou abrindo o Início)
+    // o You & Me ficou pronto, ou um pedido não deu certo: avisa os celulares
     if (r.meta.changes && ["pronta", "não dá", "erro"].includes(estado)) {
       const p = await env.DB.prepare("select tipo, titulo, artista, slug from pedidos where id = ?").bind(Number(m[1]))
         .first<{ tipo: string | null; titulo: string; artista: string; slug: string | null }>();
-      if (p && estado === "pronta" && p.tipo?.startsWith("seja:") && p.slug) {
-        const id = p.tipo.slice(5);
-        const song = await (await env.FILES.get(`musicas/${p.slug}/song.json`))?.json<{ members?: { id: string; name: string }[] }>().catch(() => null);
-        const membro = song?.members?.find((x) => x.id === id)?.name ?? id;
-        await avisarCom(env, { titulo: `⭐ Seu vídeo como ${membro} ficou pronto!`, corpo: `${p.titulo} · toca pra cantar as partes de ${membro}`,
-          url: `/video?musica=${encodeURIComponent(p.slug)}&v=seja-${encodeURIComponent(id)}` });
+      if (p && estado === "pronta" && p.tipo?.startsWith("dueto:") && p.slug) {
+        await avisarCom(env, await avisoDueto(env, p.slug, p.titulo, p.tipo));
       } else if (p && estado !== "pronta" && !["ajuste", "refazer"].includes(p.tipo ?? "")) {
         await avisarCom(env, { titulo: `Não deu certo 😢 ${p.titulo}`, corpo: "Toca pra ver o motivo e o que dá pra fazer", url: "/" });
       }
@@ -334,6 +346,8 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
       const sj = await (await env.FILES.get(`musicas/${slug}/song.json`))?.json<SongPerguntas>().catch(() => null);
       if (sj && contarPerguntas(sj)) situacao = "quase pronta";
     }
+    // uma versão nova da música (ajuste, refazer, colar): os You & Me antigos ficam com a letra velha, e saem
+    await apagarDuetos(env, slug);
     // a capa vem do pedido da mesma faixa (2.6)
     const itunes = Number.isInteger(b.itunes_id) ? b.itunes_id : null;
     const capa = itunes ? (await env.DB.prepare("select capa from pedidos where itunes_id = ? and capa is not null order by id desc limit 1").bind(itunes).first<{ capa: string }>())?.capa ?? null : null;
@@ -361,11 +375,11 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
       "select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
-    // 13/11/2026: os vídeos de "Ser um membro" prontos de cada música (pelos arquivos), para o Início mostrar e abrir
-    // (antes, só dava para achar um vídeo de membro pronto voltando à tela do membro daquela música)
+    // os You & Me prontos de cada música (pelos arquivos), para o Início mostrar e abrir
     await Promise.all(musicas.map(async (m) => {
-      const l = await env.FILES.list({ prefix: `musicas/${m.slug}/video-seja-` }).catch(() => null);
-      m.membros_prontos = (l?.objects ?? []).map((o) => o.key.replace(/^.*\/video-seja-/, "").replace(/\.mp4$/, ""));
+      const l = await env.FILES.list({ prefix: `musicas/${m.slug}/video-dueto-` }).catch(() => null);
+      m.duetos_prontos = (l?.objects ?? []).map((o) => o.key.replace(/^.*\/video-dueto-/, "").replace(/\.mp4$/, "").split("_"))
+        .filter((x) => x.length === 2).map(([voiceparts, you]) => ({ voiceparts, you }));
     }));
     return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
   }
@@ -381,15 +395,12 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const a = await env.DB.prepare("select titulo, corpo, url, id from avisos_enviados order by id desc limit 1").first<{ titulo: string; corpo: string; url: string; id: number }>().catch(() => null);
     if (a) return Response.json({ aviso: a }, { headers: { "Cache-Control": "no-store" } });
     const m = await env.DB.prepare("select slug, titulo, artista, atualizada from musicas order by atualizada desc limit 1").first<{ slug: string; titulo: string; artista: string; atualizada: string }>();
-    // 12/11/2026: o que ficou pronto por último pode ser um vídeo de membro: o aviso diz qual, e abre esse vídeo
+    // o que ficou pronto por último pode ser um You & Me: o aviso diz qual, e abre esse vídeo
     const s = await env.DB.prepare(`select p.slug, p.tipo, p.atualizado, m.titulo, m.artista from pedidos p join musicas m on m.slug = p.slug
-      where p.tipo like 'seja:%' and p.estado = 'pronta' order by p.atualizado desc limit 1`).first<{ slug: string; tipo: string; atualizado: string; titulo: string; artista: string }>();
+      where p.tipo like 'dueto:%' and p.estado = 'pronta' order by p.atualizado desc limit 1`).first<{ slug: string; tipo: string; atualizado: string; titulo: string; artista: string }>();
     if (s && (!m || s.atualizado > m.atualizada)) {
-      const id = s.tipo.slice(5);
-      const song = await (await env.FILES.get(`musicas/${s.slug}/song.json`))?.json<{ members?: { id: string; name: string }[] }>().catch(() => null);
-      const membro = song?.members?.find((x) => x.id === id)?.name ?? id;
-      return Response.json({ slug: s.slug, titulo: s.titulo, artista: s.artista, membro, url: `/video?musica=${encodeURIComponent(s.slug)}&v=seja-${encodeURIComponent(id)}` },
-        { headers: { "Cache-Control": "no-store" } });
+      const a = await avisoDueto(env, s.slug, s.titulo, s.tipo);
+      return Response.json({ slug: s.slug, titulo: s.titulo, artista: s.artista, url: a.url }, { headers: { "Cache-Control": "no-store" } });
     }
     return Response.json(m ? { slug: m.slug, titulo: m.titulo, artista: m.artista } : {}, { headers: { "Cache-Control": "no-store" } });
   }
@@ -593,6 +604,8 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
   if (path === "/api/gravacoes" && request.method === "POST") {
     const q = new URL(request.url).searchParams;
     const slug = text(q.get("musica"), 120), tipo = q.get("tipo"), inicio = q.get("inicio");
+    // You & Me: a gravação por cima de um dueto; o nome do arquivo guarda qual (o PC monta o cover em cima dele)
+    const dueto = /^dueto-[a-z0-9-]+_[a-z0-9-]+$/.test(q.get("v") ?? "") ? q.get("v") : null;
     const formato = (request.headers.get("Content-Type") ?? "").split(";")[0].trim();
     if (!slug || !tipo || !GRAVACAO_TIPOS.includes(tipo)) return bad("gravação sem música ou sem tipo");
     if (!/^(audio|video)\/[\w.+-]+$/.test(formato)) return bad("não é áudio nem vídeo");
@@ -600,7 +613,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (tamanho > GRAVACAO_MAX) return Response.json({ erro: "grande demais" }, { status: 413 });
     if (!(await env.FILES.head(`musicas/${slug}/song.json`))) return notFound();
     const ext = { "audio/webm": "webm", "video/webm": "webm", "audio/mp4": "m4a", "video/mp4": "mp4", "video/quicktime": "mov", "audio/ogg": "ogg", "audio/wav": "wav" }[formato] ?? "bin";
-    const chave = `gravacoes/${slug}/${Date.now()}-${tipo}.${ext}`;
+    const chave = `gravacoes/${slug}/${Date.now()}-${tipo}${dueto ? `~${dueto}` : ""}.${ext}`;
     const obj = await env.FILES.put(chave, request.body, { httpMetadata: { contentType: formato } });
     if (!obj || obj.size === 0) { await env.FILES.delete(chave); return bad("gravação vazia"); }
     const r = await env.DB.prepare("insert into gravacoes (slug, chave, tipo, formato, tamanho, inicio_s, criado) values (?, ?, ?, ?, ?, ?, ?)")
@@ -644,17 +657,20 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (!m) return notFound();
     return Response.json({ ok: true, pedido: await refazer(env, refazerVideo[1], m, "ajuste") });
   }
-  // 3.17: o "Seja um membro": ela escolhe o membro; o PC faz o áudio sem a voz dele e o vídeo do modo
-  const seja = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/seja$/);
-  if (seja && request.method === "POST") {
-    const membro = text((await body(request))?.membro, 60);
-    const m = await env.DB.prepare("select titulo, artista, itunes_id, capa from musicas where slug = ?").bind(seja[1])
+  // You & Me: ela escolhe o membro dela (VOICEPARTS) e o da parceira (YOU); o PC faz o vídeo do dueto
+  const dueto = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/dueto$/);
+  if (dueto && request.method === "POST") {
+    const b = await body(request);
+    const voiceparts = text(b?.voiceparts, 60), you = text(b?.you, 60);
+    const m = await env.DB.prepare("select titulo, artista, itunes_id, capa from musicas where slug = ?").bind(dueto[1])
       .first<{ titulo: string; artista: string; itunes_id: number | null; capa: string | null }>();
-    const s = await env.FILES.get(`musicas/${seja[1]}/song.json`);
+    const s = await env.FILES.get(`musicas/${dueto[1]}/song.json`);
     if (!m || !s) return notFound();
     const song = (await s.json()) as { members?: { id: string }[] };
-    if (!membro || !song.members?.some((x) => x.id === membro)) return bad("não é um membro desta música");
-    return Response.json({ ok: true, pedido: await refazer(env, seja[1], m, `seja:${membro}`) });
+    const membro = (x: string | null) => !!x && /^[a-z0-9-]+$/.test(x) && !!song.members?.some((y) => y.id === x);
+    if (!membro(voiceparts) || !membro(you)) return bad("não é um membro desta música");
+    if (voiceparts === you) return bad("escolha dois membros diferentes");
+    return Response.json({ ok: true, pedido: await refazer(env, dueto[1], m, `dueto:${voiceparts}:${you}`) });
   }
   // 8.1: quanto da nuvem grátis (10 GB do R2) está em uso
   if (path === "/api/espaco" && request.method === "GET") {
@@ -772,7 +788,7 @@ export default {
     if (url.pathname === "/manifest.webmanifest") {
       return new Response(JSON.stringify({
         id: "/", name: "VOICEPARTS ON STAGE", short_name: "Voiceparts On Stage", lang: "pt-BR",
-        description: "O karaokê da Voiceparts, de K-pop e outras músicas: a letra no tempo certo (romanizada nas em coreano), ser um membro do grupo, gravar o seu cover.",
+        description: "O karaokê da Voiceparts, de K-pop e outras músicas: a letra no tempo certo (romanizada nas em coreano), You & Me (a música do grupo vira um dueto) e gravar a sua voz.",
         start_url: `/?k=${encodeURIComponent(env.APP_ACCESS_KEY)}`, scope: "/", display: "standalone",
         background_color: "#100b1f", theme_color: "#100b1f",
         icons: [{ src: "/icone-192.png", sizes: "192x192", type: "image/png" }, { src: "/icone-512.png", sizes: "512x512", type: "image/png" }],
@@ -785,6 +801,13 @@ export default {
       return key ? serveFile(request, env, key) : notFound();
     }
 
+    // 17/11/2026: as telas que saíram (Ser um membro, o jogo, o conferir): um link antigo (de um aviso, por exemplo) abre
+    // o You & Me ou o player da mesma música
+    const saiu = url.pathname.match(/^\/(seja|jogo|conferir)(\.html)?$/);
+    if (saiu) {
+      const m = url.searchParams.get("musica");
+      return Response.redirect(new URL(m ? (saiu[1] === "seja" ? `/dueto?musica=${encodeURIComponent(m)}` : `/video?musica=${encodeURIComponent(m)}`) : "/", url).toString(), 302);
+    }
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;

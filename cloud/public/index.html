@@ -77,11 +77,10 @@
          meio do "Preparando", e o motivo só aparecia tocando nele) -->
     <section id="nao-deu" class="secao" hidden><h2>Não deu certo 😢</h2><div id="lista-nao-deu" class="nao-deu"></div></section>
     <section id="preparando" class="secao" hidden><h2>Preparando</h2><p class="muted nota" id="preparando-nota">O computador do papai está preparando. Toca numa pra ver em que parte está.</p><div id="lista-pedidos" class="strip"></div></section>
-    <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2><a id="ver-grupo" class="ver-grupo" hidden>👥 Ver o grupo</a></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div>
+    <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div>
       <p id="legenda" class="muted nota" hidden></p><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem música aqui. Busca a primeira lá em cima: em uns 20 minutos ela fica pronta ✨</p></section>
-    <!-- 12/11/2026: os grupos (a tela do grupo era inalcançável com um grupo só) e os covers (só apareciam dentro do Gravar) -->
-    <section id="meus-grupos" class="secao" hidden><h2>Meus grupos</h2><p class="muted nota">Fotos, cores e a sua bias (o seu membro favorito) de cada grupo. Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas.</p><div id="lista-grupos" class="strip"></div></section>
-    <section id="meus-covers" class="secao" hidden><h2>Meus covers 🎬</h2><div id="lista-covers" class="strip"></div></section>
+    <!-- as gravações dela (antes, só apareciam dentro do Gravar) -->
+    <section id="meus-covers" class="secao" hidden><h2>Minhas gravações 🎙️</h2><div id="lista-covers" class="strip"></div></section>
     <footer class="rodape"><p id="pc" class="muted"></p><button id="ligar-avisos" class="link" hidden>🔔 Me avisa quando uma música ficar pronta</button></footer>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
   </main>
@@ -91,33 +90,17 @@
       <label class="search" style="flex:1"><span aria-hidden="true">🔍</span><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Música, grupo ou link" aria-label="Buscar música"></label></div>
     <div id="resultados" style="display:flex;flex-direction:column;gap:12px"></div>
   </main>
-  <!-- 13/11/2026: o mapa do app, no "❓" do Início: cada recurso, o que é, quando usar e onde fica (antes, ela só
-       descobria Ser um membro, cover, ajustes e tema por acaso, lá dentro do player) -->
+  <!-- o mapa do app, no "❓" do Início: cada recurso, o que é, quando usar e onde fica. 17/11/2026: só o que importa (os
+       dois jeitos de cantar, gravar, pedir e consertar); o resto fica no ⋯ Mais do player -->
   <div class="scrim" id="folha-mapa" hidden><div class="sheet mapa" role="dialog" aria-label="O que dá pra fazer aqui">
     <div class="folha-topo"><h3>O que dá pra fazer aqui 🎤</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
     <p class="muted">Eu sou o VOICEPARTS ON STAGE, o seu karaokê: K-pop e outras músicas. Você pede uma música, eu preparo no computador do papai (uns 20 minutos), e você canta com a letra no tempo certo. Nas músicas em coreano, a letra vem também romanizada (o coreano escrito com as nossas letras).</p>
-    <div class="recurso"><i aria-hidden="true">🎤</i><span><b>Cantar</b><small>O karaokê, com a letra acendendo no tempo da voz. <em>Quando usar:</em> sempre que quiser cantar. <em>Onde:</em> toca na capa da música.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🔍</i><span><b>Pedir uma música</b><small>Você busca, escolhe a versão certa, e eu preparo. <em>Quando usar:</em> quando a música ainda não está nas suas. <em>Onde:</em> na busca, lá em cima.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🎧</i><span><b>Voz guia</b><small>A voz original baixinho junto com a música. <em>Quando usar:</em> quando você ainda não sabe a música direito. <em>Onde:</em> no player, embaixo.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🐢</i><span><b>Treinar</b><small>A música mais devagar (o tom não muda) ou um pedaço repetindo. <em>Quando usar:</em> nas partes rápidas ou difíceis, como os raps. <em>Onde:</em> no player.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">⭐</i><span><b>Ser um membro</b><small>Nas músicas de grupo: um vídeo em que a voz de um membro some nas partes que ele canta sozinho, e quem canta é você. <em>Quando usar:</em> pra cantar como se você fosse do grupo. <em>Onde:</em> no player; os vídeos prontos aparecem na capa com ⭐. ⭐ apagado = falta saber quem canta cada parte: toca nele que eu digo o que fazer.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🎮</i><span><b>Adivinha quem canta</b><small>Um jogo: a música toca e você toca na foto de quem está cantando. <em>Quando usar:</em> quando a música ainda não sabe quem canta cada parte; é isso que libera o Ser um membro. <em>Onde:</em> no player, tocando no ⭐ apagado (se eu já conheço os membros do grupo).</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🎬</i><span><b>Gravar meu cover</b><small>Você grava a sua voz (ou um vídeo seu cantando) e eu junto tudo com o karaokê, num vídeo seu. <em>Quando usar:</em> pra ter um vídeo seu cantando. <em>Onde:</em> no player, em ⋯ Mais, ou no fim da música.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo do karaokê pra galeria. <em>Quando usar:</em> pra ver sem internet ou postar. <em>Onde:</em> no ⋯ de cada capa.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">👀</i><span><b>Me ajuda a conferir</b><small>Perguntinhas sobre partes que eu não tenho certeza se ficaram no tempo. <em>Quando usar:</em> quando a capa mostra 👀 conferir. <em>Onde:</em> no 👀 da capa.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🚩</i><span><b>Fora do tempo</b><small>Marca a parte em que a letra não acompanhou a voz. <em>Quando usar:</em> na hora em que você vê, cantando. <em>Onde:</em> no player.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>Consertar a letra: toda adiantada ou atrasada, uma frase só, ou as palavras erradas. <em>Quando usar:</em> quando você já sabe o que está errado. <em>Onde:</em> no ⋯ de cada capa.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🎨</i><span><b>Tema dos vídeos</b><small>As cores e o tipo de letra dos vídeos: Clássico, Neon ou Pastel. <em>Quando usar:</em> pra mudar o visual. Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas. <em>Onde:</em> aqui embaixo.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">👥</i><span><b>Meus grupos</b><small>Dos grupos que eu conheço: as fotos, as cores e a sua bias (o seu membro favorito). <em>Quando usar:</em> pra trocar uma foto ou a cor de um membro. <em>Onde:</em> no Início, em Meus grupos.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🔔</i><span><b>Avisos</b><small>Um aviso no celular quando uma música, um vídeo de membro ou um cover fica pronto. <em>Quando usar:</em> liga uma vez e pronto. <em>Onde:</em> no fim do Início.</small></span></div>
-    <button class="btn" type="button" id="mapa-tema">🎨 Escolher o tema dos vídeos</button>
+    <div class="recurso"><i aria-hidden="true">🎤</i><span><b>Karaokê</b><small>A música sem a voz, com a letra acendendo no tempo. Nas músicas de grupo, mostra quem canta cada parte. <em>Quando usar:</em> sempre que quiser cantar. <em>Onde:</em> toca na capa da música. 🎧 Voz guia: a voz original baixinho, pra quando você ainda não sabe a música.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">💞</i><span><b>You & Me</b><small>Nas músicas de grupo: a música vira um dueto. Você é a VOICEPARTS, a sua dupla é a YOU, e a letra mostra de quem é a vez. <em>Quando usar:</em> pra cantar com alguém, junto ou mandando a sua parte. <em>Onde:</em> no player, embaixo; os prontos aparecem na capa com 💞.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🎙️</i><span><b>Gravar e mandar</b><small>Você grava a sua voz cantando, e eu monto um vídeo seu. No You & Me, a sua voz fica só nas suas partes, e quem receber canta as da YOU. <em>Quando usar:</em> pra ter um vídeo seu, ou chamar alguém pra cantar com você. <em>Onde:</em> no player, embaixo.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🔍</i><span><b>Pedir uma música</b><small>Você busca, escolhe a versão certa, e eu preparo no computador do papai. <em>Quando usar:</em> quando a música ainda não está nas suas. <em>Onde:</em> na busca, lá em cima.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🛠️</i><span><b>Algo errado?</b><small>A letra fora do tempo ou com palavras erradas: no player, em ⋯ Mais, tem 🚩 Fora do tempo (marca a parte) e os Ajustes da música. Lá também tem o 🐢 Treinar, pra cantar mais devagar ou repetir um pedaço.</small></span></div>
     <button class="btn soft" type="button" id="mapa-tour">▶ Ver o passo a passo desta tela</button>
-  </div></div>
-  <!-- o tema dos vídeos (vale para todas as músicas): antes só dava para mudar dentro dos Ajustes de uma música -->
-  <div class="scrim" id="folha-tema" hidden><div class="sheet" role="dialog" aria-label="Tema dos vídeos">
-    <div class="folha-topo"><h3>🎨 Tema dos vídeos</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
-    <p class="muted">As cores e o tipo de letra dos vídeos. Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas. Pra ver como fica antes, use os Ajustes de uma música.</p>
-    <div class="chips" id="temas-inicio" role="group" aria-label="Tema dos vídeos"></div>
   </div></div>
   <div id="toast" class="toast" role="status" hidden></div>
   <div id="folha" class="scrim" hidden><div class="sheet" id="folha-conteudo" role="dialog" aria-modal="true"></div></div>
@@ -183,8 +166,6 @@
       const grupos = [...new Set(MUSICAS.map((m) => m.artista))].sort((a, b) => a.localeCompare(b));
       if (FILTRO !== "Todas" && !grupos.includes(FILTRO)) FILTRO = "Todas";
       document.getElementById("grupos").hidden = grupos.length < 2;
-      const ver = document.getElementById("ver-grupo");
-      ver.hidden = FILTRO === "Todas"; if (!ver.hidden) ver.href = verGrupo(FILTRO);
       document.getElementById("grupos").innerHTML = ["Todas", ...grupos].map((g) => `<button class="chip" data-grupo="${esc(g)}" aria-pressed="${g === FILTRO}">${
         g === "Todas" ? "" : `<i style="background:hsl(${hue(g)} 70% 55%)"></i>`}${esc(g)}</button>`).join("");
       // a última que ela cantou (a lista vem das cantadas por último), grande no alto
@@ -200,46 +181,34 @@
         // (12/11/2026: a capa de verdade nunca aparecia: o style saía vazio, com uma aspa a mais)
         return `<div class="cell"><a class="cover${NOVAS.has(m.slug) ? " glow" : ""}${m.limpa ? " limpa" : ""}" data-slug="${esc(m.slug)}"${m.limpa ? " data-limpa" : ""} href="/video?musica=${encodeURIComponent(m.slug)}" style="${corDaCapa(m)}">
           <i class="art" aria-hidden="true" style="${m.capa ? "background-image:var(--capa)" : ""}"></i><b>${esc(m.titulo)}</b><span>${esc(m.limpa ? "💤 guardada: toca pra trazer de volta" : m.artista)}</span></a>
-          ${temConferir(m) ? `<a class="eye sinal" href="/conferir?musica=${encodeURIComponent(m.slug)}" aria-label="Me ajuda a conferir ${esc(m.titulo)}">👀 conferir</a>` : ""}
-          ${m.membros_prontos?.length ? `<a class="sinal membro-pronto" href="/video?musica=${encodeURIComponent(m.slug)}&v=seja-${encodeURIComponent(m.membros_prontos[0])}" aria-label="Cantar ${esc(m.titulo)} como ${esc(nomeMembro(m.membros_prontos[0]))}">⭐ membro</a>` : ""}
+          ${m.duetos_prontos?.length ? `<a class="sinal membro-pronto" href="/video?musica=${encodeURIComponent(m.slug)}&v=dueto-${encodeURIComponent(`${m.duetos_prontos[0].voiceparts}_${m.duetos_prontos[0].you}`)}" aria-label="Cantar o You & Me de ${esc(m.titulo)}">💞 You & Me</a>` : ""}
           <button class="more" data-mais="${esc(m.slug)}" data-universal aria-label="Mais opções de ${esc(m.titulo)}" title="Mais opções">⋯</button></div>`;
       }).join("");
       // a legenda dos sinais que estão na tela
-      const leg = [MUSICAS.some(temConferir) && "👀 conferir = tem partes que eu não tenho certeza se ficaram no tempo", MUSICAS.some((m) => m.membros_prontos?.length) && "⭐ membro = tem vídeo de Ser um membro pronto",
-        MUSICAS.some((m) => m.limpa) && "💤 guardada = o vídeo foi guardado pra economizar espaço; toca e ele volta", "⋯ = cantar, salvar no celular, ajustes, o grupo, apagar"].filter(Boolean);
+      const leg = [MUSICAS.some((m) => m.duetos_prontos?.length) && "💞 = tem You & Me pronto",
+        MUSICAS.some((m) => m.limpa) && "💤 guardada = o vídeo foi guardado pra economizar espaço; toca e ele volta", "⋯ = cantar, You & Me, salvar, ajustes, apagar"].filter(Boolean);
       document.getElementById("legenda").textContent = leg.join(" · "); document.getElementById("legenda").hidden = !MUSICAS.length;
     }
     document.getElementById("grupos").addEventListener("click", (e) => {
       const b = e.target.closest("[data-grupo]");
-      // 3.10: tocar de novo no grupo escolhido abre a tela do grupo
-      if (b && b.dataset.grupo !== "Todas" && b.dataset.grupo === FILTRO) { location.href = verGrupo(FILTRO); return; }
       if (b) { FILTRO = b.dataset.grupo; desenharMusicas(); }
     });
     const verGrupo = (g) => `/grupo?nome=${encodeURIComponent(g)}`;
     const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
-    const nomeMembro = (id) => id.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
-    // a música tem partes para ela conferir (a situação "quase pronta", que ela nunca vê com esse nome)
-    const QUASE = ["quase", "pronta"].join(" ");
-    const temConferir = (m) => m.situacao === QUASE;
-    // os grupos dela (a capa da última música de cada um) e os covers prontos ou sendo montados
+    // as gravações prontas ou sendo montadas; e quais artistas são grupos que eu conheço (o You & Me é só deles)
     let COVERS = [];
     const GRUPOS = new Map();   // artista → tem os membros aqui (o perfil do grupo)
     async function desenharExtras() {
-      // 13/11/2026: só os grupos que eu conheço (com os membros): cantor solo e banda não têm membros para mudar
       const todos = [...new Map(MUSICAS.map((m) => [m.artista, m])).values()];
       await Promise.all(todos.filter((m) => !GRUPOS.has(m.artista)).map((m) => fetch(`/api/grupos/${grupoSlug(m.artista)}`, { cache: "no-store" })
         .then((r) => GRUPOS.set(m.artista, r.ok)).catch(() => {})));
-      const grupos = todos.filter((m) => GRUPOS.get(m.artista));
-      document.getElementById("meus-grupos").hidden = !grupos.length;
-      document.getElementById("lista-grupos").innerHTML = grupos.map((m) => `<a class="mini" href="${verGrupo(m.artista)}"><span class="art" aria-hidden="true" style="${corDaCapa(m)};background-image:var(--capa, linear-gradient(140deg, var(--c1), var(--c2)))"></span>
-        <b>${esc(m.artista)}</b><span>Fotos, cores e a sua bias</span></a>`).join("");
       try { COVERS = (await (await fetch("/api/gravacoes", { cache: "no-store" })).json()).gravacoes || []; } catch {}
       const covers = COVERS.filter((g) => !g.erro).slice(0, 12);
       document.getElementById("meus-covers").hidden = !covers.length;
       document.getElementById("lista-covers").innerHTML = covers.map((g) => {
         const m = MUSICAS.find((x) => x.slug === g.slug) || { titulo: g.slug, artista: "", slug: g.slug };
         return `<a class="mini" href="/gravar?musica=${encodeURIComponent(g.slug)}"><span class="art" aria-hidden="true" style="${corDaCapa(m)};background-image:var(--capa, linear-gradient(140deg, var(--c1), var(--c2)))"></span>
-          <b>Cover de ${esc(m.titulo)}</b><span>${g.cover ? "🎬 Pronto: toca pra ver" : PC ? "⏳ O computador está montando" : "⏳ Fica pronto quando o computador ligar 💻"}</span></a>`;
+          <b>${g.chave?.includes("~dueto-") ? "💞 You & Me" : "Cover"} de ${esc(m.titulo)}</b><span>${g.cover ? "🎬 Pronto: toca pra ver" : PC ? "⏳ O computador está montando" : "⏳ Fica pronto quando o computador ligar 💻"}</span></a>`;
       }).join("");
     }
     // as cores do grupo (enquanto a capa não chega) e a capa de verdade, como variáveis do CSS
@@ -260,11 +229,9 @@
         : `<div class="folha-topo"><h3>${esc(m.titulo)}</h3><button class="fechar" type="button" data-acao="fechar" aria-label="Fechar">✕</button></div>
            ${m.limpa ? `<button class="opt" data-acao="trazer"><i aria-hidden="true">💤</i><span><b>Trazer de volta</b><small>O vídeo foi guardado pra economizar espaço. Fica pronta ${UI.quando(PC)}.</small></span></button>`
              : `<a class="opt" href="/video?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">▶</i><span><b>Cantar</b><small>Abre o karaokê dessa música.</small></span></a>`}
-           ${(m.membros_prontos || []).map((id) => `<a class="opt" href="/video?musica=${encodeURIComponent(slug)}&v=seja-${encodeURIComponent(id)}"><i aria-hidden="true">⭐</i><span><b>Cantar como ${esc(nomeMembro(id))}</b><small>O vídeo de Ser um membro: a voz de ${esc(nomeMembro(id))} some nas partes que canta sozinha, e quem canta é você.</small></span></a>`).join("")}
+           ${GRUPOS.get(m.artista) && !m.limpa ? `<a class="opt" href="/dueto?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">💞</i><span><b>You & Me</b><small>A música vira um dueto: você é a VOICEPARTS, e a sua dupla é a YOU.</small></span></a>` : ""}
+           <button class="opt" data-acao="salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo para a galeria, para ver ou mandar depois.</small></span></button>
            <a class="opt" href="/ajustes?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>A letra adiantada ou atrasada, uma frase fora do tempo, ou as palavras erradas.</small></span></a>
-           <button class="opt" data-acao="salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo para a galeria, para ver ou postar depois.</small></span></button>
-           ${temConferir(m) ? `<a class="opt" href="/conferir?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">👀</i><span><b>Me ajuda a conferir?</b><small>Tem partes que eu não tenho certeza se ficaram no tempo. Leva 1 minutinho.</small></span></a>` : ""}
-           ${GRUPOS.get(m.artista) ? `<a class="opt" href="${verGrupo(m.artista)}"><i aria-hidden="true">👥</i><span><b>O grupo</b><small>As fotos e as cores dos membros, e a sua bias (o seu membro favorito).</small></span></a>` : ""}
            <button class="opt danger" data-acao="apagar"><i aria-hidden="true">🗑️</i><span><b>Apagar</b><small>Ela sai das suas músicas. Dá pra pedir de novo depois.</small></span></button>`;
       folha.hidden = false; abertaEm = Date.now();
     }
@@ -444,17 +411,15 @@
     var tourInicio = null, tourBuscar = null;
     tela();
     ui.then((m) => {
-      // o "❓" do Início abre o mapa do app; o mapa tem o passo a passo e o tema
-      const mapa = m.ligarFolha($("folha-mapa")), tema = m.ligarFolha($("folha-tema"));
+      // o "❓" do Início abre o mapa do app; o mapa tem o passo a passo
+      const mapa = m.ligarFolha($("folha-mapa"));
       tourInicio = m.ajudaDaTela({ chave: "tourInicio", onde: document.querySelector("#inicio .marca-linha"), abrirAgora: false, aoAjuda: () => mapa.abrir(),
         aoTerminar: () => perguntarAviso().catch(() => {}), passos: () => [
           { id: "oi", alvo: document.querySelector("#inicio h1"), texto: "🎤 Oi! Eu sou o VOICEPARTS ON STAGE, o seu karaokê: K-pop e outras músicas. Você pede uma música, eu preparo, e você canta com a letra no tempo certo (nas em coreano, também romanizada: o coreano escrito com as nossas letras)." },
           { id: "busca", alvo: document.querySelector("#inicio .cabeca .search"), texto: "🔍 Busca pelo nome da música ou do grupo, ou cola um link do YouTube." },
           { id: "pc", alvo: $("pc"), texto: "💻 Eu preparo as músicas no computador do papai. Uma música nova fica pronta em uns 20 minutos, e o computador precisa estar ligado. Enquanto isso, ela aparece em Preparando." },
-          { id: "capa", alvo: document.querySelector("#musicas .cell"), texto: "▶ Toca na capa pra cantar. No ⋯ tem salvar no celular, os ajustes, o grupo e apagar." },
-          { id: "sinais", alvo: $("legenda"), texto: "Os sinais nas capas: 👀 conferir = tem partes pra você me ajudar a conferir · ⭐ membro = tem vídeo de Ser um membro pronto · 💤 guardada = toca pra trazer de volta." },
-          { id: "grupos", alvo: $("meus-grupos"), texto: "👥 Seus grupos: troca as fotos e as cores dos membros, e marca a sua bias (o seu membro favorito)." },
-          { id: "mapa", alvo: document.querySelector("#inicio [data-ajuda]"), texto: "❓ Aqui tem o mapa de tudo o que dá pra fazer no app: voz guia, treinar, ser um membro, gravar cover, tema… e quando usar cada um." },
+          { id: "capa2", alvo: document.querySelector("#musicas .cell"), texto: "▶ Toca na capa pra cantar no karaokê. Nas músicas de grupo em que eu sei quem canta cada parte, o ⋯ tem o 💞 You & Me: a música vira um dueto, você e a sua dupla." },
+          { id: "mapa2", alvo: document.querySelector("#inicio [data-ajuda]"), texto: "❓ Aqui tem o mapa do app: karaokê, You & Me, gravar e mandar, e o que fazer quando algo está errado." },
         ] });
       tourBuscar = m.ajudaDaTela({ chave: "tourBuscar", onde: document.querySelector("#buscar .top"), abrirAgora: false, passos: () => [
         { alvo: document.querySelector("#buscar .search"), texto: "🔍 Digita o nome da música ou do grupo, ou cola um link do YouTube. A mais provável aparece em cima, com “É essa?”." },
@@ -462,22 +427,6 @@
         { alvo: document.querySelector("#buscar .back"), texto: "‹ Volta para as suas músicas, no Início. O que você pedir aparece lá, em Preparando." },
       ] });
       $("mapa-tour").addEventListener("click", () => { mapa.fechar(); scrollTo({ top: 0 }); tourInicio.abrir(true); });
-      $("mapa-tema").addEventListener("click", async () => {
-        mapa.fechar(); tema.abrir();
-        const NOMES = { classico: "Clássico", neon: "Neon", pastel: "Pastel" };
-        let d = { tema: "classico", temas: Object.keys(NOMES) };
-        try { d = await (await fetch("/api/tema", { cache: "no-store" })).json(); } catch {}
-        const desenhar = () => ($("temas-inicio").innerHTML = d.temas.map((t) => `<button class="chip" data-tema="${esc(t)}" aria-pressed="${t === d.tema}">${esc(NOMES[t] || t)}</button>`).join(""));
-        desenhar();
-        $("temas-inicio").onclick = async (e) => {
-          const b = e.target.closest("[data-tema]"); if (!b || b.dataset.tema === d.tema) return;
-          try {
-            const r = await fetch("/api/tema", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tema: b.dataset.tema }) });
-            if (!r.ok) throw new Error(r.status);
-            d.tema = b.dataset.tema; desenhar(); toast(`Tema ${NOMES[d.tema] || d.tema}: as músicas novas já saem assim ✨`);
-          } catch { toast("Não consegui trocar o tema agora 😢 — tenta de novo"); }
-        };
-      });
       if (location.hash === "#buscar") tourBuscar.abrir(); else primeiraCarga.then(() => tourInicio.abrir());
     });
     function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200); }

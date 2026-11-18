@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* You & Me: ela escolhe quem vai ser (VOICEPARTS) e quem é a parceira (YOU); a música inteira vira um dueto das duas */
+    .passo { font: 900 18px Nunito, sans-serif; margin: 0; }
+    .passo b { color: var(--c); }
+    .fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px; }
+    .foto { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border: 0; border-radius: 16px; background: none;
+      color: var(--text); font: 800 16px Nunito, sans-serif; cursor: pointer; min-height: 44px; }
+    .foto i { width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--c); background: var(--c) center / cover no-repeat;
+      display: grid; place-items: center; font: 900 28px Nunito, sans-serif; color: #fff; font-style: normal; }
+    .foto small { color: var(--gold); font-weight: 900; font-size: 12px; }
+    .foto[aria-pressed="true"] { background: var(--surface-2); outline: 3px solid var(--sel); }
+    .foto[aria-pressed="true"] i { box-shadow: 0 0 18px var(--sel); }
+    .foto[disabled] { opacity: .3; cursor: default; }
+    .rotulo { font: 900 12px Nunito, sans-serif; color: var(--sel); min-height: 16px; }
+    #dupla { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; text-align: center; font: 900 20px Nunito, sans-serif; }
+    #dupla span:first-child { color: var(--voiceparts); } #dupla span:last-child { color: var(--you); }
+    .par { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+    .par .btn { padding: 10px 14px; min-height: 44px; font-size: 16px; white-space: nowrap; width: auto; }
+    .par .acoes { display: flex; gap: 8px; }
+    :root { --voiceparts: #ff5fa8; --you: #43d6ff; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+      <div style="min-width:0"><div class="brand">💞 You & Me</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <p class="muted" id="ajuda">A música vira um dueto: você é a VOICEPARTS, e a sua dupla é a YOU. Você escolhe um membro pra cada uma; os outros membros eu divido entre vocês duas, pra cada uma cantar mais ou menos o mesmo tanto. A letra mostra de quem é a vez. Dá pra cantar junto aqui, ou gravar a sua parte e mandar pra alguém cantar a da YOU.</p>
+    <section class="card" id="escolha" hidden>
+      <p class="passo" style="--c:var(--voiceparts)">1. Quem você vai ser? <b>VOICEPARTS</b></p>
+      <div class="fotos" id="fotos-voiceparts" style="--sel:var(--voiceparts)"></div>
+      <p class="passo" style="--c:var(--you)">2. E quem é a sua dupla? <b>YOU</b></p>
+      <div class="fotos" id="fotos-you" style="--sel:var(--you)"></div>
+      <div id="dupla" aria-live="polite"></div>
+      <button class="btn" id="fazer" disabled>Fazer o vídeo 💞</button>
+      <p class="muted" id="quando" style="margin:0"></p>
+    </section>
+    <section class="card" id="prontos" hidden><b>Seus You & Me</b><div id="lista" style="display:flex;flex-direction:column;gap:12px"></div></section>
+    <section class="card" id="sem" hidden>
+      <p style="margin:0">O You & Me funciona em música de grupo, quando eu sei quem canta cada parte. Nesta, ainda não sei: canta no karaokê 🎤</p>
+      <a class="btn" id="ir-karaoke" href="/">🎤 Cantar no karaokê</a>
+    </section>
+    <a class="btn soft" id="ir-grupo" href="#" hidden>👥 Fotos e bias do grupo</a>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script>
+    const fraseDoAviso = async () => (await import("/ui.js")).fraseDoAviso();
+    const quandoFica = async (min) => { const m = await import("/ui.js"); return m.quando(await m.pcLigado(), min); };
+    // o tempo do vídeo do dueto, medido de ponta a ponta (17/11/2026): do toque em "Fazer o vídeo" ao vídeo na nuvem,
+    // 4,5 min (IVE "Kitsch", 3 min de música, com o computador livre)
+    const MIN = 5;
+
+    const $ = (id) => document.getElementById(id);
+    const slug = new URLSearchParams(location.search).get("musica");
+    const enc = encodeURIComponent(slug);
+    const base = `/files/musicas/${enc}`;
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 3600); };
+    const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
+    $("voltar").href = `/video?musica=${enc}`;
+    $("ir-karaoke").href = `/video?musica=${enc}`;
+    const S = (window.dueto = { song: null, bias: null, voiceparts: null, you: null, prontos: [], fazendo: [] });
+    const nome = (id) => S.song.members.find((m) => m.id === id)?.name ?? id;
+    const chave = (a, y) => `${a}_${y}`;
+
+    function fotos(lado) {
+      const ms = [...S.song.members].sort((a, b) => (b.id === S.bias) - (a.id === S.bias));   // a bias primeiro
+      const outro = lado === "voiceparts" ? S.you : S.voiceparts;
+      $(`fotos-${lado}`).innerHTML = ms.map((m) => `
+        <button class="foto" data-lado="${lado}" data-membro="${esc(m.id)}" aria-pressed="${S[lado] === m.id}" ${m.id === outro ? "disabled" : ""} style="--c:${esc(m.color)}">
+          <i style="background-image:${m.photo ? `url('${esc(`${base}/${m.photo}`)}')` : "none"}">${m.photo ? "" : esc(m.name[0] ?? "")}</i>
+          <span>${esc(m.name)}</span>${m.id === S.bias ? "<small>★ sua bias</small>" : ""}
+          <span class="rotulo">${S[lado] === m.id ? (lado === "voiceparts" ? "VOICEPARTS" : "YOU") : ""}</span>
+        </button>`).join("");
+    }
+    function desenhar() {
+      fotos("voiceparts"); fotos("you");
+      const ok = S.voiceparts && S.you && S.voiceparts !== S.you;
+      $("dupla").innerHTML = ok ? `<span>VOICEPARTS<br><small>${esc(nome(S.voiceparts))}</small></span><span>💞</span><span>YOU<br><small>${esc(nome(S.you))}</small></span>` : "";
+      const k = ok && chave(S.voiceparts, S.you);
+      const pronto = ok && S.prontos.includes(k), fazendo = ok && S.fazendo.includes(k);
+      $("fazer").disabled = !ok || fazendo;
+      $("fazer").textContent = pronto ? "▶ Cantar esse You & Me" : fazendo ? "Fazendo o vídeo… ✨" : "Fazer o vídeo 💞";
+      $("fazer").dataset.pronto = pronto ? "1" : "";
+      // a lista dos prontos e dos que estão sendo feitos
+      const pares = [...new Set([...S.prontos, ...S.fazendo])];
+      $("prontos").hidden = !pares.length;
+      $("lista").innerHTML = pares.map((p) => {
+        const [a, y] = p.split("_"), v = `dueto-${p}`;
+        return `<div class="par" data-par="${esc(p)}"><span><b style="color:var(--voiceparts)">VOICEPARTS</b> ${esc(nome(a))} 💞 <b style="color:var(--you)">YOU</b> ${esc(nome(y))}</span>
+          ${S.prontos.includes(p) ? `<span class="acoes"><a class="btn" data-cantar href="/video?musica=${enc}&v=${encodeURIComponent(v)}">▶ Cantar</a><a class="btn soft" data-gravar href="/gravar?musica=${enc}&v=${encodeURIComponent(v)}">🎙️ Gravar</a></span>`
+            : `<span class="muted" data-fazendo>${S.pc === false ? "Espera o computador ligar 💻" : "Fazendo… ✨"}</span>`}</div>`;
+      }).join("");
+    }
+    async function carregar() {
+      S.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
+      $("titulo").textContent = `${S.song.title} · ${S.song.artist}`;
+      const perfil = await fetch(`/api/grupos/${grupoSlug(S.song.artist)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (!perfil || (S.song.members?.length ?? 0) < 2) { $("sem").hidden = false; return; }
+      $("ir-grupo").href = `/grupo?nome=${encodeURIComponent(S.song.artist)}`; $("ir-grupo").hidden = false;
+      S.bias = S.song.members.some((m) => m.id === perfil.bias) ? perfil.bias : null;
+      S.voiceparts = S.bias;
+      $("escolha").hidden = false;
+      $("quando").textContent = `O computador do papai faz o vídeo ${await quandoFica(MIN)}.`;
+      await atualizar();
+    }
+    // o que está pronto e o que está sendo feito; enquanto algum está sendo feito, confere de novo a cada 10 s
+    async function atualizar() {
+      // uma consulta que falha (internet piscou) não é "acabou": fica como estava e tenta de novo
+      const lista = await fetch("/api/musicas", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (!lista?.musicas) { clearTimeout(atualizar.t); atualizar.t = setTimeout(atualizar, 10000); return; }
+      const antes = new Set(S.fazendo); S.pc = lista.pc?.ligado;
+      S.fazendo = (lista.pedidos ?? []).filter((p) => p.tipo?.startsWith("dueto:") && p.slug === slug && ["esperando", "preparando", "tentar depois"].includes(p.estado))
+        .map((p) => p.tipo.split(":").slice(1).join("_"));
+      S.prontos = ((lista.musicas ?? []).find((m) => m.slug === slug)?.duetos_prontos ?? []).map((d) => chave(d.voiceparts, d.you));
+      for (const k of antes) if (!S.fazendo.includes(k)) {
+        const [a, y] = k.split("_");
+        toast(S.prontos.includes(k) ? `💞 O You & Me com ${nome(a)} e ${nome(y)} ficou pronto! Toca em ▶ Cantar` : `O You & Me com ${nome(a)} e ${nome(y)} não deu certo 😢 Tenta de novo`);
+      }
+      desenhar();
+      clearTimeout(atualizar.t);
+      if (S.fazendo.length) atualizar.t = setTimeout(atualizar, 10000);
+    }
+    $("escolha").addEventListener("click", async (e) => {
+      const f = e.target.closest(".foto");
+      if (f && !f.disabled) { S[f.dataset.lado] = S[f.dataset.lado] === f.dataset.membro ? null : f.dataset.membro; desenhar(); return; }
+      if (e.target.closest("#fazer") && $("fazer").dataset.pronto) { location.href = `/video?musica=${enc}&v=dueto-${encodeURIComponent(chave(S.voiceparts, S.you))}`; return; }
+      if (!e.target.closest("#fazer") || $("fazer").disabled) return;
+      try {
+        const r = await fetch(`/api/musicas/${enc}/dueto`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voiceparts: S.voiceparts, you: S.you }) });
+        if (!r.ok) throw new Error(r.status);
+        S.fazendo.push(chave(S.voiceparts, S.you)); desenhar();
+        toast(`Pedido feito! Fica pronto ${await quandoFica(MIN)}. ${await fraseDoAviso()}`);
+        clearTimeout(atualizar.t); atualizar.t = setTimeout(atualizar, 10000);
+      } catch { toast(navigator.onLine ? "Não consegui pedir agora 😢" : "Sem internet 📶"); }
+    });
+    S.pronto = carregar();
+  </script>
+  <script type="module">
+    // a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
+    import { ajudaDaTela, faixaDeEstado } from "/ui.js";
+    const q = (s) => document.querySelector(s);
+    faixaDeEstado();
+    const tour = ajudaDaTela({ chave: "tourDueto", abrirAgora: false, passos: () => [
+      { id: "oque", alvo: q("#ajuda"), texto: "💞 You & Me: a música vira um dueto. Você é a VOICEPARTS, a sua dupla é a YOU, e a letra mostra de quem é a vez." },
+      { id: "escolha", alvo: q("#escolha:not([hidden])") || q("#sem"), texto: "Escolha quem você vai ser e quem é a sua dupla, e toca em Fazer o vídeo. Quando ficar pronto, aparece ▶ Cantar." },
+      { id: "gravar", alvo: q("#prontos:not([hidden])") || q("#escolha:not([hidden])") || q("#sem"), texto: "🎙️ Gravar: você canta as suas partes, e eu monto um vídeo pra você mandar. Quem recebe canta as partes da YOU." },
+    ] });
+    setTimeout(() => tour.abrir(), 2000);
+  </script>
+</body>
+</html>

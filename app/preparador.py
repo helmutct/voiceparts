@@ -7,6 +7,7 @@ uso: uv run python -m app.preparador                  (fica esperando pedidos)
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -235,7 +236,8 @@ def _stage(p: dict, step: str) -> None:
     text, done = STAGES.get(step, (None, None))
     if text:
         try:
-            _post(f"/api/pc/pedido/{p['id']}", {"estado": "preparando", "etapa": text, "progresso": done})
+            # com a música, quando o pedido já tem (o You & Me): sem ela, a nuvem antiga apagava o slug do pedido
+            _post(f"/api/pc/pedido/{p['id']}", {"estado": "preparando", "etapa": text, "progresso": done, "slug": p.get("slug")})
         except requests.RequestException:
             pass   # a etapa é só informação; a música continua
 
@@ -284,37 +286,38 @@ def fetch_pasted(p: dict):
     return out
 
 
-def make_member_mode(p: dict) -> tuple[str, str | None]:
-    """3.17: o "Seja um membro": o áudio sem a voz do membro (conferido: estalo, a voz some, as outras ficam) e o vídeo
-    do modo, num processo à parte (a separação usa a GPU); o vídeo vai para a nuvem ao lado dos outros"""
-    slug, membro = p["slug"], p["tipo"].split(":", 1)[1]
+def make_duet(p: dict) -> tuple[str, str | None]:
+    """You & Me: o vídeo do dueto (só o render: o áudio é o instrumental inteiro), num processo à parte; o vídeo vai para
+    a nuvem ao lado dos outros"""
+    slug = p["slug"]
+    _, voiceparts, you = p["tipo"].split(":", 2)
     folder = config.SONGS / slug
-    if not (folder / "vocals.flac").exists() or not (folder / "song.json").exists():
+    if not (folder / "song.json").exists() or not (config.VIDEO / "public" / "musicas" / slug / "instrumental.m4a").exists():
         return "erro", "a música não está pronta neste computador"
     _stage(p, "vídeo")
     exe, flags = python_exe()
-    r = subprocess.run([exe, "-m", "app.seja", str(folder), membro, "--video"], capture_output=True, text=True, encoding="utf-8",
+    r = subprocess.run([exe, "-m", "app.dueto", str(folder), voiceparts, you, "--video"], capture_output=True, text=True, encoding="utf-8",
                        errors="replace", creationflags=flags, cwd=config.ROOT)
-    linhas = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
-    conf = next((x for x in linhas if "passou" in x), None)
-    if r.returncode or not conf:
-        return "erro", (r.stderr.strip().splitlines() or ["o modo não saiu"])[-1][:300]
-    if not conf["passou"]:
-        return "erro", f"o áudio do modo não passou: estalo {conf['estalo_db']} dB, sobra da voz {conf['fantasma_db']} dB"
-    video = folder / f"video-seja-{membro}.mp4"
+    video = folder / f"video-dueto-{voiceparts}_{you}.mp4"
+    if r.returncode or not video.exists():
+        return "erro", (r.stderr.strip().splitlines() or ["o vídeo do dueto não saiu"])[-1][:300]
     with open(video, "rb") as fh:
         _put(f"musicas/{slug}/{video.name}", fh)
     if _size_online(f"musicas/{slug}/{video.name}") != video.stat().st_size:
-        return "erro", "o vídeo do modo não chegou inteiro"
+        return "erro", "o vídeo do dueto não chegou inteiro"
     return "pronta", None
 
 
 def prepare(p: dict) -> tuple[str, str | None]:
-    if str(p.get("tipo") or "").startswith("seja:") and p.get("slug"):
+    if str(p.get("tipo") or "").startswith("dueto:") and p.get("slug"):
+        # o sinal continua durante o render (antes, no "Ser um membro", o PC aparecia desligado depois de 2 min)
+        stop = threading.Event()
+        threading.Thread(target=_keep_signaling, args=(stop,), daemon=True).start()
         _awake(True)
         try:
-            estado, motivo = make_member_mode(p)
+            estado, motivo = make_duet(p)
         finally:
+            stop.set()
             _awake(False)
         if estado == "erro":
             _avisar_papai(p, motivo)
@@ -480,7 +483,13 @@ def make_covers() -> int:
     done = 0
     for g in r.json().get("gravacoes") or []:
         folder = config.SONGS / g["slug"]
-        if not (folder / "video-karaoke.mp4").exists():
+        # You & Me: gravada por cima de um dueto (o nome do arquivo diz qual: <hora>-microfone~dueto-<voiceparts>_<you>.webm)
+        par = re.search(r"~dueto-([a-z0-9-]+_[a-z0-9-]+)\.", g["chave"])
+        base = folder / (f"video-dueto-{par[1]}.mp4" if par else "video-karaoke.mp4")
+        if par and not base.exists() and (folder / "song.json").exists():
+            exe, flags = python_exe()   # o dueto foi limpo daqui: faz de novo
+            subprocess.run([exe, "-m", "app.dueto", str(folder), *par[1].split("_", 1), "--video"], cwd=config.ROOT, capture_output=True, creationflags=flags)
+        if not base.exists():
             _post(f"/api/pc/gravacoes/{g['id']}/montada", {"erro": "a música não está pronta neste computador"})
             continue
         covers = folder / "covers"; covers.mkdir(exist_ok=True)
@@ -489,7 +498,8 @@ def make_covers() -> int:
         got.raise_for_status()
         rec.write_bytes(got.content)
         exe, flags = python_exe()
-        args = [exe, "-m", "app.cover", str(folder), str(rec), g["tipo"]] + ([str(g["inicio_s"])] if g["inicio_s"] is not None else [])
+        args = [exe, "-m", "app.cover", str(folder), str(rec), g["tipo"]] + ([str(g["inicio_s"])] if g["inicio_s"] is not None else []) \
+            + (["--dueto", par[1]] if par else [])
         p = subprocess.run(args, cwd=config.ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            env={**os.environ, "PYTHONIOENCODING": "utf-8"}, creationflags=flags)
         out = covers / f"{rec.stem}-cover.mp4"

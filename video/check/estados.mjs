@@ -1,6 +1,6 @@
 // Conferência dos estados (2.6): no Chrome sem janela, em tamanho de iPhone, no app no ar, cada estado da tabela
 // provocado de propósito (a resposta da biblioteca é trocada por uma música de teste em cada estado). Confere a frase
-// de cada capinha, a etapa ao tocar, o 👀 da quase pronta e o brilho da que acabou de ficar pronta.
+// de cada capinha, a etapa ao tocar, a quase pronta como pronta e o brilho da que acabou de ficar pronta.
 // Uso: node check/estados.mjs <url> [--foto <arquivo.png>]
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -41,7 +41,8 @@ check(await page.$('[data-pedido="2"] .bar') !== null, "preparando: com a barrin
 await page.tap('[data-pedido="2"]');
 await page.waitForFunction(() => !document.getElementById("toast").hidden, { timeout: 5000 }).catch(() => {});
 check((await page.$eval("#toast", (t) => t.innerText)) === "No Meio: Fazendo o vídeo… 40%", `tocando na capinha, a etapa: "${await page.$eval("#toast", (t) => t.innerText)}"`);
-check(await page.$eval('a[href*="t-quase"]', (a) => !!a.parentElement.querySelector(".eye")), "quase pronta: a capa com o 👀");
+// 17/11/2026: o conferir saiu; a quase pronta é, para ela, uma música pronta (sem 👀)
+check(await page.$eval('a[href*="t-quase"]', (a) => !a.parentElement.querySelector(".eye") && !a.closest(".cell").innerText.includes("conferir")), "quase pronta: a capa como a de uma pronta, sem 👀");
 check(await page.$eval('a[href*="t-pronta"]', (a) => !a.parentElement.querySelector(".eye")), "pronta: a capa normal");
 if (FOTO) await page.screenshot({ path: FOTO, fullPage: true });
 

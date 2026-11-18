@@ -1,7 +1,8 @@
 // Conferência do "Tá estranho" (2.19), hoje "Fora do tempo": no Chrome sem janela, em tamanho de iPhone, no app no ar.
 // Pula para o meio de uma frase conhecida, toca no botão e confere: a frase dela, e a marca na nuvem com a frase certa
 // (pelo song.json da nuvem) e a versão. 12/11/2026: e o ciclo da marca: a frase vira pergunta (`marcada` no song.json),
-// a música vira "quase pronta", e o "Me ajuda a conferir?" pergunta essa frase primeiro. No fim, desfaz a marca e confere
+// a música vira "quase pronta" (17/11/2026: o conferir saiu; o "Fora do tempo" fica no ⋯ Mais e marca a parte que
+// tocava quando ela abriu o Mais). No fim, desfaz a marca e confere
 // que a música voltou como estava (MANTER_MARCA=1 deixa a marca, para o script de prova ver se ela chega ao histórico do PC).
 // Uso: node check/estranho.mjs <url> <slug> <índice da frase>
 import { readdirSync, statSync } from "node:fs";
@@ -34,6 +35,8 @@ let marcou = null;
 page.on("response", async (r) => { if (r.url().endsWith("/api/marcas")) marcou = await r.json().catch(() => null); });
 // (toca no vídeo só para trazer a barra: com ela aberta, o toque no meio cai na área vazia e a esconde)
 if (await page.$eval("#ctrls", (c) => c.classList.contains("hide"))) { await page.tap("#v"); await wait(200); }
+await page.tap("#mais");
+await wait(1500);   // abrir o Mais e procurar o botão leva um tempo: a marca é do instante em que ela abriu
 await page.tap("#estranho");
 await page.waitForFunction(() => !document.getElementById("aviso").hidden, { timeout: 8000 }).catch(() => {});
 const dito = await page.$eval("#aviso", (a) => a.innerText);
@@ -51,11 +54,6 @@ const comCookie = { headers: { Cookie: `aos=${process.env.APP_ACCESS_KEY}` } };
 const situacao = async () => (await (await fetch(`${BASE}/api/musicas`, comCookie)).json()).musicas.find((x) => x.slug === SLUG)?.situacao;
 const nuvem = async () => (await fetch(`${BASE}/files/musicas/${SLUG}/song.json?t=${Date.now()}`, { ...comCookie, cache: "no-store" })).json();
 check((await nuvem()).lines[+I].marcada === true && (await situacao()) === "quase pronta", `a frase ${I} virou pergunta (marcada no song.json) e a música está "quase pronta"`);
-check((await page.$eval("#conferir", (c) => !c.hidden && c.innerText.includes("Você marcou"))), "o fim da música convida a conferir a parte marcada");
-await page.goto(`${BASE}/conferir?musica=${SLUG}`, { waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => document.querySelector("#pergunta h3"), { timeout: 30000 }).catch(() => {});
-const p1 = await page.$eval("#pergunta", (x) => x.innerText).catch(() => "");
-check(p1.startsWith("Você marcou essa parte 🚩") && p1.includes(l.rom), `o conferir pergunta primeiro a parte que ela marcou: "${p1.split(/\n/).slice(0, 2).join(" / ")}"`);
 await browser.close();
 if (!process.env.MANTER_MARCA && marcou?.id) {
   // a limpeza: desfaz a marca (a frase deixa de ser pergunta se não houver outra marca nela)

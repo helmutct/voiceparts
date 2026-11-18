@@ -20,12 +20,13 @@ async function baixar(url, nome, progresso) {
 // `aviso(texto)`: uma frase dela quando não deu
 export function salvador({ rotulo, ocupado, aviso }) {
   let pronto = null;
-  return async function salvar(url, nome) {
+  // `texto`: a mensagem que vai junto quando ela manda (You & Me: "Canta comigo!"); nem todo app usa
+  return async function salvar(url, nome, texto) {
     try {
       if (!pronto || pronto.url !== url) { ocupado(true); pronto = { url, file: await baixar(url, nome, rotulo) }; }
       ocupado(false);
       if (navigator.canShare && navigator.canShare({ files: [pronto.file] })) {
-        await navigator.share({ files: [pronto.file] });
+        await navigator.share(texto ? { files: [pronto.file], text: texto } : { files: [pronto.file] });
       } else {
         // sem o menu (computador): o download comum
         const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(pronto.file), download: nome });

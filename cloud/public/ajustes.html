@@ -53,24 +53,17 @@
       </div>
       <span class="pill" id="atraso">sem ajuste</span>
     </section>
-    <section class="card" style="gap:12px">
-      <h3>🎨 Tema do vídeo</h3>
-      <p class="muted">O tema vale para todas as músicas: dá pra trocar aqui (vendo a prévia) ou no ❓ do Início.</p>
-      <div class="chips" id="temas" role="group" aria-label="Tema do vídeo"></div>
-      <p class="muted" id="tema-nota">Muda aqui na prévia agora. Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas.</p>
-    </section>
     <!-- 12/11/2026: cada ajuste diz o que faz (antes: "A letra está errada" abria o acerto do tempo, e "Voltar ao
          começo" apagava tudo sem perguntar) -->
     <h2 class="ajustes-titulo">Mais ajustes</h2>
-    <a class="opt" id="jogo" hidden href="#"><i aria-hidden="true">🎮</i><span><b>Adivinha quem canta!</b><small><em>Pra marcar a música toda:</em> ouve e toca na foto de quem está cantando. Assim a música aprende quem canta cada parte (e libera o "Ser um membro").</small></span></a>
-    <button class="opt" id="quem" hidden><i aria-hidden="true">🎤</i><span><b>Quem canta cada parte</b><small><em>Pra trocar uma frase ou outra:</em> escolhe a frase e quem canta. O nome e a cor aparecem no vídeo. Pra marcar a música toda, o jogo é mais rápido.</small></span></button>
+    <button class="opt" id="quem" hidden><i aria-hidden="true">🎤</i><span><b>Quem canta cada parte</b><small><em>Pra trocar uma frase ou outra:</em> escolhe a frase e quem canta. O nome e a cor aparecem no vídeo e no You & Me.</small></span></button>
     <section class="card" id="quem-lista" hidden style="gap:10px"><h3>Toca na frase para escolher quem canta</h3><div id="quem-frases"></div></section>
     <section class="card" id="colar-caixa" hidden style="gap:10px"><h3>Cole a letra aqui</h3>
       <p class="muted">De qualquer lugar: uma frase por linha. Eu acerto o tempo com a música.</p>
       <textarea id="colar-texto" rows="8" style="width:100%;min-height:160px;padding:12px;border-radius:16px;background:var(--ink);color:var(--text);border:1px solid var(--line);font:inherit;font-size:16px" aria-label="A letra"></textarea>
       <button class="btn" id="colar-ok">Usar esta letra</button></section>
     <section class="card" id="lista" hidden style="gap:10px"><h3>Qual frase?</h3><div id="frases"></div></section>
-    <button class="opt" id="refazer"><i aria-hidden="true">🔄</i><span><b>Refazer o vídeo</b><small>Faz o vídeo de novo com o tema, as cores e as fotos de agora, e com o que eu aprendi depois, como quem canta cada parte (uns 10 minutos).</small></span></button>
+    <button class="opt" id="refazer"><i aria-hidden="true">🔄</i><span><b>Refazer o vídeo</b><small>Faz o vídeo de novo com as cores e as fotos de agora, e com o que eu aprendi depois, como quem canta cada parte (uns 10 minutos).</small></span></button>
     <button class="opt" id="desfazer"><i aria-hidden="true">↩️</i><span><b>Desfazer o último ajuste</b><small>Volta como estava antes da sua última mudança.</small></span></button>
     <button class="opt" id="comeco"><i aria-hidden="true">🧹</i><span><b>Desfazer todos os meus ajustes</b><small>A música volta como veio, sem nenhum ajuste seu. Eu pergunto antes.</small></span></button>
     </div>
@@ -102,36 +95,13 @@
       $("titulo").textContent = `${A.song.title} · ${A.song.artist}`;
       $("atraso").textContent = fmt(A.song.lyrics_offset ?? 0);
       $("quem").hidden = !A.song.members?.length;
-      // 3.12: o jogo marca quem canta a música toda, sempre que o grupo tem os membros aqui (13/11/2026: antes só em música
-      // sem ninguém marcado; os dois jeitos dizem quando usar cada um)
-      const g = A.song.artist.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
-      fetch(`/api/grupos/${g}`, { cache: "no-store" }).then((r) => { $("jogo").hidden = !r.ok; $("jogo").href = `/jogo?musica=${encodeURIComponent(slug)}`; }).catch(() => {});
-      if (!$("quem-lista").hidden) desenharQuem();
+        if (!$("quem-lista").hidden) desenharQuem();
       // a prévia com a voz do cantor, para ver a letra acendendo junto com ela
       if (!previa) previa = Previa.montar($("previa"), { song: A.song, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });
       else previa.atualizar(A.song);
       A.player = previa.player;
       const pl = previa.player();
       if (pl && !A.ouvindo) { A.ouvindo = true; for (const ev of ["play", "pause"]) pl.addEventListener(ev, () => ($("tocar").textContent = pl.isPlaying() ? "⏸ Pausar" : "▶ Tocar a música")); }
-    }
-    // 5.2: o tema: a prévia muda na hora, e a escolha fica salva para os próximos vídeos
-    async function temas() {
-      let atual = "classico";
-      try { atual = (await fetch("/api/tema", { cache: "no-store" }).then((r) => r.json())).tema; } catch {}
-      const marcar = () => $("temas").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tema === atual)));
-      $("temas").innerHTML = Object.entries(Previa.temas).map(([id, t]) =>
-        `<button class="chip" data-tema="${esc(id)}" style="font-family:'${esc(t.fonte)}',Nunito,sans-serif"><i style="background:${esc(t.cheio)}"></i>${esc(t.nome)}</button>`).join("");
-      marcar();
-      $("temas").addEventListener("click", async (e) => {
-        const b = e.target.closest("button[data-tema]");
-        if (!b || b.dataset.tema === atual) return;
-        atual = b.dataset.tema; marcar(); previa?.tema(atual);
-        try {
-          const r = await fetch("/api/tema", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tema: atual }) });
-          if (!r.ok) throw new Error(r.status);
-          toast(`Tema ${Previa.temas[atual].nome}: as músicas novas já saem assim ✨`);
-        } catch { toast("Não consegui salvar o tema agora. Tenta de novo?"); }
-      });
     }
     $("tocar").addEventListener("click", () => { const pl = previa?.player(); if (pl) pl.isPlaying() ? pl.pause() : pl.play(); });
     // salva quando o valor fica parado por ~1 s; o PC refaz o vídeo
@@ -225,7 +195,6 @@
     });
     window.ajustesProntos = carregar();
     if (location.hash === "#colar") window.ajustesProntos.then(() => { $("colar").click(); $("colar-caixa").scrollIntoView({ block: "center" }); });
-    temas();
   </script>
   <script type="module">
     // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
@@ -235,8 +204,7 @@
     const tour = ajudaDaTela({ chave: "tourAjustes", abrirAgora: false, passos: () => [
       { alvo: q("#previa"), texto: "Aqui é a prévia: o que você muda aparece na hora, antes do vídeo novo ficar pronto." },
       { alvo: q("[data-mover]")?.closest(".card"), texto: "⏱️ A letra toda está antes ou depois da voz? Adiantada = a letra acende antes da voz. Atrasada = acende depois. Toca e escuta." },
-      { alvo: q("#temas")?.closest(".card"), texto: "🎨 O tema muda as cores e o tipo de letra dos vídeos. Vale para as músicas novas. As que você já tem mudam quando você faz algum ajuste nelas." },
-      { alvo: q(".ajustes-titulo"), texto: "Mais ajustes: quem canta cada parte e desfazer. Pra consertar a letra, use o \"Algo errado na letra?\" lá em cima." },
+      { id: "mais2", alvo: q(".ajustes-titulo"), texto: "Mais ajustes: refazer o vídeo, desfazer e, nas músicas de grupo, quem canta cada parte. Pra consertar a letra, use o \"Algo errado na letra?\" lá em cima." },
     ] });
     setTimeout(() => tour.abrir(), 2000);
   </script>

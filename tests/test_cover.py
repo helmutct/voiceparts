@@ -41,3 +41,33 @@ def test_voice_lands_where_it_was_found(tmp_path):
         t = 3.25 + k
         a = int((t - 0.05) * sr)
         assert abs((a + int(np.argmax(d[a: a + int(0.1 * sr)]))) / sr - t) < 0.002
+
+
+def test_no_dueto_a_voz_dela_some_nas_partes_da_you(tmp_path):
+    """You & Me: um tom contínuo como "voz"; no cover, ele fica nas partes dela e nas juntas, e some nas da YOU"""
+    import json
+
+    sr = 48000
+    folder, pub = tmp_path / "musica", tmp_path / "pub"
+    folder.mkdir(); pub.mkdir()
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "12", "-c:a", "aac", str(pub / "instrumental.m4a")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=180x320:r=30:d=12", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+                    "-t", "12", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(folder / "video-dueto-a_b.mp4")], check=True)
+    l = lambda s, e, q: {"start": s, "end": e, "text": "la", "singers": q, "words": [[s, e]]}
+    (folder / "song.json").write_text(json.dumps({"members": [{"id": "a"}, {"id": "b"}, {"id": "c"}], "lines": [
+        l(1.0, 3.0, ["a"]), l(4.0, 6.0, ["b"]), l(7.0, 9.0, ["all"]), l(9.5, 11.0, ["c"])]}), encoding="utf-8")
+    t = np.arange(sr * 12) / sr
+    sf.write(tmp_path / "voz.wav", (0.3 * np.sin(2 * np.pi * 440 * t)).astype(np.float32), sr)
+    work = tmp_path / "t"; work.mkdir()
+    song = json.loads((folder / "song.json").read_text(encoding="utf-8"))
+    from app import dueto
+    ls = dueto.lados(song, "a", "b")
+    cover._mix(pub, folder, tmp_path / "voz.wav", None, 0.0, 1.0, 0.0, tmp_path / "cover.mp4", work,
+               folder / "video-dueto-a_b.mp4", dueto.partes(song, ls, dueto.YOU))
+    c = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_path / "cover.mp4"), "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"],
+                                     capture_output=True, check=True).stdout, np.float32)
+    db = lambda a, b: 10 * np.log10(np.mean(c[int(a * sr): int(b * sr)] ** 2) + 1e-20)
+    assert db(4.1, 5.9) < -60                  # a parte da YOU: só a música
+    assert db(1.1, 2.9) > -25 and db(7.1, 8.9) > -25   # a dela e a das duas: a voz fica
+    c_lado = ls["c"]                           # c foi para um lado: some se for da YOU, fica se for dela
+    assert (db(9.6, 10.9) < -60) == (c_lado == dueto.YOU)

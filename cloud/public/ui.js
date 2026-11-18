@@ -171,8 +171,9 @@ export const NAO_DA = {
   outro: ["Essa ainda não deu certo 😢", "Dá pra procurar outra versão da música."],
 };
 // 2.6: o tempo que falta, pela fração da etapa e pelo total medido de cada tipo (09/11/2026, neste PC): música nova ~18 min,
-// refazer uma já baixada ~10, ser um membro ~7
-const total = (p) => (String(p.tipo || "").startsWith("seja:") ? 7 : ["ajuste", "refazer"].includes(p.tipo) ? 10 : 18);
+// refazer uma já baixada ~10; You & Me ~5 (4,5 min de ponta a ponta, 17/11/2026)
+const ehDueto = (p) => String(p.tipo || "").startsWith("dueto:");
+const total = (p) => (ehDueto(p) ? 5 : ["ajuste", "refazer"].includes(p.tipo) ? 10 : 18);
 const falta = (p) => `Ficando pronta… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
 export const ABERTOS = ["esperando", "preparando", "tentar depois"];
 // `antes`: quantos pedidos dela estão na frente deste (o computador faz um de cada vez, do mais antigo)
@@ -189,10 +190,9 @@ export function linhaDoPedido(p, ligado, antes = 0) {
 }
 // quantos pedidos abertos estão antes deste
 export const antesDe = (p, abertos) => abertos.filter((x) => x.id < p.id).length;
-// o nome do que está sendo feito: a música, ou "⭐ Hanni em Cookie"
+// o nome do que está sendo feito: a música, ou "💞 You & Me de Kitsch"
 export function nomeDoPedido(p) {
-  const m = String(p.tipo || "").startsWith("seja:") ? p.tipo.slice(5).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase()) : null;
-  return m ? `⭐ ${m} em ${p.titulo}` : p.titulo;
+  return ehDueto(p) ? `💞 You & Me de ${p.titulo}` : p.titulo;
 }
 
 // a faixa de estado: em qualquer tela, o que é dela e está sendo preparado (e quando fica pronto); quando algo fica
@@ -218,8 +218,8 @@ export function faixaDeEstado({ depois } = {}) {
       if (agora && ["não dá", "erro"].includes(agora.estado)) avisar(`${nomeDoPedido(p)}: ${linhaDoPedido(agora, d.pc.ligado)}`, { ms: 9000, acoes: [{ texto: "Ver o que fazer", href: "/", principal: true }] });
       else {
         const slug = p.slug || d.musicas.find((m) => m.titulo === p.titulo && m.artista === p.artista)?.slug;
-        const seja = String(p.tipo || "").startsWith("seja:") ? `&v=seja-${encodeURIComponent(p.tipo.slice(5))}` : "";
-        avisar(`✨ ${nomeDoPedido(p)} ficou pronta!`, { ms: 9000, acoes: slug ? [{ texto: "Cantar agora", href: `/video?musica=${encodeURIComponent(slug)}${seja}`, principal: true }] : [] });
+        const v = ehDueto(p) ? `&v=dueto-${encodeURIComponent(p.tipo.split(":").slice(1).join("_"))}` : "";
+        avisar(ehDueto(p) ? `💞 ${nomeDoPedido(p)}: ficou pronto!` : `✨ ${nomeDoPedido(p)} ficou pronta!`, { ms: 9000, acoes: slug ? [{ texto: "Cantar agora", href: `/video?musica=${encodeURIComponent(slug)}${v}`, principal: true }] : [] });
       }
     }
     antes = abertos;

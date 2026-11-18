@@ -404,3 +404,32 @@ def test_letra_colada_num_pedido_que_nao_deu_vem_do_pedido(monkeypatch, tmp_path
     assert preparador.fetch_pasted({"id": 41, "slug": "grupo-musica", "tipo": "colar"}).read_text(encoding="utf-8") == "frase um\nfrase dois"
     # colada nos Ajustes (o pedido de refazer não tem arquivo próprio): vem da música
     assert preparador.fetch_pasted({"id": 42, "slug": "grupo-musica", "tipo": "colar"}).read_text(encoding="utf-8") == "da música\noutra"
+
+
+def test_dueto_faz_o_video_envia_e_continua_dando_sinal(monkeypatch, tmp_path):
+    """You & Me: o pedido dueto:<voiceparts>:<you> vira o vídeo do dueto na nuvem, e o PC não aparece desligado no render"""
+    f = _folder()
+    monkeypatch.setattr(config, "VIDEO", tmp_path / "video")
+    pub = config.VIDEO / "public" / "musicas" / "grupo-musica"; pub.mkdir(parents=True)
+    (pub / "instrumental.m4a").write_bytes(b"x")
+    rodou, sinal, sent, posted = [], [], [], []
+
+    def run(cmd, **kw):
+        rodou.append(cmd)
+        (f / "video-dueto-wonyoung_yujin.mp4").write_bytes(b"v" * 20)
+        return type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+    monkeypatch.setattr(preparador.subprocess, "run", run)
+    monkeypatch.setattr(preparador, "_keep_signaling", lambda stop: sinal.append(stop))
+    monkeypatch.setattr(preparador, "_awake", lambda on: None)
+    monkeypatch.setattr(preparador, "_put", lambda path, fh: sent.append(path))
+    monkeypatch.setattr(preparador, "_size_online", lambda path: 20)
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
+    estado, motivo = preparador.prepare({"id": 9, "slug": "grupo-musica", "tipo": "dueto:wonyoung:yujin", "titulo": "Música"})
+    assert (estado, motivo) == ("pronta", None)
+    assert rodou[0][1:] == ["-m", "app.dueto", str(f), "wonyoung", "yujin", "--video"]
+    assert sent == ["musicas/grupo-musica/video-dueto-wonyoung_yujin.mp4"]
+    assert sinal and sinal[0].is_set()     # o sinal rodou durante o render, e parou no fim
+    assert ("/api/pc/pedido/9", {"estado": "pronta", "slug": "grupo-musica", "motivo": None}) in posted
+    # cada aviso de etapa leva a música: a tela do You & Me acha o pedido por ela
+    etapas = [b for path, b in posted if path == "/api/pc/pedido/9" and b.get("estado") == "preparando"]
+    assert etapas and all(b.get("slug") == "grupo-musica" for b in etapas)

@@ -95,7 +95,7 @@
     const tour = ajudaDaTela({ chave: "tourGrupo", abrirAgora: false, passos: () => [
       { alvo: q(".foto"), texto: "📸 Toca na foto pra trocar. Eu ajusto a foto em volta do rosto." },
       { alvo: q(".cor"), texto: "🎨 Toca no quadrado pra escolher a cor do membro: é a cor do nome dele no vídeo." },
-      { alvo: q(".bias"), texto: "★ Marca a sua bias (o seu membro favorito): ela fica marcada aqui, e vem primeiro no Ser um membro." },
+      { alvo: q(".bias"), texto: "★ Marca a sua bias (o seu membro favorito): ela fica marcada aqui, e já vem escolhida pra você no You & Me." },
     ] });
     setTimeout(() => tour.abrir(), 2000);
     q("#cantar-grupo").href = `/?grupo=${encodeURIComponent(new URLSearchParams(location.search).get("nome") ?? "")}`;

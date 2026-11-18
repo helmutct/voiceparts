@@ -15,18 +15,19 @@ export type Tema = {
   hangul: string;                             // o Hangul (o que ela não tem vem da fonte da romanização)
   texto: string;                              // a letra antes de ser cantada
   cheio: string;                              // a letra cantada, o "VOICEPARTS ON STAGE" e a barra
+  par: string;                                // You & Me: a cor da YOU (a VOICEPARTS é o cheio)
   brilho?: string;                            // brilho em volta da letra cantada
   base: string;                               // a cor por baixo de tudo
   veu: { cor: string; capa: [number, number, number]; mv: [number, number, number] };   // [em cima, atrás da letra, embaixo]
 };
 
 export const TEMAS: Record<string, Tema> = {
-  classico: { nome: "Clássico", rom: { familia: "Nunito", peso: "900" }, hangul: "Jua", texto: "#ffffff", cheio: "#ff5fa8",
+  classico: { nome: "Clássico", rom: { familia: "Nunito", peso: "900" }, hangul: "Jua", texto: "#ffffff", cheio: "#ff5fa8", par: "#43d6ff",
     base: "#120c1c", veu: { cor: "10,6,18", capa: [0.55, 0.72, 0.55], mv: [0.2, 0.6, 0.2] } },
-  neon: { nome: "Neon", rom: { familia: "Righteous", peso: "400" }, hangul: "Black Han Sans", texto: "#e8f7ff", cheio: "#2ef2ff",
+  neon: { nome: "Neon", rom: { familia: "Righteous", peso: "400" }, hangul: "Black Han Sans", texto: "#e8f7ff", cheio: "#2ef2ff", par: "#ff5fd2",
     brilho: "0 0 10px rgba(46,242,255,.85), 0 0 26px rgba(46,242,255,.45)",
     base: "#04050f", veu: { cor: "3,4,16", capa: [0.7, 0.8, 0.7], mv: [0.35, 0.7, 0.35] } },
-  pastel: { nome: "Pastel", rom: { familia: "Fredoka", peso: "600" }, hangul: "Do Hyeon", texto: "#fff8f0", cheio: "#ad96ff",
+  pastel: { nome: "Pastel", rom: { familia: "Fredoka", peso: "600" }, hangul: "Do Hyeon", texto: "#fff8f0", cheio: "#ad96ff", par: "#6fe3b4",
     base: "#2a1f33", veu: { cor: "34,22,44", capa: [0.4, 0.72, 0.4], mv: [0.15, 0.62, 0.15] } },
 };
 

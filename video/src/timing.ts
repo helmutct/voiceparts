@@ -208,8 +208,8 @@ export function retratos(lines: Line[], ids: string[]): { id: string; de: number
   return out;
 }
 
-// 3.14: o "Seja um membro": as partes em que só o membro escolhido canta (as palavras dele sozinho, juntas quando
-// seguidas por menos de 0,3 s; o mesmo de app/seja.py), e as entradas: a parte que vem depois de SUA_VEZ_S ou mais sem ele
+// You & Me: as partes em que só aquele cantor (ou lado) canta: as palavras dele sozinho, juntas quando seguidas por
+// menos de 0,3 s (o mesmo de app/dueto.py). SUA_VEZ_S: o aviso de vez aparece esse tanto antes de cada entrada
 export const SUA_VEZ_S = 2;
 export function partesDe(lines: Line[], membro: string): [number, number][] {
   const out: [number, number][] = [];
@@ -229,8 +229,4 @@ export function partesDe(lines: Line[], membro: string): [number, number][] {
     else juntas.push([a, b]);
   }
   return juntas;
-}
-export function entradas(lines: Line[], membro: string): number[] {
-  const p = partesDe(lines, membro);
-  return p.filter((x, k) => k === 0 || x[0] - p[k - 1][1] >= SUA_VEZ_S).map((x) => x[0]);
 }

@@ -26,18 +26,17 @@ const TELAS = [
   ["Início", "/"],
   ["Buscar", "/#buscar"],
   ["Player", `/video?musica=${SLUG}&v=karaoke`],
-  ["Conferir", `/conferir?musica=${SLUG}`],
   ["Acertar o tempo", `/ajustar?musica=${SLUG}&frase=3`],
   ["Ajustes", `/ajustes?musica=${SLUG}`],
-  ["Ser um membro", `/seja?musica=${SLUG}`],
-  ["Adivinha", `/jogo?musica=${SLUG}`],
+  ["You & Me", `/dueto?musica=${SLUG}`],
   ["Grupo", `/grupo?nome=${encodeURIComponent(grupo)}`],
   ["Gravar", `/gravar?musica=${SLUG}`],
 ];
 // (13/11/2026: e as promessas falsas; "eu te aviso" com o aviso desligado, como aqui, também é promessa falsa)
-const PROIBIDOS = /Seja um membro|Tá estranho|Salvar vídeo|Salvar na galeria|Ajustar uma frase|quase pronta|\bfila\b|em instantes|ficam prontas agora|troca sozinho|escalação|Letra errada|Quero cantar!|eu te aviso/i;
+const PROIBIDOS = /Seja um membro|Ser um membro|Adivinha quem canta|Me ajuda a conferir|Tema dos vídeos|Tá estranho|Salvar vídeo|Salvar na galeria|Ajustar uma frase|quase pronta|\bfila\b|em instantes|ficam prontas agora|troca sozinho|escalação|Letra errada|Quero cantar!|eu te aviso/i;
 // o mapa do app (o "❓" do Início): cada recurso, o que é e quando usar
-const RECURSOS = ["Cantar", "Voz guia", "Treinar", "Ser um membro", "Adivinha quem canta", "Gravar meu cover", "Salvar no celular", "Me ajuda a conferir", "Fora do tempo", "Ajustes da música", "Tema dos vídeos", "Meus grupos", "Avisos"];
+// (17/11/2026: só o que importa: os dois jeitos de cantar, gravar, pedir e o que fazer quando algo está errado)
+const RECURSOS = ["Karaokê", "Voz guia", "You & Me", "Gravar e mandar", "Pedir uma música", "Fora do tempo", "Ajustes da música", "Treinar"];
 
 // roda na página: o que está fora das regras 1, 2, 6 e 7
 function medir(PROIBIDOS_SRC) {
@@ -86,7 +85,7 @@ for (const [aparelho, tela] of [["celular", { width: 390, height: 844, deviceSca
       await page.click("#inicio [data-ajuda]").catch(() => {}); await wait(600);
       const mapa = await page.$eval("#folha-mapa", (f) => (f.hidden ? "" : f.innerText)).catch(() => "");
       const faltam = RECURSOS.filter((r) => !mapa.includes(r));
-      check(mapa && !faltam.length && (mapa.match(/Quando usar/gi) || []).length >= RECURSOS.length - 1,
+      check(mapa && !faltam.length && (mapa.match(/Quando usar/gi) || []).length >= 4,
         `${aparelho}, Início: o "❓" abre o mapa do app com cada recurso e quando usar${faltam.length ? ` (faltam: ${faltam.join(", ")})` : ""}`);
     }
     await ctx.close();
