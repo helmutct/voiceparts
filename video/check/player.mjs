@@ -1,12 +1,15 @@
 // Conferência do player (2.7): no Chrome sem janela, em tamanho de iPhone e de Android, o vídeo de uma música da
 // biblioteca toca pelo play enorme, os botões somem em 3 s e voltam com um toque, pula para qualquer ponto, chega ao
-// fim com "Daebak! 🎉", e "Cantar de novo" volta ao começo. O som de verdade fica no Teste do papai (2.27).
+// fim com "Daebak! 🎉" (música em coreano) ou "Arrasou! 🎉" (as outras), e "Cantar de novo" volta ao começo. O som de verdade fica no Teste do papai (2.27).
 // Uso: node check/player.mjs <url> <slug>
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import puppeteer from "puppeteer-core";
 
 const [BASE, SLUG] = process.argv.slice(2);
+// a letra em coreano (pelo song.json da nuvem, não pelo nome da música) decide o título do fim
+const coreana = (await (await fetch(`${BASE}/files/musicas/${SLUG}/song.json`, { headers: { Cookie: `aos=${process.env.APP_ACCESS_KEY}` } })).json()).lines.some((l) => l.hasHangul);
+const TITULO = coreana ? "Daebak! 🎉" : "Arrasou! 🎉";
 const chrome = () => {
   const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
   return walk("node_modules/.remotion/chrome-headless-shell").find((f) => /chrome-headless-shell(\.exe)?$/.test(f));
@@ -49,7 +52,7 @@ for (const phone of [{ name: "iphone", width: 390, height: 844, deviceScaleFacto
   }
   await page.waitForFunction(() => !document.getElementById("fim").hidden, { timeout: 15000 }).catch(() => {});
   const fim = await page.$eval("#fim", (f) => (f.hidden ? null : f.innerText));
-  check(fim?.includes("Daebak! 🎉") && fim.includes("Cantar de novo") && fim.includes("Outra música"), `${phone.name}: tela de fim (${fim?.replace(/\s+/g, " ")})`);
+  check(fim?.includes(TITULO) && (coreana === fim.includes("em coreano")) && fim.includes("Cantar de novo") && fim.includes("Outra música"), `${phone.name}: tela de fim (${fim?.replace(/\s+/g, " ")})`);
   await page.tap("#denovo");
   await wait(1500);
   const t2 = await v((x) => x.currentTime);

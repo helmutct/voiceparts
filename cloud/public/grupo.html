@@ -14,7 +14,10 @@
     /* 3.10: a tela do grupo: os membros, na ordem do grupo; trocar a cor, trocar a foto e marcar a bias. É
        personalização: muda a prévia na hora e os próximos vídeos do grupo */
     #membros { display: flex; flex-direction: column; gap: 10px; }
-    .membro { display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; align-items: center; }
+    /* 18/11/2026: o nome em cima e a cor e a bias embaixo, ao lado da foto: numa linha só, o nome ficava com 60px no
+       iPhone e cortava ("Wonyou"); assim cabe qualquer nome, e um muito comprido quebra entre as palavras */
+    .membro { display: grid; grid-template-columns: 76px 1fr; grid-template-areas: "foto nome" "foto acoes"; column-gap: 14px; row-gap: 6px; align-items: center; }
+    .membro .foto { grid-area: foto; } .membro .nome { grid-area: nome; overflow-wrap: break-word; } .membro .acoes { grid-area: acoes; }
     .foto { width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--c); background: var(--c) center / cover no-repeat;
       display: grid; place-items: center; font: 900 30px Nunito, sans-serif; color: #fff; position: relative; cursor: pointer; }
     .foto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

@@ -33,6 +33,10 @@ function measure({ READ_MIN_PX, ANY_MIN_PX, TOUCH_MIN_PX, width }) {
     if (!visible(el) || !own(el) || el.closest("[aria-hidden=true]")) continue;
     const px = parseFloat(getComputedStyle(el).fontSize), text = el.textContent.trim().slice(0, 30);
     const reading = el.closest("p, li, button, a, label, input, textarea, [role=button]") && !el.closest("small, .note, .muted-small, [data-rotulo]");
+    // 18/11/2026: o texto não pode ser maior que a própria caixa (cortado ou por baixo do vizinho: "Wonyou" no grupo);
+    // as reticências de propósito ("…", como nos títulos e nas capas) avisam que tem mais, e valem
+    const cs = getComputedStyle(el);
+    if (el.scrollWidth > el.clientWidth + 1 && cs.display !== "inline" && cs.textOverflow !== "ellipsis") out.push(`texto não cabe (${el.scrollWidth}px em ${el.clientWidth}px): "${text}"`);
     if (px < ANY_MIN_PX) out.push(`texto de ${px}px: "${text}"`);
     else if (reading && px < READ_MIN_PX) out.push(`texto de leitura de ${px}px: "${text}"`);
   }

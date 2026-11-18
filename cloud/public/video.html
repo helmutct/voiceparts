@@ -149,8 +149,8 @@
     <button class="opt" id="rever-tour"><i aria-hidden="true">❓</i><span><b>Como funciona</b><small>Mostra de novo o que cada botão faz.</small></span></button>
   </div></div>
   <section class="end" id="fim" hidden>
-    <h2>Daebak! 🎉</h2>
-    <p class="daebak">(“incrível!”, em coreano)</p>
+    <h2 id="fim-titulo">Arrasou! 🎉</h2>
+    <p class="daebak" id="fim-coreano" hidden>(“incrível!”, em coreano)</p>
     <p id="fimtexto">Chegou no fim da música!</p>
     <button class="btn" id="denovo">🔁 Cantar de novo</button>
     <h3 class="e-agora">E agora?</h3>
@@ -198,6 +198,8 @@
       $("titulo").textContent = `${s.title} · ${s.artist}${dueto ? " · 💞 You & Me" : ""}`;
       import("/salvar.js").then(({ nomeDoArquivo }) => (nome = nomeDoArquivo(s.title, s.artist)));
       $("fimtexto").textContent = `Chegou no fim de ${s.title}! 🎤`;
+      // 18/11/2026: "Daebak!" só em música com letra em coreano; nas outras, em português
+      if (s.lines?.some((l) => l.hasHangul)) { $("fim-titulo").textContent = "Daebak! 🎉"; $("fim-coreano").hidden = false; }
       document.title = `${s.title} · VOICEPARTS ON STAGE`;
     }).catch(() => {});
 
