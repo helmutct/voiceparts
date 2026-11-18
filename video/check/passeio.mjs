@@ -3,7 +3,7 @@
 // Em cada tela nova, confere que ela entende onde está (o tour da primeira vez, ou o "❓") e que o próximo passo existe:
 // primeiro acesso → apresentação → o mapa do app → buscar → pedir → Preparando → ficou pronta → cantar → Fora do tempo
 // pelo ⋯ Mais (e "Foi sem querer") → acertar a frase → voltar → Gravar → ajustes ("Algo errado na letra?") → You & Me
-// (escolher a dupla) → volta ao Início. (17/11/2026: o app simplificado; o conferir e o Ser um membro saíram)
+// (pelo seletor do alto; a divisão já pronta) → volta ao Início. (17/11/2026: o app simplificado; o conferir e o Ser um membro saíram)
 // Uso: node check/passeio.mjs <url> <slug com membros>   (FOTOS=<pasta> guarda uma foto de cada passo)
 import { mkdirSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -140,24 +140,31 @@ check(["toda chega antes ou depois", "Só uma frase", "palavras estão erradas"]
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 await wait(2000);
 
-// 7. You & Me: escolher quem ela vai ser e quem é a YOU (sem pedir o vídeo)
+// 7. You & Me (18/11/2026): pelo seletor no alto do player; a tela já vem com a divisão (EU, NÓS e VOCÊ), e ela pode
+// trocar os lados (sem pedir o vídeo)
 await barra();
-await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#dueto")]).catch(() => fails.push("sem o You & Me no player"));
-await page.waitForFunction(() => window.dueto?.song, { timeout: 15000 }).catch(() => {});
+await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#modo-dueto")]).catch(() => fails.push("sem o You & Me no alto do player"));
+await wait(2000);
+if (new URL(page.url()).pathname === "/video") {
+  // só um You & Me pronto: o seletor abre ele; a tela de dividir fica no ⋯ Mais ("Mudar a divisão")
+  check((await texto("#titulo")).includes("You & Me") && (await page.$eval("#modo-dueto", (a) => a.getAttribute("aria-current")).catch(() => "")) === "page",
+    `o seletor abriu o You & Me pronto ("${await texto("#titulo")}")`);
+  await barra(); await page.tap("#mais"); await wait(600);
+  await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#mudar-divisao")]).catch(() => fails.push("sem o Mudar a divisão"));
+}
+await page.waitForFunction(() => window.dueto?.ls, { timeout: 15000 }).catch(() => {});
 await wait(1500);
 await tourDaTela("You & Me");
-if ((await page.$$("#fotos-voiceparts .foto")).length >= 2) {
-  const voiceparts = await page.$$eval("#fotos-voiceparts .foto", (fs) => fs.findIndex((f) => f.getAttribute("aria-pressed") === "true"));
-  if (voiceparts < 0) { await (await page.$$("#fotos-voiceparts .foto"))[0].tap(); await wait(300); }
-  const livre = await page.$$eval("#fotos-you .foto", (fs) => fs.findIndex((f) => !f.disabled));
-  await (await page.$$("#fotos-you .foto"))[livre].tap(); await wait(300);
-  const dupla = await texto("#dupla");
-  check(/VOICEPARTS/.test(dupla) && /YOU/.test(dupla) && !(await page.$eval("#fazer", (b) => b.disabled)), `You & Me: escolhida a dupla, aparece "${dupla.replace(/\s+/g, " ")}" e o "Fazer o vídeo"`);
-  check(await page.$eval("#fotos-you .foto[disabled]", (f) => !!f).catch(() => false), "You & Me: quem ela é fica apagada na escolha da YOU (as duas são diferentes)");
-} else check(false, "You & Me: a tela não mostrou os membros");
+const porc = await texto("#porcentos"), av = await texto("#avatares");
+check(/EU \d+%/.test(porc) && /NÓS \d+%/.test(porc) && /VOCÊ \d+%/.test(porc) && av.includes("EU") && av.includes("VOCÊ"), `You & Me: já vem dividida ("${porc.replace(/\s+/g, " ")}"), com as fotos de EU e VOCÊ`);
+const euAntes = await page.$$eval("#lado-voiceparts [data-mover]", (bs) => bs.map((b) => b.dataset.mover).join());
+await page.tap("#inverter"); await wait(400);
+const voceDepois = await page.$$eval("#lado-you [data-mover]", (bs) => bs.map((b) => b.dataset.mover).join());
+check(euAntes === voceDepois && !(await page.$eval("#fazer", (b) => b.disabled)), "You & Me: \"Trocar EU e VOCÊ\" troca os lados, e dá pra pedir o vídeo");
 await foto(page, "you-and-me");
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 await wait(1500);
+if (new URL(page.url()).search.includes("v=dueto-")) { await page.goto(`${BASE}/video?musica=${SLUG}`, { waitUntil: "domcontentloaded" }); await wait(1500); }
 
 // 9. de volta ao Início
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap(".ptop .back")]);

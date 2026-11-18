@@ -56,7 +56,11 @@ for (const x of ["voiceparts", "you", "juntas"]) {
   j.forEach((s, k) => { if (k === 0 || s[0] - j[k - 1][1] >= VEZ_S) entradas.push({ t: s[0], lado: x }); });
 }
 entradas.sort((a, b) => a.t - b.t);
-const NOME = { voiceparts: "VOICEPARTS", you: "YOU", juntas: "JUNTAS" };
+// 18/11/2026: as pessoas do You & Me são EU, VOCÊ e NÓS; nenhum nome de membro aparece no vídeo
+const NOME = { voiceparts: "EU", you: "VOCÊ", juntas: "NÓS" };
+const ALINHA = { voiceparts: "left", you: "right", juntas: "center" };
+const showTime = (i) => { const l = L[i], prevEnd = i > 0 ? fim(L[i - 1]) : -Infinity; return Math.min(Math.max(prevEnd, l.start - 0.9), l.start - 0.18); };
+const nomesMembros = song.members.map((m) => m.name.toUpperCase());
 
 const browser = await puppeteer.launch({ executablePath: chrome(), args: ["--no-sandbox"] });
 const fails = [];
@@ -69,8 +73,10 @@ const ver = async (t) => { await page.evaluate((f) => window.__measure(f), Math.
   return page.evaluate(() => {
     const q = (s) => document.querySelector(s);
     const dupla = q('[data-check="dupla"]');
-    return { quem: q('[data-check="quem"]')?.textContent ?? "", vez: q('[data-check="vez"]')?.textContent ?? "", abertura: !!q('[data-check="abertura"]'),
-      fotos: dupla ? dupla.querySelectorAll("[data-membro]").length : 0, nomes: dupla?.textContent ?? "" };
+    const atual = q('[data-check="rom"]')?.closest("[data-bloco]");
+    return { quem: q('[data-check="quem"]')?.textContent ?? "", selos: [...(q('[data-check="quem"]')?.children ?? [])].map((c) => c.textContent.trim()), vez: q('[data-check="vez"]')?.textContent ?? "", abertura: !!q('[data-check="abertura"]'),
+      fotos: dupla ? dupla.querySelectorAll("[data-membro]").length : 0, nomes: dupla?.textContent ?? "",
+      alinha: atual?.firstElementChild?.style.textAlign ?? "", tudo: document.querySelector("#app").innerText.toUpperCase() };
   }); };
 
 console.log(`${song.title}: ${JSON.stringify(lados)}; ${entradas.length} entradas`);
@@ -83,16 +89,19 @@ for (let i = 0; i < L.length; i++) {
   const v = await ver(t);
   n++;
   const pode = ladosFrase[i].map((x) => NOME[x]);
-  const ok = pode.some((x) => v.quem.includes(`★ ${x}`)) && !Object.values(NOME).some((x) => !pode.includes(x) && v.quem.includes(`★ ${x}`));
+  const etiquetas = v.selos;
+  // a etiqueta (EU, VOCÊ ou NÓS) e o lado da tela: EU à esquerda, VOCÊ à direita, NÓS no meio
+  const ok = etiquetas.length > 0 && etiquetas.every((x) => pode.includes(x)) && v.alinha === ALINHA[ladosFrase[i].length > 1 ? "voiceparts" : ladosFrase[i][0]];
   certas += ok;
-  if (!ok) ruins.push(`frase ${i} (${ladoFrase[i]}): "${v.quem}"`);
+  if (!ok) ruins.push(`frase ${i} (${ladosFrase[i]}): "${v.quem}" ${v.alinha}`);
 }
-check(n > 0 && certas === n, `${song.title}: cada frase com o lado certo: ${certas} de ${n}${ruins.length ? ` (${ruins.slice(0, 3).join("; ")})` : ""}`);
+check(n > 0 && certas === n, `${song.title}: cada frase com EU, VOCÊ ou NÓS e do lado certo da tela: ${certas} de ${n}${ruins.length ? ` (${ruins.slice(0, 3).join("; ")})` : ""}`);
 const conta = Object.fromEntries(["voiceparts", "you", "juntas"].map((x) => [x, ladoFrase.filter((y) => y === x).length]));
-check(conta.voiceparts > 0 && conta.you > 0, `${song.title}: as duas cantam (${conta.voiceparts} frases da VOICEPARTS, ${conta.you} da YOU, ${conta.juntas} juntas)`);
+check(conta.voiceparts > 0 && conta.you > 0, `${song.title}: os dois cantam (${conta.voiceparts} frases do EU, ${conta.you} de VOCÊ, ${conta.juntas} de NÓS)`);
 
 // o aviso de vez, o nome certo nos 2 s antes de cada entrada, e nunca fora; as duas fotos sempre; a abertura só no começo
-let dentro = 0, visto = 0, fora = 0, total = 0, semFotos = 0, aberturaFora = 0;
+let dentro = 0, visto = 0, fora = 0, total = 0, semFotos = 0, aberturaFora = 0, comNome = 0;
+const comNomeEm = [];
 const foraEm = [], erradoEm = [];
 const primeira = L[0]?.start ?? 0;
 for (let t = 0; t < song.duration; t += PASSO) {
@@ -100,20 +109,21 @@ for (let t = 0; t < song.duration; t += PASSO) {
   const borda = entradas.some((x) => Math.abs(t - (x.t - VEZ_S)) < 0.05 || Math.abs(t - x.t) < 0.05);
   const v = await ver(t);
   total++;
-  if (v.fotos !== 2 || !v.nomes.includes("VOICEPARTS") || !v.nomes.includes("YOU")) semFotos++;
-  if (v.abertura && !(t < Math.min(4, primeira - 0.3))) aberturaFora++;
+  if (v.fotos !== 2 || !v.nomes.includes("EU") || !v.nomes.includes("VOCÊ")) semFotos++;
+  if (v.abertura && !(t < showTime(0))) aberturaFora++;
+  // nenhum nome de membro em lugar nenhum do vídeo
+  const achado = nomesMembros.find((x) => new RegExp(`(^|[^A-Z])${x}([^A-Z]|$)`).test(v.tudo));
+  if (achado) { comNome++; if (comNomeEm.length < 3) comNomeEm.push(`${t.toFixed(1)} s: ${achado}`); }
   if (borda) continue;
   if (e) { dentro++; const ok = v.vez.startsWith(NOME[e.lado]); visto += ok; if (!ok) erradoEm.push(`${t.toFixed(2)} s: "${v.vez}" (esperado ${NOME[e.lado]})`); }
   else if (v.vez) { fora++; foraEm.push(t.toFixed(2)); }
 }
 check(dentro > 0 && visto === dentro, `${song.title}: o aviso de vez certo nos 2 s antes das ${entradas.length} entradas (${visto} de ${dentro} instantes)${erradoEm.length ? `: ${erradoEm.slice(0, 3).join("; ")}` : ""}`);
 check(fora === 0, `${song.title}: e nunca fora deles (${fora} de ${total}${foraEm.length ? `: ${foraEm.slice(0, 3).join(", ")} s` : ""})`);
-check(semFotos === 0, `${song.title}: as duas fotos, VOICEPARTS e YOU, em todo instante (faltaram em ${semFotos} de ${total})`);
+check(semFotos === 0, `${song.title}: as duas fotos, EU e VOCÊ, em todo instante (faltaram em ${semFotos} de ${total})`);
+check(comNome === 0, `${song.title}: nenhum nome de membro no vídeo (apareceu em ${comNome} de ${total}${comNomeEm.length ? `: ${comNomeEm.join(", ")}` : ""})`);
 check(aberturaFora === 0, `${song.title}: o cartão de abertura só na introdução (fora dela em ${aberturaFora})`);
 if (primeira > 1.3) check((await ver(Math.min(1, primeira - 1))).abertura, `${song.title}: o cartão de abertura aparece na introdução`);
-const nomes = (await ver(0.1)).nomes;
-const nomeDe = (id) => song.members.find((m) => m.id === id)?.name;
-check(nomes.includes(nomeDe(A)) && nomes.includes(nomeDe(Y)), `embaixo das fotos, os membros: "${nomes}"`);
 await browser.close();
 console.log(fails.length ? `\n${fails.length} problema(s): ${fails.join(" | ")}` : "\ntudo certo");
 process.exit(fails.length ? 1 : 0);

@@ -15,7 +15,7 @@ import time
 
 from rapidfuzz import fuzz
 
-from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, mv, net, official, tema, resources, separate, separation_check, sync
+from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, mv, net, official, palco, tema, resources, separate, separation_check, sync
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 from .song import save as save_song
@@ -469,6 +469,11 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         ffmpeg("-i", str(folder / "capa.jpg"), "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=40,eq=brightness=-0.35:saturation=1.2",
                "-q:v", "3", str(pub / "fundo.jpg"))
         made.write_text(json.dumps(recipe), encoding="utf-8")
+    # 18/11/2026 (o palco do vídeo): a capa quadrada (o palco das músicas sem membros), as cores dela e os graves por
+    # quadro (a luz pulsa com eles)
+    if palco.preparar(folder, pub, song):
+        save_song(folder / "song.json", song)
+        shutil.copy(folder / "song.json", pub / "song.json")
     # 3.8: o quanto o fundo clareia atrás da letra (a capa, ou os quadros do MV, com o véu do tema e o retrato da 3.9):
     # as cores dos membros são clareadas contra isso. Antes, com o MV valia a referência fixa da 3.5, medida só no Fancy e
     # sem o retrato: com o retrato por cima, uma cor no limite caía para ~3,5:1 nos MVs (revisão de 09/11/2026)

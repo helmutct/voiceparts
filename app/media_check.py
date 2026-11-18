@@ -219,10 +219,11 @@ def same_audio(got, right, wrong) -> tuple[bool, str]:
     return ok, f"correlação {c:.2f} (com a outra faixa {cw:.2f}; {'vence' if first else 'não vence'} o áudio deslocado), atraso {lag * 1000:+.0f} ms, duração ±{dur:.2f}s"
 
 
-# 3.8: a área atrás da letra no vídeo (x 70–900, y 740–1100 de 1080×1920)
-LETRA_BOX = (70, 740, 900, 1100)
+# 3.8: a área atrás da letra no vídeo (18/11/2026, o palco: a frase de antes em ~700, a atual em 880 com até duas linhas,
+# o Hangul e o ad-lib; x 70–910, y 680–1300 de 1080×1920)
+LETRA_BOX = (70, 680, 910, 1300)
 # 3.9: o retrato grande atrás da letra (RETRATO_ALFA e RETRATO_BRILHO do Karaoke.tsx; tests/test_media_check.py confere)
-RETRATO_ALFA, RETRATO_BRILHO = 0.22, 0.45
+RETRATO_ALFA, RETRATO_BRILHO = 0.18, 0.45
 
 
 def _lyric_lum(img, veil_rgb, alpha: float, retrato: bool) -> float:

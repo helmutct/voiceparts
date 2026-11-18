@@ -12,6 +12,8 @@ const defaults: RenderProps = { folder: "_teste/unforgiven", audio: "instrumenta
 
 const metadata = async ({ props }: { props: RenderProps }) => {
   const song = await fetch(staticFile(`${props.folder}/song.json`)).then((r) => r.json());
+  // a capa do álbum (o palco das músicas sem membros), se o computador já a recortou
+  const temCapa = await fetch(staticFile(`${props.folder}/capa.jpg`), { method: "HEAD" }).then((r) => r.ok).catch(() => false);
   return {
     durationInFrames: Math.ceil(song.duration * FPS),
     props: {
@@ -19,6 +21,7 @@ const metadata = async ({ props }: { props: RenderProps }) => {
       song,
       audioUrl: staticFile(`${props.folder}/${props.audio}.m4a`),
       backgroundUrl: staticFile(`${props.folder}/fundo.jpg`),
+      capaUrl: temCapa ? staticFile(`${props.folder}/capa.jpg`) : undefined,
       backgroundVideoUrl: song.fundo === "mv" ? staticFile(`${props.folder}/fundo.mp4`) : undefined,
     },
   };

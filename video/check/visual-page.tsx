@@ -13,6 +13,7 @@ declare global {
     __glyphs: (text: string, fonts: string[]) => string[];
     __BG?: string;
     __TEMA?: string;
+    __CAPA?: string;
     __DUETO?: { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you"> };
     __temaFontes: { rom: string[]; hangul: string[] };
     __diff: (a: string, b: string) => Promise<number>;
@@ -28,7 +29,7 @@ createRoot(document.getElementById("app")!).render(
   <Player
     ref={ref}
     component={Karaoke}
-    inputProps={{ song: window.__SONG, audioUrl: SILENCE, backgroundUrl: window.__BG ?? PIXEL, tema: window.__TEMA, dueto: window.__DUETO }}
+    inputProps={{ song: window.__SONG, audioUrl: SILENCE, backgroundUrl: window.__BG ?? PIXEL, tema: window.__TEMA, capaUrl: window.__CAPA, dueto: window.__DUETO }}
     durationInFrames={Math.ceil(window.__SONG.duration * FPS)}
     fps={FPS}
     compositionWidth={1080}

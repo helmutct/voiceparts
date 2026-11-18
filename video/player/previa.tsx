@@ -37,10 +37,13 @@ function montar(el: HTMLElement, opts: Opts) {
   const App = () => {
     const [song, setSong] = useState(() => comGrupo(opts.song, perfil));
     const [tema, setTema] = useState(() => atual);
+    // 18/11/2026: a capa do álbum (o palco das músicas sem membros), se a nuvem tiver
+    const [capaUrl, setCapa] = useState<string | undefined>(undefined);
+    useState(() => { const c = opts.backgroundUrl.replace(/fundo\.jpg$/, "capa.jpg"); fetch(c, { method: "HEAD" }).then((r) => r.ok && setCapa(c)).catch(() => {}); return 0; });
     trocar = (s) => { ultima = s; setSong(comGrupo(s, perfil)); };
     trocarTema = setTema;
     return (
-      <Player ref={ref} component={Karaoke} inputProps={{ song, audioUrl: opts.audioUrl, backgroundUrl: opts.backgroundUrl, tema }}
+      <Player ref={ref} component={Karaoke} inputProps={{ song, audioUrl: opts.audioUrl, backgroundUrl: opts.backgroundUrl, capaUrl, tema }}
         durationInFrames={Math.ceil(song.duration * FPS)} fps={FPS} compositionWidth={1080} compositionHeight={1920}
         clickToPlay acknowledgeRemotionLicense style={{ width: "100%", height: "100%" }} />
     );

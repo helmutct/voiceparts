@@ -164,3 +164,20 @@ def test_o_cover_usa_a_divisao_com_que_o_video_foi_feito(tmp_path):
     assert dueto.lados_do_video(tmp_path, s, "wonyoung", "yujin") == dueto.lados(s, "wonyoung", "yujin")
     (tmp_path / "video-dueto-wonyoung_yujin.json").write_text(json.dumps({"voiceparts": "wonyoung", "you": "yujin", "lados": escolhida}), encoding="utf-8")
     assert dueto.lados_do_video(tmp_path, s, "wonyoung", "yujin") == escolhida != dueto.lados(s, "wonyoung", "yujin")
+
+
+def test_a_divisao_recomendada():
+    """a bias do lado dela; a mais equilibrada; as fotos são quem mais canta de cada lado"""
+    s = _song(IVE)
+    a, y, ls = dueto.divisao_padrao(s, "liz")
+    assert a == "liz" and ls["liz"] == "voiceparts" and ls[y] == "you"
+    tot = {x: sum(IVE[m] for m in ls if ls[m] == x) for x in ("voiceparts", "you")}
+    import itertools
+    outros = [m for m in IVE if m != "liz"]
+    melhor = min(abs(IVE["liz"] + sum(IVE[m] for m in c) - sum(IVE[m] for m in outros if m not in c))
+                 for r in range(len(outros)) for c in itertools.combinations(outros, r))
+    assert abs(abs(tot["voiceparts"] - tot["you"]) - melhor) < 1e-6, (tot, melhor)   # a mais equilibrada de todas
+    assert y == max((m for m in ls if ls[m] == "you"), key=lambda m: IVE[m])
+    a2, _, ls2 = dueto.divisao_padrao(s)                       # sem bias: quem mais canta fica do lado dela
+    assert a2 == "yujin" and ls2["yujin"] == "voiceparts"
+    assert dueto.divisao_padrao(_song({"chanhyuk": 55, "suhyun": 43.5}), "suhyun")[:2] == ("suhyun", "chanhyuk")

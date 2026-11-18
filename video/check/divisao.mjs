@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { lados, palavras, segundosLados } from "../../cloud/public/divisao.js";
+import { divisaoPadrao, lados, palavras, segundosLados } from "../../cloud/public/divisao.js";
 
 const fails = [];
 const check = (ok, what) => { console.log(`${ok ? "ok " : "FALHOU"} ${what}`); if (!ok) fails.push(what); };
@@ -21,7 +21,15 @@ for (const slug of readdirSync(PUB)) {
   const py = JSON.parse(execFileSync("uv", ["run", "python", "-m", "app.dueto", join("video", PUB, slug), "--todas"], { cwd: "..", encoding: "utf-8", maxBuffer: 256 << 20 }));
   let iguais = 0, total = 0, juntasRapidas = 0;
   const ruins = [];
-  for (const [par, esperado] of Object.entries(py)) {
+  // a divisão recomendada: sem bias e com cada membro como bias
+  const { _padrao: padrao, ...pares } = py;
+  let pIguais = 0;
+  for (const [pref, esperado] of Object.entries(padrao)) {
+    const d = divisaoPadrao(song, pref || null);
+    pIguais += d.voiceparts === esperado.voiceparts && d.you === esperado.you && JSON.stringify(d.lados) === JSON.stringify(esperado.lados);
+  }
+  check(pIguais === Object.keys(padrao).length, `${slug}: a divisão recomendada é a mesma no celular e no computador (${pIguais} de ${Object.keys(padrao).length})`);
+  for (const [par, esperado] of Object.entries(pares)) {
     const [a, y] = par.split("_");
     total++;
     const ls = lados(song, a, y), pl = palavras(song, ls), sg = segundosLados(song, ls);

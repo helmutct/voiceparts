@@ -72,6 +72,13 @@
     .acao small { position: absolute; top: 0; left: 50%; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--gold); color: var(--ink);
       font-size: 12px; font-weight: 900; text-shadow: none; white-space: nowrap; }
     .ptop-lado { width: 48px; flex: none; }
+    /* 18/11/2026: os dois jeitos de cantar uma música de grupo, sempre à vista na barra do alto, no lugar do nome da
+       música (o vídeo mostra o nome logo abaixo); fora dela, ficava no meio da tela, embaixo do play */
+    .ptop.com-modos .title { display: none; }
+    .modos { display: flex; flex: none; gap: 2px; margin: 0 auto; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, .45); backdrop-filter: blur(12px); }
+    .modos a { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 11px; border-radius: 999px; color: var(--text); font: 900 16px Nunito, sans-serif; text-decoration: none; white-space: nowrap; }
+    @media (max-width: 380px) { .ptop { gap: 4px; } .modos a { padding: 0 7px; gap: 2px; } }
+    .modos a[aria-current="page"] { background: var(--accent); color: #120c1c; }
     /* o vídeo novo a caminho (um ajuste dela): uma faixa discreta embaixo do título, junto com os botões */
     .faixa { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 60px); left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 32px));
       margin: 0; padding: 10px 14px; border-radius: 14px; background: rgba(26, 21, 38, .86); backdrop-filter: blur(10px); font-weight: 800; font-size: 16px; line-height: 1.35; text-align: center; }
@@ -115,7 +122,8 @@
   <video id="v" playsinline preload="auto"></video>
   <div class="refmenu" id="mini" aria-hidden="true"><span class="dica" id="dica" hidden></span><span class="puxador"></span><div class="linha"><i id="mini-prog"></i></div></div>
   <div class="layer" id="ctrls">
-    <div class="ptop"><a class="back" href="/" aria-label="Voltar para as suas músicas" title="Voltar para as suas músicas" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div></div>
+    <div class="ptop"><a class="back" href="/" aria-label="Voltar para as suas músicas" title="Voltar para as suas músicas" style="display:grid;place-items:center;text-decoration:none">‹</a><div class="title" id="titulo"></div>
+      <nav class="modos" id="modos" hidden aria-label="Jeito de cantar"><a id="modo-karaoke" href="#">🎤 Karaokê</a><a id="modo-dueto" href="#">💞 You & Me</a></nav></div>
     <p class="faixa" id="faixa-estado" role="status" hidden></p>
     <div class="pbottom">
       <div class="tempo"><button class="pp" id="pp" aria-label="Pausar"></button><span id="agora">0:00</span>
@@ -124,7 +132,6 @@
            a parte fora do tempo, salvar e os ajustes ficam no Mais. O tour da primeira vez aponta cada um (ui.js) -->
       <div class="togs acoes">
         <button class="acao" id="guia" aria-pressed="false" title="Liga a voz original baixinho, para ajudar quando você ainda não sabe a música"><i aria-hidden="true">🎧</i><span>Voz guia</span></button>
-        <a class="acao" id="dueto" href="#" hidden title="A música vira um dueto: você é a VOICEPARTS, e a sua dupla é a YOU"><i aria-hidden="true">💞</i><span>You & Me</span></a>
         <a class="acao" id="gravar" href="#" title="Grava a sua voz cantando, e eu monto um vídeo seu pra você mandar"><i aria-hidden="true">🎙️</i><span>Gravar</span></a>
         <button class="acao" id="mais" aria-haspopup="dialog" title="Treinar, marcar uma parte fora do tempo, salvar e ajustar a música"><i aria-hidden="true">⋯</i><span>Mais</span><small id="mais-estado" hidden></small></button>
       </div>
@@ -145,6 +152,7 @@
     <button class="opt" id="treinar" aria-haspopup="dialog"><i aria-hidden="true">🐢</i><span><b>Treinar</b><small>Deixar mais devagar ou repetir um pedaço até aprender.</small><small id="treinar-estado" hidden></small></span></button>
     <button class="opt" id="estranho"><i aria-hidden="true">🚩</i><span><b>Fora do tempo</b><small>A letra não acompanhou a voz? Eu marco a parte que estava tocando quando você abriu aqui.</small></span></button>
     <button class="opt" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa este vídeo para a galeria, para ver ou mandar depois.</small></span></button>
+    <a class="opt" id="mudar-divisao" href="#" hidden><i aria-hidden="true">💞</i><span><b>Mudar a divisão</b><small>Outro jeito de dividir o grupo entre EU e VOCÊ, num vídeo novo.</small></span></a>
     <a class="opt" id="ir-ajustes" href="#"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>Consertar a letra: toda adiantada ou atrasada, uma frase, as palavras, quem canta cada parte.</small></span></a>
     <button class="opt" id="rever-tour"><i aria-hidden="true">❓</i><span><b>Como funciona</b><small>Mostra de novo o que cada botão faz.</small></span></button>
   </div></div>
@@ -155,7 +163,7 @@
     <button class="btn" id="denovo">🔁 Cantar de novo</button>
     <h3 class="e-agora">E agora?</h3>
     <div class="opcoes">
-      <a class="opt" id="fim-dueto" href="#" hidden><i aria-hidden="true">💞</i><span><b>You & Me</b><small>A música vira um dueto: você é a VOICEPARTS, e a sua dupla é a YOU.</small></span></a>
+      <a class="opt" id="fim-dueto" href="#" hidden><i aria-hidden="true">💞</i><span><b>You & Me</b><small>A música vira um dueto: as suas partes aparecem como EU, e as da sua dupla como VOCÊ.</small></span></a>
       <a class="opt" id="cover" href="#"><i aria-hidden="true">🎙️</i><span><b>Gravar</b><small>Grava a sua voz cantando, e eu monto um vídeo seu pra você mandar.</small></span></a>
       <button class="opt salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa este vídeo para a galeria.</small></span></button>
       <a class="opt" href="/#buscar"><i aria-hidden="true">🔍</i><span><b>Outra música</b><small>Buscar uma música nova para cantar.</small></span></a>
@@ -176,13 +184,15 @@
     try { if (!q.has("v")) guia = localStorage.getItem("vozGuia") === "1"; } catch {}
     v.src = dueto ? `/files/musicas/${slug}/video-${dueto}.mp4` : arquivo(guia);
     // no dueto: o botão vira "Outra dupla" (o tour e o fim não convidam de novo para o que ela já está fazendo)
-    if (dueto) { $("guia").hidden = true; $("dueto").querySelector("span").textContent = "Outra dupla"; }
+    if (dueto) { $("guia").hidden = true; $("mudar-divisao").hidden = false; }
     $("guia").setAttribute("aria-pressed", String(guia));
     // os Ajustes da música, na folha "Mais"; gravar (na barra e no fim): no You & Me, a gravação é por cima do dueto
     const enc = encodeURIComponent(slug);
     $("ir-ajustes").href = `/ajustes?musica=${enc}`;
     $("cover").href = $("gravar").href = `/gravar?musica=${enc}${dueto ? `&v=${encodeURIComponent(dueto)}` : ""}`;
-    $("dueto").href = $("fim-dueto").href = `/dueto?musica=${enc}`;
+    $("fim-dueto").href = $("mudar-divisao").href = $("modo-dueto").href = `/dueto?musica=${enc}`;
+    $("modo-karaoke").href = `/video?musica=${enc}`;
+    $(dueto ? "modo-dueto" : "modo-karaoke").setAttribute("aria-current", "page");
     const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
     // o nome da música, do song.json que já está na nuvem
     const cancaoDados = fetch(`/files/musicas/${slug}/song.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -191,9 +201,14 @@
       // You & Me (17/11/2026): só em música de grupo que eu conheço e que sabe quem canta cada parte. Sem isso (cantor
       // solo, banda, grupo sem a legenda das cores), o karaokê é o jeito de cantar, e o botão não aparece
       // (esperado: o tour da primeira vez aponta o You & Me quando ele existe)
-      if ((s.members?.length ?? 0) >= 2) await fetch(`/api/grupos/${grupoSlug(s.artist)}`, { cache: "no-store" }).then((r) => {
+      // 18/11/2026: o seletor "Karaokê | You & Me" no alto; no karaokê, o You & Me abre o vídeo pronto (se só tem um) ou a
+      // tela de fazer um
+      if ((s.members?.length ?? 0) >= 2) await fetch(`/api/grupos/${grupoSlug(s.artist)}`, { cache: "no-store" }).then(async (r) => {
         if (!r.ok) return;
-        $("dueto").hidden = false; $("fim-dueto").hidden = !!dueto;
+        $("modos").hidden = false; document.querySelector(".ptop").classList.add("com-modos"); $("fim-dueto").hidden = !!dueto;
+        if (dueto) return;
+        const prontos = (await fetch("/api/musicas", { cache: "no-store" }).then((x) => x.json()).catch(() => ({}))).musicas?.find((m) => m.slug === slug)?.duetos_prontos ?? [];
+        if (prontos.length === 1) $("modo-dueto").href = `/video?musica=${enc}&v=dueto-${encodeURIComponent(`${prontos[0].voiceparts}_${prontos[0].you}`)}`;
       }).catch(() => {});
       $("titulo").textContent = `${s.title} · ${s.artist}${dueto ? " · 💞 You & Me" : ""}`;
       import("/salvar.js").then(({ nomeDoArquivo }) => (nome = nomeDoArquivo(s.title, s.artist)));
@@ -465,9 +480,9 @@
     // tela: dar play tira o tour da frente (e ele volta numa próxima vez, até ela ver inteiro ou pular)
     const PASSOS = () => [
       { alvo: $("guia"), texto: "🎧 Voz guia: liga a voz original baixinho, para te ajudar quando você ainda não sabe a música." },
-      dueto ? { id: "dueto-aqui", alvo: $("titulo"), texto: "💞 Este é o You & Me: você canta as partes da VOICEPARTS, a sua dupla canta as da YOU, e a letra mostra de quem é a vez. A voz original não toca aqui." }
-        : { id: "dueto", alvo: $("dueto"), texto: "💞 You & Me (nas músicas de grupo em que eu sei quem canta cada parte): a música vira um dueto. Você é a VOICEPARTS, a sua dupla é a YOU, e a letra mostra de quem é a vez." },
-      dueto ? { id: "gravar-dueto", alvo: $("gravar"), texto: "🎙️ Gravar: você canta as suas partes, e eu monto um vídeo com a sua voz só nelas, pra você mandar. Quem receber canta as da YOU." }
+      dueto ? { id: "dueto-aqui2", alvo: $("titulo"), texto: "💞 Este é o You & Me: você canta quando aparece EU, a sua dupla quando aparece VOCÊ, e os dois juntos no NÓS. A voz original não toca aqui." }
+        : { id: "modos", alvo: $("modos"), texto: "🎤 Karaokê ou 💞 You & Me: os dois jeitos de cantar uma música de grupo. No You & Me, ela vira um dueto: as suas partes aparecem como EU, e as da sua dupla como VOCÊ." },
+      dueto ? { id: "gravar-dueto2", alvo: $("gravar"), texto: "🎙️ Gravar: você canta as suas partes (EU), e eu monto um vídeo com a sua voz só nelas, pra você mandar. Quem receber canta as de VOCÊ." }
         : { id: "gravar", alvo: $("gravar"), texto: "🎙️ Gravar: você canta, e eu monto um vídeo com a sua voz pra você mandar." },
       { id: "mais2", alvo: $("mais"), texto: "⋯ Mais: treinar devagar, marcar uma parte fora do tempo, salvar no celular e os ajustes da música." },
       { id: "somem", alvo: $("seek"), texto: "Enquanto você canta, os botões somem pra não tapar a letra. Toca na tela (no computador, passa o mouse aqui embaixo) pra eles voltarem." },

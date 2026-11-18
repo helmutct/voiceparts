@@ -36,7 +36,8 @@ for (const file of args) {
   const song = JSON.parse(readFileSync(file, "utf-8"));
   const page = await browser.newPage();
   await page.setViewport({ width: 1080, height: 1920 });
-  await page.setContent(`<html><head><style>${fontes}</style></head><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__BG=${JSON.stringify(bg)};window.__TEMA=${JSON.stringify(tema)}</script><script>${bundle}</script></body></html>`, { waitUntil: "networkidle0" });
+  await page.setContent(`<html><head><style>${fontes}</style></head><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__BG=${JSON.stringify(bg)};window.__TEMA=${JSON.stringify(tema)}</script><script>${bundle}</script></body></html>`, { waitUntil: "load" });
+  await page.waitForFunction(() => window.__measure, { timeout: 60000 });
   const problems = [];
   // com o atraso da letra (2.8), cada frase aparece no vídeo esse tanto depois
   const off = song.lyrics_offset ?? 0;

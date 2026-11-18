@@ -26,7 +26,9 @@ FILES = ("song.json", "video-karaoke.mp4", "video-comvoz.mp4")
 # o que mais vai para a nuvem, se existir: o fundo desfocado, para a prévia dos ajustes (2.20); o som original, para
 # "Ajustar uma frase" (2.26), que toca a frase com a voz do cantor
 EXTRA = {"fundo.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "fundo.jpg",
-         "original.m4a": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "original.m4a"}
+         "original.m4a": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "original.m4a",
+         # 18/11/2026: a capa quadrada, o palco das músicas sem membros na prévia dos ajustes
+         "capa.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "capa.jpg"}
 # o plano grátis aceita até 100 MB por envio; acima disso, upload em partes (ainda não feito)
 MAX_BYTES = 95 * 1024 * 1024
 SIGNAL_S = 30

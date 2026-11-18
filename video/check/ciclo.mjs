@@ -89,8 +89,8 @@ await page.close();
 cena = () => ({ ...real, pc: { ligado: true }, pedidos: [pedido({ tipo: `dueto:${A.id}:${Y.id}`, id: 999002, estado: "esperando", progresso: null })] });
 page = await abrir(`/dueto?musica=${SLUG}`);
 await page.waitForSelector(`[data-par="${PAR}"] [data-fazendo]`, { timeout: 15000 }).catch(() => {});
-check(!!(await page.$(`[data-par="${PAR}"] [data-fazendo]`)), `You & Me: o par ${A.name} e ${Y.name} aparece "Fazendo…"`);
-check(/VOICEPARTS/.test(await texto(page, "#ajuda")) && /YOU/.test(await texto(page, "#ajuda")), "You & Me: a tela explica o que o vídeo tem (VOICEPARTS e YOU)");
+check(!!(await page.$(`[data-par="${PAR}"] [data-fazendo]`)), `You & Me: o vídeo pedido aparece "Fazendo…"`);
+check(/\bEU\b/.test(await texto(page, "#ajuda")) && /VOCÊ/.test(await texto(page, "#ajuda")), "You & Me: a tela explica o que o vídeo tem (EU e VOCÊ)");
 // 17/11/2026: a internet pisca no meio da espera: a tela não pode achar que acabou (antes, avisava "não deu certo" e
 // parava de conferir, e o vídeo pronto nunca aparecia)
 const fazendo = cena; cena = () => null;
@@ -100,17 +100,17 @@ cena = fazendo; await wait(11000);
 cena = () => ({ ...real, pc: { ligado: true }, pedidos: [], musicas: real.musicas.map((m) => (m.slug === SLUG ? { ...m, duetos_prontos: [{ voiceparts: A.id, you: Y.id }] } : m)) });
 await page.waitForFunction(() => !document.getElementById("toast").hidden, { timeout: 15000 }).catch(() => {});
 const t3 = await texto(page, "#toast");
-check(t3.includes(A.name) && t3.includes(Y.name) && /ficou pronto/.test(t3), `You & Me: sem recarregar, a tela avisa ("${t3}")`);
+check(/You & Me/.test(t3) && /ficou pronto/.test(t3) && !song.members.some((m) => t3.includes(m.name)), `You & Me: sem recarregar, a tela avisa, sem nome de membro ("${t3}")`);
 check(!!(await page.$(`[data-par="${PAR}"] a[data-cantar][href*="v=dueto-${PAR}"]`)), "You & Me: pronto, o par ganha ▶ Cantar");
 await page.close();
 
-// 18/11/2026 (revisão): na primeira vez, ela escolhe a dupla logo e toca em "Fazer o vídeo" quando o tour abriria (2 s):
+// 18/11/2026 (revisão): na primeira vez, ela mexe na divisão logo e toca em "Fazer o vídeo" quando o tour abriria (2 s):
 // o tour não abre por cima do botão, e o toque vale (antes, o balão aparecia na hora e o toque se perdia)
 cena = () => real;
 page = await abrir(`/dueto?musica=${SLUG}`);
-await page.waitForSelector(`#fotos-you [data-membro="${Y.id}"]`, { timeout: 15000 });
-if ((await page.$eval(`#fotos-voiceparts [data-membro="${A.id}"]`, (b) => b.getAttribute("aria-pressed"))) !== "true") await page.tap(`#fotos-voiceparts [data-membro="${A.id}"]`);
-await page.tap(`#fotos-you [data-membro="${Y.id}"]`);
+await page.waitForSelector("#inverter", { visible: true, timeout: 15000 });
+// (duas vezes: volta à divisão recomendada, que ainda não tem vídeo; uma vez só, numa dupla, podia cair num vídeo pronto)
+await page.tap("#inverter"); await wait(150); await page.tap("#inverter");
 await page.waitForFunction(() => performance.now() > 1900).catch(() => {});
 await wait(250);
 await page.tap("#fazer"); await wait(800);

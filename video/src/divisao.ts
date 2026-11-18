@@ -102,3 +102,40 @@ export function segundosLados(song: Musica, ls: Record<string, string>): Record<
   });
   return out;
 }
+
+// a divisão que a tela recomenda (18/11/2026): a bias (`preferida`) ou quem mais canta do lado dela, e todos os outros
+// membros na divisão mais equilibrada; as fotos de cada lado são quem mais canta em cada lado (a mesma conta do Python)
+export function divisaoPadrao(song: Musica, preferida?: string | null): { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you"> } {
+  const ids = (song.members ?? []).map((m) => m.id);
+  if (ids.length < 2) throw new Error("precisa de pelo menos dois membros");
+  const seg = segundos(song);
+  const topo = [...ids].sort((a, b) => seg[b] - seg[a] || ids.indexOf(a) - ids.indexOf(b));
+  const voiceparts = preferida && ids.includes(preferida) ? preferida : topo[0];
+  const resto = topo.filter((i) => i !== voiceparts);
+  const ls: Record<string, "voiceparts" | "you"> = { [voiceparts]: "voiceparts" };
+  if (resto.length <= 14) {
+    let melhor = 1, menor = Infinity;
+    for (let k = 1; k < 2 ** resto.length; k++) {
+      let soma = 0;
+      resto.forEach((m, j) => { soma += seg[m] * ((k >> j) & 1 ? -1 : 1); });
+      const d = Math.abs(seg[voiceparts] + soma);
+      if (d < menor) { menor = d; melhor = k; }
+    }
+    resto.forEach((m, j) => { ls[m] = (melhor >> j) & 1 ? "you" : "voiceparts"; });
+  } else {
+    ls[resto[0]] = "you";
+    const total = { voiceparts: seg[voiceparts], you: seg[resto[0]] };
+    for (const m of resto.slice(1)) { const l = total.voiceparts <= total.you ? "voiceparts" : "you"; ls[m] = l; total[l] += seg[m]; }
+  }
+  const you = resto.find((m) => ls[m] === "you")!;
+  return { voiceparts, you, lados: Object.fromEntries(ids.map((i) => [i, ls[i]])) as Record<string, "voiceparts" | "you"> };
+}
+
+// a foto de cada lado numa divisão qualquer (quando ela troca um membro de lado): a bias, se estiver naquele lado, ou
+// quem mais canta nele
+export function fotosDe(song: Musica, ls: Record<string, string>, preferida?: string | null): { voiceparts?: string; you?: string } {
+  const ids = (song.members ?? []).map((m) => m.id), seg = segundos(song);
+  const topo = [...ids].sort((a, b) => seg[b] - seg[a] || ids.indexOf(a) - ids.indexOf(b));
+  const de = (lado: string) => (preferida && ls[preferida] === lado ? preferida : topo.find((m) => ls[m] === lado));
+  return { voiceparts: de("voiceparts"), you: de("you") };
+}

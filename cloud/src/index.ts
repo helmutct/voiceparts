@@ -177,12 +177,10 @@ async function apagarDuetos(env: Env, slug: string): Promise<void> {
   const l = await env.FILES.list({ prefix: `musicas/${slug}/video-dueto-` }).catch(() => null);
   if (l?.objects.length) await env.FILES.delete(l.objects.map((o) => o.key));
 }
-// o aviso do You & Me pronto: quem é a VOICEPARTS e a YOU, e o link do vídeo
-async function avisoDueto(env: Env, slug: string, titulo: string, tipo: string): Promise<{ titulo: string; corpo: string; url: string }> {
+// o aviso do You & Me pronto e o link do vídeo (sem nome de membro: no You & Me, as pessoas são EU e VOCÊ)
+async function avisoDueto(_env: Env, slug: string, titulo: string, tipo: string): Promise<{ titulo: string; corpo: string; url: string }> {
   const [, voiceparts, you] = tipo.split(":");
-  const song = await (await env.FILES.get(`musicas/${slug}/song.json`))?.json<{ members?: { id: string; name: string }[] }>().catch(() => null);
-  const nome = (id: string) => song?.members?.find((x) => x.id === id)?.name ?? id;
-  return { titulo: `💞 O seu You & Me ficou pronto!`, corpo: `${titulo} · VOICEPARTS (${nome(voiceparts)}) e YOU (${nome(you)})`,
+  return { titulo: `💞 O seu You & Me ficou pronto!`, corpo: `${titulo} · toca pra cantar a dois`,
     url: `/video?musica=${encodeURIComponent(slug)}&v=dueto-${encodeURIComponent(voiceparts)}_${encodeURIComponent(you)}` };
 }
 
@@ -670,7 +668,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (!m) return notFound();
     return Response.json({ ok: true, pedido: await refazer(env, refazerVideo[1], m, "ajuste") });
   }
-  // You & Me: ela escolhe o membro dela (VOICEPARTS) e o da parceira (YOU); o PC faz o vídeo do dueto
+  // You & Me: a foto de cada lado (EU e VOCÊ) e a divisão; o PC faz o vídeo do dueto
   const dueto = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/dueto$/);
   if (dueto && request.method === "POST") {
     const b = await body(request);

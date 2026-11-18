@@ -1,6 +1,7 @@
 // Conferência das cores de quem canta na letra (3.8): o componente real do vídeo, num Chrome sem janela, no meio de
 // cada frase. Calculado aqui, por conta própria, a partir do song.json: a cor de cada palavra (um membro, a cor
-// legível dele; dois ou mais, o degradê deles; todos, todas as cores), a etiqueta ("● NOME" ou "★ TODOS") e o ad-lib
+// legível dele; dois ou mais, o degradê deles; todos, dourado (18/11/2026: antes, o arco-íris de todas as cores), a
+// etiqueta (o selo com o NOME, ou TODOS) e o ad-lib
 // numa linha menor. E o contraste do membro mais escuro contra o fundo medido atrás da letra.
 // Uso: node check/cores-letra.mjs <song.json> [<membro mais escuro> <fundo.jpg>]   (depois de `npm run build:check` e de
 // `npx esbuild src/cores.ts --format=esm --outfile=out/cores.mjs`)
@@ -22,8 +23,8 @@ for (const m of song.members) {
   if (m.photo && existsSync(f)) m.photo = `data:image/png;base64,${readFileSync(f).toString("base64")}`;
 }
 const cor = Object.fromEntries(song.members.map((m) => [m.id, legivel(m.color, song.fundo_letra)]));
-const todas = song.members.map((m) => cor[m.id]);
-const esperada = (ids) => { const c = ids.includes("all") ? todas : ids.map((x) => cor[x]); return c.length === 1 ? c[0] : `linear-gradient(90deg, ${c.join(", ")})`; };
+const OURO = "#ffd166";
+const esperada = (ids) => { if (ids.includes("all")) return OURO; const c = ids.map((x) => cor[x]); return c.length === 1 ? c[0] : `linear-gradient(90deg, ${c.join(", ")})`; };
 const adlib = (text) => {
   let d = false;
   const m = text.split(/\s+/).filter(Boolean).map((w) => { const a = w.startsWith("(") || d; d = a && !/\)[,.!?]*$/.test(w); return a; });
@@ -69,7 +70,7 @@ for (let i = 0; i < L.length; i++) {
     ads += okA;
     if (!okA) ruins.push(`frase ${i}: ad-lib ${[...ga].join(" | ")} ≠ ${[...wa].join(" | ")}`);
   }
-  const okE = l.singers.includes("all") ? norm(vis.quem) === norm("★ TODOS")
+  const okE = l.singers.includes("all") ? norm(vis.quem).endsWith(norm("TODOS")) && !song.members.some((m) => norm(vis.quem).includes(norm(m.name)))   // (antes do TODOS, as mini-fotos; sem foto, a inicial)
     : l.singers.filter((x) => !sep || texto.some((_, k) => !ad[k] && (l.wordSingers?.[k] ?? l.singers).includes(x)))
       .every((x) => norm(vis.quem).includes(norm(song.members.find((m) => m.id === x).name.toUpperCase())));
   etiquetas += okE;

@@ -84,6 +84,31 @@ def lados(song: dict, voiceparts: str, you: str, com_voiceparts: list[str] | Non
     return out
 
 
+def divisao_padrao(song: dict, preferida: str | None = None) -> tuple[str, str, dict[str, str]]:
+    """a divisão que a tela recomenda (18/11/2026): a bias (`preferida`) ou quem mais canta do lado dela, e todos os outros
+    membros na divisão mais equilibrada; as fotos de cada lado (o pedido traz quais) são quem mais canta em cada lado.
+    Devolve (a foto do lado dela, a foto do outro lado, o lado de cada membro)"""
+    ids = [m["id"] for m in song.get("members") or []]
+    if len(ids) < 2:
+        raise ValueError("precisa de pelo menos dois membros")
+    seg = segundos(song)
+    topo = sorted(ids, key=lambda i: (-seg[i], ids.index(i)))
+    voiceparts = preferida if preferida in ids else topo[0]
+    resto = [i for i in topo if i != voiceparts]
+    if len(resto) <= 14:
+        best = min(range(1, 2 ** len(resto)), key=lambda k: abs(seg[voiceparts] + sum(
+            seg[m] * (-1 if k >> j & 1 else 1) for j, m in enumerate(resto))))
+        ls = {voiceparts: VOICEPARTS, **{m: YOU if best >> j & 1 else VOICEPARTS for j, m in enumerate(resto)}}
+    else:
+        ls, total = {voiceparts: VOICEPARTS, resto[0]: YOU}, {VOICEPARTS: seg[voiceparts], YOU: seg[resto[0]]}
+        for m in resto[1:]:
+            lado = VOICEPARTS if total[VOICEPARTS] <= total[YOU] else YOU
+            ls[m] = lado
+            total[lado] += seg[m]
+    you = next(m for m in resto if ls[m] == YOU)
+    return voiceparts, you, {i: ls[i] for i in ids}
+
+
 def lado_de(quem: list[str], ls: dict[str, str]) -> str | None:
     """o lado de quem canta: VOICEPARTS, YOU, JUNTAS ou None (ninguém que a música conheça)"""
     if "all" in quem:
@@ -204,7 +229,12 @@ def main():
         for a, y in itertools.permutations(ids, 2):
             ls = lados(song, a, y)
             todas[f"{a}_{y}"] = {"lados": ls, "palavras": palavras(song, ls), "segundos": segundos_lados(song, ls)}
-        print(json.dumps(todas, ensure_ascii=False))
+        # a divisão recomendada, sem bias e com cada membro como bias
+        padrao = {}
+        for pref in [None, *ids]:
+            a, y, ls = divisao_padrao(song, pref)
+            padrao[pref or ""] = {"voiceparts": a, "you": y, "lados": ls, "segundos": segundos_lados(song, ls)}
+        print(json.dumps({**todas, "_padrao": padrao}, ensure_ascii=False))
         return
     voiceparts, you = sys.argv[2], sys.argv[3]
     com = sys.argv[sys.argv.index("--com-voiceparts") + 1] if "--com-voiceparts" in sys.argv else None

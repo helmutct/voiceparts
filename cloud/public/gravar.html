@@ -57,13 +57,13 @@
     const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
     const k = $("karaoke");
     // You & Me (v=dueto-<voiceparts>_<you>): grava por cima do dueto; no vídeo pronto, a voz dela fica só nas partes dela e
-    // nas das duas, e quem recebe canta as da YOU
+    // nas de NÓS, e quem recebe canta as de VOCÊ
     const dueto = /^dueto-[a-z0-9-]+_[a-z0-9-]+$/.test(new URLSearchParams(location.search).get("v") ?? "") ? new URLSearchParams(location.search).get("v") : null;
     $("voltar").href = `/video?musica=${encodeURIComponent(slug)}${dueto ? `&v=${encodeURIComponent(dueto)}` : ""}`;
     k.src = `/files/musicas/${encodeURIComponent(slug)}/${dueto ? `video-${dueto}` : "video-karaoke"}.mp4`;
     if (dueto) {
       $("marca").textContent = "🎙️ Gravar a minha parte 💞";
-      $("explica").textContent = "O You & Me toca no fone, e você canta as partes da VOICEPARTS (e as das duas juntas). No vídeo pronto, a sua voz fica só nas suas partes, e quem receber canta as da YOU 🎤";
+      $("explica").textContent = "O You & Me toca no fone, e você canta quando aparece EU (e no NÓS, que é dos dois). No vídeo pronto, a sua voz fica só nessas partes, e quem receber canta quando aparece VOCÊ 🎤";
     }
     fetch(`/files/musicas/${encodeURIComponent(slug)}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => s && ($("titulo").textContent = `${s.title} · ${s.artist}`)).catch(() => {});
 
@@ -131,7 +131,7 @@
         const { salvador } = await salvarCover;
         const yam = s.dataset.salvarCover.includes("~dueto-");
         salvador({ rotulo: (t) => (s.textContent = t ?? "📲 Salvar ou mandar"), ocupado: (sim) => (s.disabled = sim), aviso: toast })(`/files/${s.dataset.salvarCover}`,
-          `${yam ? "You & Me" : "Cover"} - ${$("titulo").textContent}.mp4`.replace(/[\\/:*?"<>|]/g, ""), yam ? "Canta comigo! A parte da YOU é sua 🎤💞" : undefined);
+          `${yam ? "You & Me" : "Cover"} - ${$("titulo").textContent}.mp4`.replace(/[\\/:*?"<>|]/g, ""), yam ? "Canta comigo! Quando aparecer VOCÊ, é a sua vez 🎤💞" : undefined);
       }
       if (a) {
         if (a.dataset.certeza !== "1") { a.dataset.certeza = "1"; a.textContent = "Toca de novo pra apagar"; setTimeout(() => { a.dataset.certeza = ""; a.textContent = "🗑️ Apagar"; }, 4000); return; }

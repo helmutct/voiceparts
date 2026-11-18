@@ -1,11 +1,14 @@
 // You & Me (17/11/2026): a música do grupo vira um dueto. A divisão (o lado de cada membro) vem do pedido (app/dueto.py);
 // o lado de cada palavra, com as trocas rápidas viradas em JUNTAS, é a conta de divisao.ts (a mesma do computador). Aqui a
-// música vira uma de duas "pessoas": VOICEPARTS (o membro dela) e YOU (a parceira), cada uma com a foto do membro escolhido.
+// música vira uma de duas "pessoas".
+// 18/11/2026: as pessoas são EU (as partes de quem grava) e VOCÊ (as da dupla), e as duas juntas são NÓS: num grupo de
+// cinco dividido em dois, o nome de um membro não diz a ninguém quando é a sua vez. A foto de cada lado é a do membro
+// recomendado daquele lado (o pedido traz qual), sem o nome dele. Por dentro, os lados continuam "voiceparts" e "you".
 import type { Membro } from "./Escalacao";
 import type { Song } from "./Karaoke";
 import type { Tema } from "./temas";
 import { palavras } from "./divisao";
-import { SUA_VEZ_S, adlibs, partesDe, type Line } from "./timing";
+import { SUA_VEZ_S, adlibs, partesDe, showTime, type Line } from "./timing";
 
 export type Dueto = { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you"> };
 export const LADOS = ["voiceparts", "you"] as const;
@@ -14,21 +17,26 @@ const IDS = { voiceparts: ["voiceparts"], you: ["you"], juntas: [JUNTAS] } as co
 
 export function virar(song: Song, d: Dueto, T: Tema): Song {
   const m = (id: string) => song.members?.find((x) => x.id === id);
-  const pessoa = (id: string, nome: string, cor: string): Membro => ({ id: nome.toLowerCase(), name: nome, color: cor, photo: m(id)?.photo, sub: m(id)?.name });
-  // cada palavra com o lado dela. A frase com troca no meio (uma canta, a outra entra no fim) fica com os dois nomes,
-  // como no karaokê de sempre; JUNTAS quando cantam as mesmas palavras (ou num pedacinho curto no meio da outra)
+  const pessoa = (lado: "voiceparts" | "you", id: string, nome: string, cor: string): Membro => ({ id: lado, name: nome, color: cor, photo: m(id)?.photo });
+  // cada palavra com o lado dela. A frase com troca no meio (uma canta, a outra entra no fim) fica com os dois lados,
+  // como no karaokê de sempre; NÓS quando cantam as mesmas palavras (ou num pedacinho curto no meio da outra)
   const pl = palavras(song, d.lados);
   const lines: Line[] = song.lines.map((l, i) => {
     if (!l.singers) return l;
     const ws = pl[i].map((lado) => (lado ? [...IDS[lado]] : []));
-    // o nome da frase vem da letra principal (o ad-lib entre parênteses não dá o nome): a principal toda JUNTAS com um
-    // ad-lib da YOU é "★ JUNTAS", não "★ YOU"
+    // o lado da frase vem da letra principal (o ad-lib entre parênteses não dá o lado): a principal toda NÓS com um
+    // ad-lib de VOCÊ é NÓS, não VOCÊ
     const ad = adlibs(l.text), principal = ws.filter((_, k) => !ad[k]).flat();
     const u = [...new Set(principal.length ? principal : ws.flat())], sem = u.filter((x) => x !== JUNTAS);
     return { ...l, wordSingers: ws, singers: sem.length ? sem : u };
   });
-  return { ...song, lines, members: [pessoa(d.voiceparts, "VOICEPARTS", T.cheio), pessoa(d.you, "YOU", T.par)] };
+  return { ...song, lines, members: [pessoa("voiceparts", d.voiceparts, "EU", T.cheio), pessoa("you", d.you, "VOCÊ", T.par)] };
 }
+
+// de que lado da tela a frase fica (como o "duet view" do Apple Music Sing): EU à esquerda, VOCÊ à direita, NÓS no meio
+export type Alinhar = "left" | "right" | "center";
+export const alinharDe = (l: Line | undefined): Alinhar =>
+  !l?.singers?.length ? "left" : l.singers.includes(JUNTAS) ? "center" : l.singers[0] === "you" ? "right" : "left";
 
 // a próxima vez de cada lado: o começo de cada parte que vem depois de SUA_VEZ_S ou mais sem aquele lado
 export function vezes(lines: Line[]): { t: number; lado: string }[] {
@@ -43,6 +51,5 @@ export function vezes(lines: Line[]): { t: number; lado: string }[] {
 // o aviso que está na tela em `t`: o da próxima entrada que começa nos próximos SUA_VEZ_S
 export const vezEm = (vs: { t: number; lado: string }[], t: number) => vs.find((v) => t >= v.t - SUA_VEZ_S && t < v.t);
 
-// o cartão de abertura: na introdução sem voz, até ABERTURA_S, e some antes da primeira frase
-export const ABERTURA_S = 4;
-export const abertura = (lines: Line[], t: number) => t >= 0 && t < Math.min(ABERTURA_S, (lines[0]?.start ?? 0) - 0.3);
+// a abertura (o cartão "EU 💞 VOCÊ"): na introdução, até a primeira frase aparecer
+export const abertura = (lines: Line[], t: number) => lines.length > 0 && t >= 0 && t < showTime(lines, 0);
