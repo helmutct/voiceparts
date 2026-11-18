@@ -61,3 +61,28 @@ test("título de vídeo e endereço do YouTube", () => {
   assert.equal(youtubeId("https://youtube.com/shorts/HBqH4uJS0PU"), "HBqH4uJS0PU");
   assert.equal(youtubeId("NewJeans Cookie"), null);
 });
+
+// 18/11/2026: a busca só com o nome de um artista ("ive", "newjeans")
+const comTempo = (s, ms, album) => ({ ...s, trackTimeMillis: ms, collectionName: album });
+
+test("só o nome do artista: as músicas dele primeiro, e a busca diz que é o artista (sem chutar uma música)", async () => {
+  fake({ "/search newjeans song": { results: [song(1, "NEWJEANS", "Turtlecommercial", 50), song(2, "Newjeans", "Atieh", 51), song(3, "Ditto", "NewJeans", 3), song(4, "OMG", "NewJeans", 3)] } });
+  const r = await buscar("newjeans");
+  assert.equal(r.artista, "NewJeans");
+  assert.deepEqual(r.resultados.slice(0, 2).map((x) => x.artista), ["NewJeans", "NewJeans"]);
+});
+
+test("com o nome da música junto, não é só o artista", async () => {
+  fake({ "/search IVE Kitsch song": { results: [song(5, "Kitsch", "IVE", 9)] }, "/lookup 9 song": { results: [song(5, "Kitsch", "IVE", 9)] } });
+  const r = await buscar("IVE Kitsch");
+  assert.equal(r.artista, null);
+  assert.equal(r.resultados[0].titulo, "Kitsch");
+});
+
+test("a mesma gravação no single e no álbum aparece uma vez; outra duração é outra versão", async () => {
+  fake({ "/search ive song": { results: [
+    comTempo(song(10, "BANG BANG", "IVE", 9), 178000, "BANG BANG - Single"), comTempo(song(11, "HEYA", "IVE", 9), 190000, "IVE SWITCH"),
+    comTempo(song(12, "BANG BANG", "IVE", 9), 178400, "REVIVE+"), comTempo(song(13, "BANG BANG", "IVE", 9), 240000, "REVIVE+ (Extended)")] } });
+  const r = await buscar("ive");
+  assert.deepEqual(r.resultados.map((x) => x.itunes_id), [10, 11, 13]);
+});

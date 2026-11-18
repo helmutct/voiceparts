@@ -111,3 +111,56 @@ def test_musicas_de_verdade(slug, a, b):
     for l in song["lines"]:
         if l.get("singers"):
             assert dueto.lado_de(l["singers"], ls), l["text"]
+
+
+# 18/11/2026: a troca rápida de vez vira JUNTAS; e a divisão que ela escolheu
+def _palavras_song(*frases):
+    """frases de palavras com tempo: [(começo, fim, quem), ...] por frase"""
+    lines = []
+    for ws in frases:
+        lines.append({"start": ws[0][0], "end": ws[-1][1], "text": " ".join("la" for _ in ws), "singers": sorted({q for *_, q in ws}),
+                      "wordSingers": [[q] for *_, q in ws], "words": [[a, b] for a, b, _ in ws]})
+    return {"members": [{"id": "a"}, {"id": "b"}, {"id": "c"}], "lines": lines}
+
+
+def test_um_pedacinho_do_outro_lado_no_meio_vira_juntas():
+    ls = {"a": dueto.VOICEPARTS, "b": dueto.YOU, "c": dueto.VOICEPARTS}
+    # a canta, b entra 0,8 s colado, a volta: o pedaço de b vira JUNTAS; o resto fica
+    song = _palavras_song([(0, 1, "a"), (1.1, 2, "a"), (2.2, 3.0, "b"), (3.2, 4, "c"), (4.1, 5, "a")])
+    assert dueto.palavras(song, ls) == [["voiceparts", "voiceparts", "juntas", "voiceparts", "voiceparts"]]
+    # e as partes da YOU (o que o cover silencia da voz dela) não têm mais esse pedaço
+    assert dueto.partes(song, ls, dueto.YOU) == []
+
+
+def test_troca_longa_ou_solta_fica_como_e():
+    ls = {"a": dueto.VOICEPARTS, "b": dueto.YOU, "c": dueto.VOICEPARTS}
+    longa = _palavras_song([(0, 1, "a"), (1.1, 2.0, "b"), (2.1, 3.0, "b"), (3.1, 4, "a")])     # 1,9 s de b: é a vez dela
+    assert dueto.palavras(longa, ls) == [["voiceparts", "you", "you", "voiceparts"]]
+    solta = _palavras_song([(0, 1, "a"), (2.5, 3.0, "b"), (3.1, 4, "a")])                        # b depois de uma pausa
+    assert dueto.palavras(solta, ls) == [["voiceparts", "you", "voiceparts"]]
+    fim = _palavras_song([(0, 1, "a"), (1.1, 1.6, "b")])                                         # b no fim: nada depois
+    assert dueto.palavras(fim, ls) == [["voiceparts", "you"]]
+
+
+def test_a_divisao_que_ela_escolheu():
+    s = _song(IVE)
+    ls = dueto.lados(s, "wonyoung", "yujin", ["liz", "rei"])
+    assert ls == {"wonyoung": "voiceparts", "yujin": "you", "liz": "voiceparts", "rei": "voiceparts", "gaeul": "you", "leeseo": "you"}
+    assert set(dueto.lados(s, "wonyoung", "yujin", []).values()) == {"voiceparts", "you"}   # ninguém mais com ela
+    with pytest.raises(ValueError):
+        dueto.lados(s, "wonyoung", "yujin", ["yujin"])                                  # a dupla não vai para o lado dela
+
+
+def test_segundos_de_cada_lado():
+    ls = {"a": dueto.VOICEPARTS, "b": dueto.YOU, "c": dueto.VOICEPARTS}
+    song = _palavras_song([(0, 1, "a"), (1.1, 2, "a"), (2.2, 3.0, "b"), (3.2, 4, "c")], [(10, 12, "b")])
+    assert dueto.segundos_lados(song, ls) == {"voiceparts": 2.7, "you": 2.0, "juntas": 0.8}
+
+
+def test_o_cover_usa_a_divisao_com_que_o_video_foi_feito(tmp_path):
+    """com o arquivo ao lado do vídeo, a divisão dele (a que ela escolheu); sem o arquivo (vídeo de antes), a equilibrada"""
+    s = _song(IVE)
+    escolhida = dueto.lados(s, "wonyoung", "yujin", ["liz"])
+    assert dueto.lados_do_video(tmp_path, s, "wonyoung", "yujin") == dueto.lados(s, "wonyoung", "yujin")
+    (tmp_path / "video-dueto-wonyoung_yujin.json").write_text(json.dumps({"voiceparts": "wonyoung", "you": "yujin", "lados": escolhida}), encoding="utf-8")
+    assert dueto.lados_do_video(tmp_path, s, "wonyoung", "yujin") == escolhida != dueto.lados(s, "wonyoung", "yujin")

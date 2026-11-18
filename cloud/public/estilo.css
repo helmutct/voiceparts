@@ -216,7 +216,7 @@ button.row { width: 100%; border: 0; text-align: left; font: inherit; }
 .ajuda-tela { flex: none; margin-left: auto; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: 20px; display: grid; place-items: center; }
 .ajuda-tela:hover { background: color-mix(in srgb, var(--surface-2) 70%, #fff 12%); }
 /* a faixa de estado: o que está sendo preparado, em qualquer tela; toque leva ao Início */
-.faixa-estado { display: block; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+.faixa-estado { display: block; min-height: 48px; box-sizing: border-box; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   color: var(--text); font-weight: 800; font-size: 16px; line-height: 1.35; text-decoration: none; }
 /* a etiqueta de um sinal na capa (👀 conferir, 💤 guardada): o símbolo com o nome */
 .sinal { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 10px; border-radius: 999px; background: rgba(14, 11, 22, .78); backdrop-filter: blur(8px);

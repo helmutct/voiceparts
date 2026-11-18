@@ -30,19 +30,39 @@
     .par .btn { padding: 10px 14px; min-height: 44px; font-size: 16px; white-space: nowrap; width: auto; }
     .par .acoes { display: flex; gap: 8px; }
     :root { --voiceparts: #ff5fa8; --you: #43d6ff; }
+    /* 18/11/2026: a divisão antes de pedir: quanto cada uma canta, e quem do resto do grupo vai com cada uma */
+    .divisao { display: flex; flex-direction: column; gap: 10px; }
+    .barra { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--surface-2); }
+    .barra i { display: block; height: 100%; }
+    .porcentos { display: flex; justify-content: space-between; gap: 8px; font: 900 16px Nunito, sans-serif; }
+    .lado { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .lado > b { flex-basis: 100%; font: 900 16px Nunito, sans-serif; }
+    .chip-m { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px 4px 4px; border-radius: 24px; border: 2px solid var(--c);
+      background: none; color: var(--text); font: 800 16px Nunito, sans-serif; cursor: pointer; }
+    .chip-m i { width: 34px; height: 34px; border-radius: 50%; background: var(--c) center / cover no-repeat; display: grid; place-items: center; font-style: normal; font-weight: 900; color: #fff; }
+    .chip-m.fixo { cursor: default; border-style: dashed; }
   </style>
 </head>
 <body>
   <main class="app">
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <div style="min-width:0"><div class="brand">💞 You & Me</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
-    <p class="muted" id="ajuda">A música vira um dueto: você é a VOICEPARTS, e a sua dupla é a YOU. Você escolhe um membro pra cada uma; os outros membros eu divido entre vocês duas, pra cada uma cantar mais ou menos o mesmo tanto. A letra mostra de quem é a vez. Dá pra cantar junto aqui, ou gravar a sua parte e mandar pra alguém cantar a da YOU.</p>
+    <p class="muted" id="ajuda">A música vira um dueto: você é a VOICEPARTS, e a sua dupla é a YOU. Você escolhe um membro pra cada uma; os outros membros eu divido entre vocês duas, pra cada uma cantar mais ou menos o mesmo tanto, e você pode trocar. A letra mostra de quem é a vez. Dá pra cantar junto aqui, ou gravar a sua parte e mandar pra alguém cantar a da YOU.</p>
     <section class="card" id="escolha" hidden>
       <p class="passo" style="--c:var(--voiceparts)">1. Quem você vai ser? <b>VOICEPARTS</b></p>
       <div class="fotos" id="fotos-voiceparts" style="--sel:var(--voiceparts)"></div>
       <p class="passo" style="--c:var(--you)">2. E quem é a sua dupla? <b>YOU</b></p>
       <div class="fotos" id="fotos-you" style="--sel:var(--you)"></div>
       <div id="dupla" aria-live="polite"></div>
+      <div class="divisao" id="divisao" hidden>
+        <p class="passo">3. E o resto do grupo?</p>
+        <p class="muted" style="margin:0">Cada membro vai inteiro pra uma de vocês. Toca num membro pra ele trocar de lado.</p>
+        <div class="barra" id="barra" aria-hidden="true"></div>
+        <div class="porcentos" id="porcentos" aria-live="polite"></div>
+        <div class="lado" id="lado-voiceparts"></div>
+        <div class="lado" id="lado-you"></div>
+        <button class="btn soft" id="equilibrar" hidden>↩️ Voltar pra divisão equilibrada</button>
+      </div>
       <button class="btn" id="fazer" disabled>Fazer o vídeo 💞</button>
       <p class="muted" id="quando" style="margin:0"></p>
     </section>
@@ -70,7 +90,10 @@
     const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
     $("voltar").href = `/video?musica=${enc}`;
     $("ir-karaoke").href = `/video?musica=${enc}`;
-    const S = (window.dueto = { song: null, bias: null, voiceparts: null, you: null, prontos: [], fazendo: [] });
+    // `com`: os outros membros que ela pôs do lado dela (null: a divisão equilibrada); `doVideo`: a divisão com que cada
+    // vídeo pronto foi feito (o arquivo ao lado dele); `D`: a conta da divisão, a mesma do vídeo e do computador
+    const S = (window.dueto = { song: null, bias: null, voiceparts: null, you: null, prontos: [], fazendo: [], com: null, doVideo: {}, ls: null });
+    let D = null;
     const nome = (id) => S.song.members.find((m) => m.id === id)?.name ?? id;
     const chave = (a, y) => `${a}_${y}`;
 
@@ -84,15 +107,37 @@
           <span class="rotulo">${S[lado] === m.id ? (lado === "voiceparts" ? "VOICEPARTS" : "YOU") : ""}</span>
         </button>`).join("");
     }
+    const igual = (x, y) => !!x && !!y && Object.keys(x).length === Object.keys(y).length && Object.keys(x).every((k) => x[k] === y[k]);
+    const membroChip = (m, fixo) => `<button class="chip-m${fixo ? " fixo" : ""}" ${fixo ? "disabled" : `data-mover="${esc(m.id)}"`} style="--c:${esc(m.color)}"
+      aria-label="${fixo ? esc(m.name) : `Trocar ${esc(m.name)} de lado`}"><i style="background-image:${m.photo ? `url('${esc(`${base}/${m.photo}`)}')` : "none"}">${m.photo ? "" : esc(m.name[0] ?? "")}</i>${esc(m.name)}</button>`;
+    // a divisão: quem vai com cada uma e quanto cada uma canta (com as trocas rápidas viradas em juntas, como no vídeo)
+    function divisao(ok) {
+      $("divisao").hidden = !ok || !D;
+      if (!ok || !D) { S.ls = null; return; }
+      S.ls = D.lados(S.song, S.voiceparts, S.you, S.com ? [...S.com] : undefined);
+      const sg = D.segundosLados(S.song, S.ls), total = sg.voiceparts + sg.you + sg.juntas || 1;
+      const pc = (x) => Math.round((100 * x) / total);
+      $("barra").innerHTML = `<i style="width:${(100 * sg.voiceparts) / total}%;background:var(--voiceparts)"></i><i style="width:${(100 * sg.juntas) / total}%;background:var(--gold)"></i><i style="width:${(100 * sg.you) / total}%;background:var(--you)"></i>`;
+      $("porcentos").innerHTML = `<span style="color:var(--voiceparts)">Você ${pc(sg.voiceparts)}%</span><span style="color:var(--gold)">Juntas ${pc(sg.juntas)}%</span><span style="color:var(--you)">YOU ${pc(sg.you)}%</span>`;
+      for (const lado of ["voiceparts", "you"]) {
+        const ms = S.song.members.filter((m) => S.ls[m.id] === lado);
+        $(`lado-${lado}`).innerHTML = `<b style="color:var(--${lado})">${lado === "voiceparts" ? "Com você (VOICEPARTS)" : "Com a YOU"}</b>`
+          + ms.map((m) => membroChip(m, m.id === S.voiceparts || m.id === S.you)).join("");
+      }
+      $("equilibrar").hidden = igual(S.ls, D.lados(S.song, S.voiceparts, S.you));
+    }
     function desenhar() {
       fotos("voiceparts"); fotos("you");
       const ok = S.voiceparts && S.you && S.voiceparts !== S.you;
       $("dupla").innerHTML = ok ? `<span>VOICEPARTS<br><small>${esc(nome(S.voiceparts))}</small></span><span>💞</span><span>YOU<br><small>${esc(nome(S.you))}</small></span>` : "";
+      divisao(ok);
       const k = ok && chave(S.voiceparts, S.you);
       const pronto = ok && S.prontos.includes(k), fazendo = ok && S.fazendo.includes(k);
+      // pronto com outra divisão (ela trocou um membro de lado): faz de novo com a nova
+      const mesma = pronto && (!D || igual(S.ls, S.doVideo[k] ?? D.lados(S.song, S.voiceparts, S.you)));
       $("fazer").disabled = !ok || fazendo;
-      $("fazer").textContent = pronto ? "▶ Cantar esse You & Me" : fazendo ? "Fazendo o vídeo… ✨" : "Fazer o vídeo 💞";
-      $("fazer").dataset.pronto = pronto ? "1" : "";
+      $("fazer").textContent = fazendo ? "Fazendo o vídeo… ✨" : mesma ? "▶ Cantar esse You & Me" : pronto ? "🔄 Fazer de novo com essa divisão" : "Fazer o vídeo 💞";
+      $("fazer").dataset.pronto = mesma ? "1" : "";
       // a lista dos prontos e dos que estão sendo feitos
       const pares = [...new Set([...S.prontos, ...S.fazendo])];
       $("prontos").hidden = !pares.length;
@@ -105,9 +150,10 @@
     }
     async function carregar() {
       S.song = await fetch(`${base}/song.json`, { cache: "no-store" }).then((r) => r.json());
+      D = await import("/divisao.js").catch(() => null);
       $("titulo").textContent = `${S.song.title} · ${S.song.artist}`;
       const perfil = await fetch(`/api/grupos/${grupoSlug(S.song.artist)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      if (!perfil || (S.song.members?.length ?? 0) < 2) { $("sem").hidden = false; return; }
+      if (!perfil || (S.song.members?.length ?? 0) < 2) { $("sem").hidden = false; $("ajuda").hidden = true; return; }
       $("ir-grupo").href = `/grupo?nome=${encodeURIComponent(S.song.artist)}`; $("ir-grupo").hidden = false;
       S.bias = S.song.members.some((m) => m.id === perfil.bias) ? perfil.bias : null;
       S.voiceparts = S.bias;
@@ -122,9 +168,10 @@
       if (!lista?.musicas) { clearTimeout(atualizar.t); atualizar.t = setTimeout(atualizar, 10000); return; }
       const antes = new Set(S.fazendo); S.pc = lista.pc?.ligado;
       S.fazendo = (lista.pedidos ?? []).filter((p) => p.tipo?.startsWith("dueto:") && p.slug === slug && ["esperando", "preparando", "tentar depois"].includes(p.estado))
-        .map((p) => p.tipo.split(":").slice(1).join("_"));
+        .map((p) => p.tipo.split(":").slice(1, 3).join("_"));
       S.prontos = ((lista.musicas ?? []).find((m) => m.slug === slug)?.duetos_prontos ?? []).map((d) => chave(d.voiceparts, d.you));
       for (const k of antes) if (!S.fazendo.includes(k)) {
+        if (S.prontos.includes(k)) await divisaoDoVideo(k, true);   // o vídeo novo: a divisão dele
         const [a, y] = k.split("_");
         toast(S.prontos.includes(k) ? `💞 O You & Me com ${nome(a)} e ${nome(y)} ficou pronto! Toca em ▶ Cantar` : `O You & Me com ${nome(a)} e ${nome(y)} não deu certo 😢 Tenta de novo`);
       }
@@ -134,17 +181,42 @@
     }
     $("escolha").addEventListener("click", async (e) => {
       const f = e.target.closest(".foto");
-      if (f && !f.disabled) { S[f.dataset.lado] = S[f.dataset.lado] === f.dataset.membro ? null : f.dataset.membro; desenhar(); return; }
+      if (f && !f.disabled) { S[f.dataset.lado] = S[f.dataset.lado] === f.dataset.membro ? null : f.dataset.membro; await novaDupla(); return; }
+      // trocar um membro de lado (a partir da divisão que está na tela)
+      const mv = e.target.closest("[data-mover]");
+      if (mv) {
+        S.com = new Set(Object.keys(S.ls).filter((m) => S.ls[m] === "voiceparts" && m !== S.voiceparts));
+        if (S.com.has(mv.dataset.mover)) S.com.delete(mv.dataset.mover); else S.com.add(mv.dataset.mover);
+        desenhar(); return;
+      }
+      if (e.target.closest("#equilibrar")) { S.com = null; desenhar(); return; }
       if (e.target.closest("#fazer") && $("fazer").dataset.pronto) { location.href = `/video?musica=${enc}&v=dueto-${encodeURIComponent(chave(S.voiceparts, S.you))}`; return; }
       if (!e.target.closest("#fazer") || $("fazer").disabled) return;
       try {
-        const r = await fetch(`/api/musicas/${enc}/dueto`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voiceparts: S.voiceparts, you: S.you }) });
+        // a divisão vai junto só quando não é a equilibrada (a equilibrada o computador calcula igual)
+        const equilibrada = !D || igual(S.ls, D.lados(S.song, S.voiceparts, S.you));
+        const corpo = { voiceparts: S.voiceparts, you: S.you, ...(equilibrada ? {} : { comVoiceparts: Object.keys(S.ls).filter((m) => S.ls[m] === "voiceparts" && m !== S.voiceparts) }) };
+        const r = await fetch(`/api/musicas/${enc}/dueto`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
         if (!r.ok) throw new Error(r.status);
         S.fazendo.push(chave(S.voiceparts, S.you)); desenhar();
         toast(`Pedido feito! Fica pronto ${await quandoFica(MIN)}. ${await fraseDoAviso()}`);
         clearTimeout(atualizar.t); atualizar.t = setTimeout(atualizar, 10000);
       } catch { toast(navigator.onLine ? "Não consegui pedir agora 😢" : "Sem internet 📶"); }
     });
+    // a divisão com que o vídeo pronto de uma dupla foi feito (null: um vídeo de antes do arquivo, a equilibrada)
+    async function divisaoDoVideo(k, deNovo = false) {
+      if (k in S.doVideo && !deNovo) return;
+      S.doVideo[k] = await fetch(`${base}/video-dueto-${encodeURIComponent(k)}.json`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j?.lados ?? null).catch(() => null);
+    }
+    // a dupla mudou: a divisão volta para a do vídeo pronto dessa dupla (se tiver), ou para a equilibrada
+    async function novaDupla() {
+      const ok = S.voiceparts && S.you && S.voiceparts !== S.you, k = ok && chave(S.voiceparts, S.you);
+      S.com = null;
+      if (ok && S.prontos.includes(k)) await divisaoDoVideo(k);
+      const dele = ok && S.doVideo[k];
+      if (dele && D && !igual(dele, D.lados(S.song, S.voiceparts, S.you))) S.com = new Set(Object.keys(dele).filter((m) => dele[m] === "voiceparts" && m !== S.voiceparts));
+      desenhar();
+    }
     S.pronto = carregar();
   </script>
   <script type="module">
@@ -155,6 +227,7 @@
     const tour = ajudaDaTela({ chave: "tourDueto", abrirAgora: false, passos: () => [
       { id: "oque", alvo: q("#ajuda"), texto: "💞 You & Me: a música vira um dueto. Você é a VOICEPARTS, a sua dupla é a YOU, e a letra mostra de quem é a vez." },
       { id: "escolha", alvo: q("#escolha:not([hidden])") || q("#sem"), texto: "Escolha quem você vai ser e quem é a sua dupla, e toca em Fazer o vídeo. Quando ficar pronto, aparece ▶ Cantar." },
+      { id: "divisao", alvo: q("#divisao:not([hidden])"), texto: "Aqui você vê quanto cada uma canta e com quem fica o resto do grupo. Toca num membro pra ele trocar de lado." },
       { id: "gravar", alvo: q("#prontos:not([hidden])") || q("#escolha:not([hidden])") || q("#sem"), texto: "🎙️ Gravar: você canta as suas partes, e eu monto um vídeo pra você mandar. Quem recebe canta as partes da YOU." },
     ] });
     setTimeout(() => tour.abrir(), 2000);

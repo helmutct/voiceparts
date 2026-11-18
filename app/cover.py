@@ -83,7 +83,7 @@ def build(folder: Path, pub: Path, rec: Path, tipo: str, inicio_s: float | None,
         if par:
             song = json.loads((folder / "song.json").read_text(encoding="utf-8"))
             karaoke = folder / f"video-dueto-{par[0]}_{par[1]}.mp4"
-            mudo = dueto.partes(song, dueto.lados(song, *par), dueto.YOU)
+            mudo = dueto.partes(song, dueto.lados_do_video(folder, song, *par), dueto.YOU)   # a divisão com que o vídeo foi feito
         _mix(pub, folder, voice, rec if has_video else None, at, voz, eco, out, work, karaoke, mudo)
         return {"inicio_na_musica_s": at, "correlacao": c, "janelinha": has_video, "partes_da_you": len(mudo)}
     finally:

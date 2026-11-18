@@ -25,6 +25,13 @@ function balaoDoTour() {
 // `passos()`: [{ alvo: Element, texto }] (os escondidos ficam de fora); `chave`: onde o "visto" fica guardado no
 // aparelho; `vezes`: depois de aparecer tantas vezes sem ela terminar (ela foi direto tocar), também conta como visto;
 // `aoTerminar`: depois de visto inteiro ou pulado
+// 18/11/2026: o último toque na tela. O tour que abre sozinho não abre se ela tocou há pouco (está no meio de alguma
+// coisa): o balão aparecia por cima do botão que ela ia tocar ("⏹ Parar" no Gravar, "Fazer o vídeo" no You & Me)
+let ultimoToque = 0;
+addEventListener("pointerdown", () => { ultimoToque = Date.now(); }, { capture: true, passive: true });
+const TOCOU_HA_POUCO_MS = 2500;
+// uma tela nova na mesma página (a Buscar, no Início): o toque que a abriu não conta
+export const esquecerToque = () => { ultimoToque = 0; };
 export function criarTour({ passos, chave, vezes = 3, aoTerminar }) {
   const el = balaoDoTour(), balao = el.firstElementChild, $ = (id) => el.querySelector(`#${id}`);
   const ler = (k) => { try { return localStorage.getItem(k); } catch { return "visto"; } };
@@ -72,6 +79,7 @@ export function criarTour({ passos, chave, vezes = 3, aoTerminar }) {
       if (ativo === eu && !el.hidden) return;   // já aberto (13/11/2026: aberto duas vezes, pulava o primeiro passo)
       const todos = passos();
       if (!rever && todos.every((p) => vistos().has(idDe(p)))) return;
+      if (!rever && Date.now() - ultimoToque < TOCOU_HA_POUCO_MS) return;   // (volta numa próxima vez)
       lista = todos.filter((p) => visivel(p.alvo) && (rever || !vistos().has(idDe(p))));
       if (!lista.length) return;
       ativo?.fechar(false); ativo = eu;
@@ -174,7 +182,9 @@ export const NAO_DA = {
 // refazer uma já baixada ~10; You & Me ~5 (4,5 min de ponta a ponta, 17/11/2026)
 const ehDueto = (p) => String(p.tipo || "").startsWith("dueto:");
 const total = (p) => (ehDueto(p) ? 5 : ["ajuste", "refazer"].includes(p.tipo) ? 10 : 18);
-const falta = (p) => `Ficando pronta… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
+const falta = (p) => `${ehDueto(p) ? "Ficando pronto" : "Ficando pronta"}… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
+// 18/11/2026: um You & Me que não deu certo não é uma música que não deu: não tem "outra versão" nem letra para colar
+export const NAO_DEU_DUETO = ["O vídeo do You & Me não saiu 😢", "Deu um problema no computador do papai; ele vai ver. Dá pra tentar de novo."];
 export const ABERTOS = ["esperando", "preparando", "tentar depois"];
 // `antes`: quantos pedidos dela estão na frente deste (o computador faz um de cada vez, do mais antigo)
 export function linhaDoPedido(p, ligado, antes = 0) {
@@ -215,11 +225,11 @@ export function faixaDeEstado({ depois } = {}) {
     // o que estava sendo feito e terminou
     if (antes) for (const p of antes) if (!abertos.some((x) => x.id === p.id)) {
       const agora = d.pedidos.find((x) => x.id === p.id);
-      if (agora && ["não dá", "erro"].includes(agora.estado)) avisar(`${nomeDoPedido(p)}: ${linhaDoPedido(agora, d.pc.ligado)}`, { ms: 9000, acoes: [{ texto: "Ver o que fazer", href: "/", principal: true }] });
+      if (agora && ["não dá", "erro"].includes(agora.estado)) avisar(`${nomeDoPedido(p)}: ${ehDueto(p) ? NAO_DEU_DUETO[0] : linhaDoPedido(agora, d.pc.ligado)}`, { ms: 9000, acoes: [{ texto: "Ver o que fazer", href: "/", principal: true }] });
       else {
         const slug = p.slug || d.musicas.find((m) => m.titulo === p.titulo && m.artista === p.artista)?.slug;
-        const v = ehDueto(p) ? `&v=dueto-${encodeURIComponent(p.tipo.split(":").slice(1).join("_"))}` : "";
-        avisar(ehDueto(p) ? `💞 ${nomeDoPedido(p)}: ficou pronto!` : `✨ ${nomeDoPedido(p)} ficou pronta!`, { ms: 9000, acoes: slug ? [{ texto: "Cantar agora", href: `/video?musica=${encodeURIComponent(slug)}${v}`, principal: true }] : [] });
+        const v = ehDueto(p) ? `&v=dueto-${encodeURIComponent(p.tipo.split(":").slice(1, 3).join("_"))}` : "";
+        avisar(ehDueto(p) ? `${nomeDoPedido(p)} ficou pronto!` : `✨ ${nomeDoPedido(p)} ficou pronta!`, { ms: 9000, acoes: slug ? [{ texto: "Cantar agora", href: `/video?musica=${encodeURIComponent(slug)}${v}`, principal: true }] : [] });
       }
     }
     antes = abertos;

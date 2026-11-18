@@ -28,7 +28,7 @@ const song = await (await fetch(`${BASE}/files/musicas/${SLUG}/song.json`, { hea
 const musica = real.musicas.find((m) => m.slug === SLUG), [A, Y] = song.members, PAR = `${A.id}_${Y.id}`;
 
 // a lista de pedidos trocada no navegador: `cena()` devolve o que a nuvem "diz" agora
-let cena = () => real;
+let cena = () => real, cancao = null, pedidosDueto = 0;
 async function abrir(caminho, { referer } = {}) {
   const page = await (await browser.createBrowserContext()).newPage();
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -40,6 +40,9 @@ async function abrir(caminho, { referer } = {}) {
       const c = cena();   // null: a internet piscou (a consulta falha)
       return c ? r.respond({ status: 200, contentType: "application/json", body: JSON.stringify(c) }) : r.abort("failed");
     }
+    // o pedido de You & Me não vai para a nuvem: só conta
+    if (r.method() === "POST" && /\/dueto$/.test(new URL(r.url()).pathname)) { pedidosDueto++; return r.respond({ status: 200, contentType: "application/json", body: '{"ok":true,"pedido":0}' }); }
+    if (cancao && new URL(r.url()).pathname === `/files/musicas/${SLUG}/song.json`) return r.respond({ status: 200, contentType: "application/json", body: JSON.stringify(cancao) });
     r.continue();
   });
   // (o tour da primeira vez já visto)
@@ -101,6 +104,19 @@ check(t3.includes(A.name) && t3.includes(Y.name) && /ficou pronto/.test(t3), `Yo
 check(!!(await page.$(`[data-par="${PAR}"] a[data-cantar][href*="v=dueto-${PAR}"]`)), "You & Me: pronto, o par ganha ▶ Cantar");
 await page.close();
 
+// 18/11/2026 (revisão): na primeira vez, ela escolhe a dupla logo e toca em "Fazer o vídeo" quando o tour abriria (2 s):
+// o tour não abre por cima do botão, e o toque vale (antes, o balão aparecia na hora e o toque se perdia)
+cena = () => real;
+page = await abrir(`/dueto?musica=${SLUG}`);
+await page.waitForSelector(`#fotos-you [data-membro="${Y.id}"]`, { timeout: 15000 });
+if ((await page.$eval(`#fotos-voiceparts [data-membro="${A.id}"]`, (b) => b.getAttribute("aria-pressed"))) !== "true") await page.tap(`#fotos-voiceparts [data-membro="${A.id}"]`);
+await page.tap(`#fotos-you [data-membro="${Y.id}"]`);
+await page.waitForFunction(() => performance.now() > 1900).catch(() => {});
+await wait(250);
+await page.tap("#fazer"); await wait(800);
+check(pedidosDueto === 1 && !(await page.$eval("#tour", (t) => !t.hidden).catch(() => false)), `You & Me: escolhendo logo, o tour não fica por cima e o "Fazer o vídeo" vale (${pedidosDueto} pedido)`);
+await page.close();
+
 // 4. o Voltar volta para onde ela estava
 page = await abrir("/");
 await page.waitForSelector(`a.cover[data-slug="${SLUG}"]`, { timeout: 15000 });
@@ -115,6 +131,22 @@ await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), pa
 check(page.url().includes(`/video?musica=${SLUG}`), "aberto direto (um aviso, um link), o Voltar vai para o player da música");
 await page.close();
 
+// 18/11/2026 (revisão): o You & Me que não deu certo tem a saída dele (não "procurar outra versão"); e uma folha aberta
+// no Início não fica por cima da busca
+cena = () => ({ ...real, pc: { ligado: true }, pedidos: [pedido({ tipo: `dueto:${A.id}:${Y.id}`, id: 999004, estado: "erro", progresso: null })] });
+page = await abrir("/");
+await page.waitForSelector('#lista-nao-deu [data-pedido="999004"]', { timeout: 15000 }).catch(() => {});
+const nd = await texto(page, '#lista-nao-deu [data-pedido="999004"]');
+check(nd.includes("You & Me") && !nd.includes("Procurar outra") && !nd.includes("Colar a letra")
+  && (await page.$eval('#lista-nao-deu [data-pedido="999004"] a[href^="/dueto"]', (a) => a.getAttribute("href")).catch(() => "")) === `/dueto?musica=${SLUG}`,
+  `Início: o You & Me que não deu oferece tentar de novo ("${nd.replace(/\s+/g, " ")}")`);
+cena = () => real;
+await page.waitForSelector(`[data-mais="${SLUG}"]`, { timeout: 15000 });
+await page.tap(`[data-mais="${SLUG}"]`); await wait(500);
+await page.evaluate(() => (location.hash = "#buscar")); await wait(600);
+check(await page.$eval("#folha", (f) => f.hidden), "Início: ir para a busca fecha a folha do ⋯ (ela não fica por cima)");
+await page.close();
+
 // 5. os Ajustes
 page = await abrir(`/ajustes?musica=${SLUG}`);
 await page.waitForFunction(() => window.ajustes?.song, { timeout: 30000 }).catch(() => {});
@@ -125,6 +157,17 @@ await page.tap("#comeco"); await wait(400);
 check((await texto(page, "#folha-comeco")).includes("Desfazer todos os meus ajustes?"), "\"Desfazer todos os meus ajustes\" pergunta antes");
 await page.tap("#folha-comeco .fechar"); await wait(300);
 check(await page.$eval("#folha-comeco", (x) => x.hidden), "\"Deixa como está\" fecha sem desfazer");
+await page.close();
+
+// 18/11/2026 (revisão): a frase que ela marcou no "Fora do tempo" aparece primeiro na lista, com 🚩 ("dá pra acertar
+// depois, nos Ajustes")
+cancao = { ...song, lines: song.lines.map((l, i) => (i === 7 ? { ...l, marcada: true } : l)) };
+page = await abrir(`/ajustes?musica=${SLUG}`);
+await page.waitForFunction(() => window.ajustes?.song, { timeout: 30000 }).catch(() => {});
+await page.tap("#errada"); await wait(400);
+const primeira = await page.$eval("#frases a", (a) => ({ t: a.innerText, href: a.getAttribute("href") })).catch(() => ({}));
+check(primeira.t?.startsWith("🚩") && primeira.href?.endsWith("&frase=7"), `Ajustes: a frase marcada vem primeiro, com 🚩 ("${primeira.t}")`);
+cancao = null;
 await page.close();
 
 await browser.close();

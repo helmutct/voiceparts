@@ -290,17 +290,24 @@ def make_duet(p: dict) -> tuple[str, str | None]:
     """You & Me: o vídeo do dueto (só o render: o áudio é o instrumental inteiro), num processo à parte; o vídeo vai para
     a nuvem ao lado dos outros"""
     slug = p["slug"]
-    _, voiceparts, you = p["tipo"].split(":", 2)
+    # dueto:<voiceparts>:<you>[:<os outros do lado dela, separados por vírgula>] (sem o 4º pedaço: a divisão equilibrada)
+    partes_tipo = p["tipo"].split(":")
+    voiceparts, you = partes_tipo[1], partes_tipo[2]
+    com = ["--com-voiceparts", partes_tipo[3]] if len(partes_tipo) > 3 else []
     folder = config.SONGS / slug
     if not (folder / "song.json").exists() or not (config.VIDEO / "public" / "musicas" / slug / "instrumental.m4a").exists():
         return "erro", "a música não está pronta neste computador"
     _stage(p, "vídeo")
     exe, flags = python_exe()
-    r = subprocess.run([exe, "-m", "app.dueto", str(folder), voiceparts, you, "--video"], capture_output=True, text=True, encoding="utf-8",
+    r = subprocess.run([exe, "-m", "app.dueto", str(folder), voiceparts, you, *com, "--video"], capture_output=True, text=True, encoding="utf-8",
                        errors="replace", creationflags=flags, cwd=config.ROOT)
     video = folder / f"video-dueto-{voiceparts}_{you}.mp4"
     if r.returncode or not video.exists():
         return "erro", (r.stderr.strip().splitlines() or ["o vídeo do dueto não saiu"])[-1][:300]
+    # a divisão primeiro (o celular a mostra ao lado do vídeo), e o vídeo
+    if video.with_suffix(".json").exists():
+        with open(video.with_suffix(".json"), "rb") as fh:
+            _put(f"musicas/{slug}/{video.with_suffix('.json').name}", fh)
     with open(video, "rb") as fh:
         _put(f"musicas/{slug}/{video.name}", fh)
     if _size_online(f"musicas/{slug}/{video.name}") != video.stat().st_size:

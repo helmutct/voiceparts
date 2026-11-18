@@ -44,6 +44,8 @@ await page.waitForFunction(() => !document.getElementById("gravando").hidden, { 
 await wait(4200);
 const tocando = await page.evaluate(() => ({ t: document.getElementById("karaoke").currentTime, pausado: document.getElementById("karaoke").paused }));
 check(!tocando.pausado && tocando.t > 3, `gravando com o karaokê tocando (está em ${tocando.t.toFixed(1)} s)`);
+// 18/11/2026: o tour da primeira vez (que abre 2 s depois de a tela carregar) não fica na frente do "Parar"
+check(!(await page.$eval("#tour", (t) => !t.hidden).catch(() => false)), "gravando, o tour não fica na frente do \"Parar\"");
 await page.tap("#parar");
 await page.waitForFunction(() => !document.getElementById("pronta").hidden, { timeout: 15000 });
 const g = await page.evaluate(() => ({ tamanho: window.cover.blob.size, tipo: window.cover.blob.type, inicio: window.cover.inicio }));

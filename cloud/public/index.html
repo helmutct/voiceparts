@@ -80,7 +80,7 @@
     <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div>
       <p id="legenda" class="muted nota" hidden></p><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem música aqui. Busca a primeira lá em cima: em uns 20 minutos ela fica pronta ✨</p></section>
     <!-- as gravações dela (antes, só apareciam dentro do Gravar) -->
-    <section id="meus-covers" class="secao" hidden><h2>Minhas gravações 🎙️</h2><div id="lista-covers" class="strip"></div></section>
+    <section id="meus-covers" class="secao" hidden><h2>Meus covers 🎙️</h2><div id="lista-covers" class="strip"></div></section>
     <footer class="rodape"><p id="pc" class="muted"></p><button id="ligar-avisos" class="link" hidden>🔔 Me avisa quando uma música ficar pronta</button></footer>
     <p id="offline" class="notice" role="status" hidden>Sem internet 📶 — as músicas voltam quando conectar</p>
   </main>
@@ -147,6 +147,8 @@
       }).join("");
       document.getElementById("nao-deu").hidden = !naoDeu.length;
       document.getElementById("lista-nao-deu").innerHTML = naoDeu.map((p) => {
+        if (String(p.tipo || "").startsWith("dueto:") && p.slug) return `<div class="card" data-pedido="${p.id}"><b>${esc(UI.nomeDoPedido(p))}</b><span class="frase">${esc(UI.NAO_DEU_DUETO[0])}</span>
+          <p class="muted">${esc(UI.NAO_DEU_DUETO[1])}</p><div class="acoes-nd"><a class="btn" href="/dueto?musica=${encodeURIComponent(p.slug)}">💞 Tentar de novo</a><button class="btn soft" data-nd="tirar">Tirar da lista</button></div></div>`;
         const [frase, porque] = p.estado === "erro" ? UI.NAO_DA.defeito : UI.NAO_DA[p.codigo] || UI.NAO_DA.outro, colar = ["sem_letra", "letra_errada"].includes(p.codigo);
         return `<div class="card" data-pedido="${p.id}"><b>${esc(UI.nomeDoPedido(p))}</b><span class="frase">${esc(frase)}</span><p class="muted">${esc(porque)}</p>
           <div class="acoes-nd">${colar ? `<button class="btn" data-nd="colar">📋 Colar a letra</button>` : ""}
@@ -399,11 +401,12 @@
     let busca = 0, timer = 0, ultimos = [];
     function tela() {
       const b = location.hash === "#buscar";
+      folha.hidden = true;   // (uma folha aberta no Início não fica por cima da busca)
       $("inicio").hidden = b; $("buscar").hidden = !b;
       // (?q=ILLIT#buscar: a Buscar já buscando, vinda de "Buscar outra do grupo")
       const pedido = new URLSearchParams(location.search).get("q");
       if (b && pedido && !$("q").value) { $("q").value = pedido; procurar(pedido); }
-      if (b) { if (!$("q").value) $("resultados").innerHTML = AJUDA(); setTimeout(() => $("q").focus(), 50); setTimeout(() => tourBuscar?.abrir(), 700); }
+      if (b) { if (!$("q").value) $("resultados").innerHTML = AJUDA(); setTimeout(() => $("q").focus(), 50); setTimeout(() => { UI?.esquecerToque?.(); tourBuscar?.abrir(); }, 700); }
       else carregar();
     }
     addEventListener("hashchange", tela);
@@ -438,16 +441,24 @@
     }
     const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
     const etiqueta = (r) => (r.ja_tem ? "já é sua" : r.a_caminho ? "a caminho" : "");
-    function mostrar(res) {
+    // `artista`: a busca foi só o nome de um artista; aí não tem "a" música dele para destacar: a lista dele, e ela escolhe
+    // (18/11/2026: antes, "ive" destacava uma música qualquer do grupo como "É essa?")
+    const linha = (r, i) => `<button class="row" data-escolher="${i}">
+            <span class="art" style="${capa(r)}" aria-hidden="true"></span><div><b>${esc(r.titulo)}</b><span>${esc(r.artista)}${r.album ? ` · ${esc(r.album)}` : r.ano ? ` · ${r.ano}` : ""}${r.duracao ? ` · ${mmss(r.duracao)}` : ""}${r.aviso && !r.ja_tem ? " · ⚠️ outra versão" : ""}</span></div><em>${etiqueta(r)}</em></button>`;
+    function mostrar(res, artista = null) {
       ultimos = res;
+      if (artista && res.length) {
+        $("resultados").innerHTML = `<section style="display:flex;flex-direction:column;gap:8px"><h2>Músicas de ${esc(artista)} 🎤</h2>
+          <p class="muted">Toca na música que você quer pra ver e pedir.</p>${res.map((r, i) => linha(r, i)).join("")}</section>`;
+        return;
+      }
       const [top, ...resto] = res;
       $("resultados").innerHTML = !top
         ? `<div class="card"><h3>Não achei 😢</h3><p class="muted">Tenta só o nome da música. Se você tiver o link dela no YouTube, pode colar aqui.</p><button class="btn soft" data-colar>Colar o link da música</button></div>`
         : `<div class="big"><div class="art" style="${capa(top)}" aria-hidden="true"></div><div class="info"><span class="eyebrow">É essa?</span><h3>${esc(top.titulo)}</h3>
             <p>${esc(top.artista)}${top.ano ? ` · ${top.ano}` : ""}${top.album ? ` · ${esc(top.album)}` : ""}${top.duracao ? ` · ${mmss(top.duracao)}` : ""}</p>
             ${top.aviso && !top.ja_tem ? `<p class="aviso-versao">⚠️ ${esc(top.aviso)}. Dá pra pedir assim mesmo, ou procurar a outra versão.</p>` : ""}${botao(top)}</div></div>
-          ${resto.length ? `<section style="display:flex;flex-direction:column;gap:8px"><h2>Outras opções</h2>${resto.map((r, i) => `<button class="row" data-escolher="${i + 1}">
-            <span class="art" style="${capa(r)}" aria-hidden="true"></span><div><b>${esc(r.titulo)}</b><span>${esc(r.artista)}${r.album ? ` · ${esc(r.album)}` : r.ano ? ` · ${r.ano}` : ""}${r.duracao ? ` · ${mmss(r.duracao)}` : ""}${r.aviso && !r.ja_tem ? " · ⚠️ outra versão" : ""}</span></div><em>${etiqueta(r)}</em></button>`).join("")}</section>` : ""}`;
+          ${resto.length ? `<section style="display:flex;flex-direction:column;gap:8px"><h2>Outras opções</h2>${resto.map((r, i) => linha(r, i + 1)).join("")}</section>` : ""}`;
     }
     async function procurar(q) {
       const n = ++busca;
@@ -459,7 +470,7 @@
         const ids = r.resultados.map((x) => x.itunes_id).join(",");
         const m = ids ? await (await fetch(`/api/marcas?ids=${ids}`, { cache: "no-store" })).json() : { ja_tem: {}, a_caminho: {} };
         if (n !== busca) return;
-        mostrar(r.resultados.map((x) => ({ ...x, ja_tem: m.ja_tem[x.itunes_id] || null, a_caminho: m.a_caminho[x.itunes_id] || null })));
+        mostrar(r.resultados.map((x) => ({ ...x, ja_tem: m.ja_tem[x.itunes_id] || null, a_caminho: m.a_caminho[x.itunes_id] || null })), r.artista);
       } catch (e) {
         console.warn("busca não deu:", e);
         if (n === busca) $("resultados").innerHTML = `<div class="card"><h3>${navigator.onLine ? "Não consegui procurar agora 😢" : "Sem internet 📶"}</h3><p class="muted">Tenta de novo daqui a pouquinho.</p></div>`;

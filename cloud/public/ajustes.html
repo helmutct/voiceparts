@@ -122,7 +122,11 @@
     });
     $("errada").addEventListener("click", () => {
       $("lista").hidden = !$("lista").hidden;
-      $("frases").innerHTML = A.song.lines.map((l, i) => `<a class="btn soft" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${i}">${esc(l.rom)}</a>`).join("");
+      // 18/11/2026: as que ela marcou no "Fora do tempo" primeiro, com 🚩 (o aviso dela diz "dá pra acertar depois, aqui")
+      const ordem = A.song.lines.map((l, i) => i).sort((a, b) => !!A.song.lines[b].marcada - !!A.song.lines[a].marcada || a - b);
+      const marcadas = ordem.filter((i) => A.song.lines[i].marcada).length;
+      $("frases").innerHTML = (marcadas ? `<p class="muted" style="margin:0">🚩 = a parte que você marcou como fora do tempo</p>` : "")
+        + ordem.map((i) => `<a class="btn soft" href="/ajustar?musica=${encodeURIComponent(slug)}&frase=${i}">${A.song.lines[i].marcada ? "🚩 " : ""}${esc(A.song.lines[i].rom)}</a>`).join("");
     });
     // 3.11: quem canta: tocar numa frase abre as fotos; dá para escolher mais de um, ou todos. Muda a prévia na hora e
     // salva (com o Desfazer e o Voltar ao começo de sempre); o PC não recalcula essa frase (quem_por_ela)

@@ -516,7 +516,7 @@
         }
       }
       // os You & Me desta música que estavam sendo feitos e não estão mais: prontos (ou não deu)
-      const agora = new Set(abertos.filter((p) => String(p.tipo).startsWith("dueto:")).map((p) => p.tipo.split(":").slice(1).join("_")));
+      const agora = new Set(abertos.filter((p) => String(p.tipo).startsWith("dueto:")).map((p) => p.tipo.split(":").slice(1, 3).join("_")));
       for (const k of duetosFazendo) {
         if (agora.has(k)) continue;
         if ((m.duetos_prontos ?? []).some((x) => `${x.voiceparts}_${x.you}` === k)) avisar("💞 O seu You & Me ficou pronto!", { ms: 20000, acoes: [

@@ -50,6 +50,8 @@ function score(f, q, canal = "") {
   if (rest && (t === rest || bare === rest)) s += 4;
   else if (rest && (t.includes(rest) || rest.includes(bare))) s += 2;
   if (a && q.includes(a)) s += 1;
+  // 18/11/2026: o pedido é só o nome deste artista ("newjeans"): as músicas dele antes das que só têm esse nome no título
+  if (a && a === q) s += 5;
   if (a && canal && (canal.includes(a) || a.includes(canal))) s += 2;
   // remix, ao vivo, instrumental: outra gravação, fica embaixo (a não ser que o pedido peça)
   if (/\b(remix|live|ao vivo|instrumental|inst|sped up|slowed|acoustic|ver|version)\b/.test(t) && !/\b(remix|live|instrumental|version|ver)\b/.test(q)) s -= 2;
@@ -105,12 +107,18 @@ export async function buscar(pedido) {
   }
   // ainda nada e veio de um link: o canal costuma ser o artista
   if (!found.length && link?.autor) found = songs(await itunes("search", { term: `${link.autor} ${term}`, entity: "song", limit: "25" }));
-  const seen = new Set();
+  // a mesma gravação em dois lançamentos (o single e o álbum): mesmo título, mesmo artista e quase a mesma duração (até
+  // 3 s) aparece uma vez só; com outra duração é outra versão, e fica
+  const seen = new Set(), vistas = [];
+  const repetida = (f) => vistas.some((v) => norm(v.trackName) === norm(f.trackName) && norm(v.artistName) === norm(f.artistName)
+    && v.trackTimeMillis && f.trackTimeMillis && Math.abs(v.trackTimeMillis - f.trackTimeMillis) <= 3000) || !vistas.push(f);
   const canal = link ? norm(link.autor.replace(/\s*-\s*topic$/i, "").replace(/vevo$/i, "").replace(/\bofficial\b/gi, "")) : "";
   const ranked = found.map((f, i) => ({ f, s: score(f, q, canal), i })).sort((a, b) => b.s - a.s || a.i - b.i)
-    .filter(({ f }) => !seen.has(f.trackId) && seen.add(f.trackId)).slice(0, 12);
+    .filter(({ f }) => !seen.has(f.trackId) && seen.add(f.trackId) && !repetida(f)).slice(0, 12);
+  // o pedido é só o nome de um artista: não há "a" música dele para destacar (a tela mostra a lista dele)
+  const soArtista = !link ? found.find((f) => f.artistName && norm(f.artistName) === q)?.artistName ?? null : null;
   return {
-    via, link,
+    via, link, artista: soArtista,
     resultados: ranked.map(({ f }) => ({
       itunes_id: f.trackId, titulo: f.trackName, artista: f.artistName, album: f.collectionName ?? null,
       ano: f.releaseDate ? Number(f.releaseDate.slice(0, 4)) : null,

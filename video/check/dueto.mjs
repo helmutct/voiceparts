@@ -2,7 +2,7 @@
 // app/dueto.py (a fonte da divisão); o resto é calculado aqui, por conta própria, a partir do song.json:
 //   - em cada frase, "★ VOICEPARTS", "★ YOU" ou "★ JUNTAS", e a palavra cantada na cor daquele lado;
 //   - o aviso de vez ("VOICEPARTS", "YOU" ou "JUNTAS") nos 2 s antes de cada entrada de um lado, e nunca fora deles;
-//   - as duas fotos (dos membros escolhidos) na tela a música inteira, com o nome do membro embaixo;
+//   - as duas fotos (dos membros escolhidos; sem foto, a inicial) na tela a música inteira, com o nome do membro embaixo;
 //   - o cartão de abertura só na introdução sem voz.
 // Uso: node check/dueto.mjs <pasta da música em data/songs> <membro VOICEPARTS> <membro YOU>   (depois de `npm run build:check`)
 import { execFileSync } from "node:child_process";
@@ -20,8 +20,10 @@ const [pasta, A, Y] = process.argv.slice(2);
 const slug = pasta.replace(/[\\/]+$/, "").split(/[\\/]/).pop();
 const pub = `public/musicas/${slug}`;
 const song = JSON.parse(readFileSync(`${pub}/song.json`, "utf-8")), L = song.lines, off = song.lyrics_offset ?? 0;
-const saida = execFileSync("uv", ["run", "python", "-m", "app.dueto", join("data", "songs", slug), A, Y], { cwd: "..", encoding: "utf-8" });
-const { lados } = JSON.parse(saida.split("\n").find((x) => x.startsWith("{")));
+// a divisão e o lado de cada palavra (com as trocas rápidas em JUNTAS) vêm do computador (app/dueto.py), na mesma letra
+// que o vídeo desenha; o vídeo tem que mostrar exatamente isso
+const todas = JSON.parse(execFileSync("uv", ["run", "python", "-m", "app.dueto", join("video", pub), "--todas"], { cwd: "..", encoding: "utf-8", maxBuffer: 256 << 20 }));
+const { lados, palavras: PL } = todas[`${A}_${Y}`];
 for (const m of song.members) {
   const f = join(pub, m.photo ?? "");
   if (m.photo && existsSync(f)) m.photo = `data:image/png;base64,${readFileSync(f).toString("base64")}`;
@@ -29,22 +31,21 @@ for (const m of song.members) {
 const fim = (l) => l.sungEnd ?? l.end;
 const quemPalavra = (l) => l.text.split(/\s+/).filter(Boolean).map((_, k) => l.wordSingers?.[k] ?? l.singers ?? []);
 const adlib = (text) => { let d = false; const m = text.split(/\s+/).filter(Boolean).map((w) => { const a = w.startsWith("(") || d; d = a && !/\)[,.!?]*$/.test(w); return a; }); return m.every(Boolean) ? m.map(() => false) : m; };
-const lado = (q) => { if (q.includes("all")) return "juntas"; const s = new Set(q.map((x) => lados[x]).filter(Boolean)); return s.size > 1 ? "juntas" : [...s][0]; };
-// os nomes que a frase pode mostrar: sem troca no meio, o lado de quem canta (JUNTAS com os dois); com troca no meio,
-// os lados das palavras (JUNTAS só se todas forem das duas). A frase tem que mostrar pelo menos um e nenhum outro
-const ladosFrase = L.map((l) => {
+// os nomes que a frase pode mostrar: os lados das palavras da letra principal (o ad-lib não dá o nome; JUNTAS só se
+// todas forem das duas). A frase tem que mostrar pelo menos um e nenhum outro
+const ladosFrase = L.map((l, i) => {
   if (!l.singers) return undefined;
-  if (!l.wordSingers) return [lado(l.singers)];
-  const u = [...new Set(quemPalavra(l).map(lado).filter(Boolean))], sem = u.filter((x) => x !== "juntas");
-  return sem.length ? sem : u;
+  const ad = adlib(l.text), principal = PL[i].filter((x, k) => x && !ad[k]);
+  const u = [...new Set(principal.length ? principal : PL[i].filter(Boolean))], sem = u.filter((x) => x !== "juntas");
+  return sem.length ? sem : u.length ? u : undefined;
 });
 const ladoFrase = ladosFrase.map((x) => x?.[0]);
 // as partes de cada lado e as entradas (a parte que vem depois de 2 s ou mais sem aquele lado)
 const entradas = [];
 for (const x of ["voiceparts", "you", "juntas"]) {
   const p = [];
-  for (const l of L) {
-    const so = quemPalavra(l).map((q) => lado(q) === x);
+  for (const [i, l] of L.entries()) {
+    const so = PL[i].map((q) => q === x);
     if (!so.some(Boolean)) continue;
     if (so.every(Boolean) && !(l.words ?? []).some(Boolean)) { p.push([l.start, fim(l)]); continue; }
     (l.words ?? []).forEach((w, k) => { if (so[k] && w) p.push([w[0], w[w.length - 1]]); });
@@ -69,7 +70,7 @@ const ver = async (t) => { await page.evaluate((f) => window.__measure(f), Math.
     const q = (s) => document.querySelector(s);
     const dupla = q('[data-check="dupla"]');
     return { quem: q('[data-check="quem"]')?.textContent ?? "", vez: q('[data-check="vez"]')?.textContent ?? "", abertura: !!q('[data-check="abertura"]'),
-      fotos: dupla ? dupla.querySelectorAll("img").length : 0, nomes: dupla?.textContent ?? "" };
+      fotos: dupla ? dupla.querySelectorAll("[data-membro]").length : 0, nomes: dupla?.textContent ?? "" };
   }); };
 
 console.log(`${song.title}: ${JSON.stringify(lados)}; ${entradas.length} entradas`);

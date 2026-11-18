@@ -1,32 +1,30 @@
-// You & Me (17/11/2026): a música do grupo vira um dueto. O PC (app/dueto.py) decide o lado de cada membro; aqui a
+// You & Me (17/11/2026): a música do grupo vira um dueto. A divisão (o lado de cada membro) vem do pedido (app/dueto.py);
+// o lado de cada palavra, com as trocas rápidas viradas em JUNTAS, é a conta de divisao.ts (a mesma do computador). Aqui a
 // música vira uma de duas "pessoas": VOICEPARTS (o membro dela) e YOU (a parceira), cada uma com a foto do membro escolhido.
-// Quem canta uma frase, ou palavra: o lado dos cantores; "todos", ou cantores dos dois lados, é JUNTAS ("all").
 import type { Membro } from "./Escalacao";
 import type { Song } from "./Karaoke";
 import type { Tema } from "./temas";
-import { SUA_VEZ_S, partesDe, type Line } from "./timing";
+import { palavras } from "./divisao";
+import { SUA_VEZ_S, adlibs, partesDe, type Line } from "./timing";
 
 export type Dueto = { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you"> };
 export const LADOS = ["voiceparts", "you"] as const;
 export const JUNTAS = "all";
-
-export function ladoDe(quem: string[] | undefined, lados: Dueto["lados"]): string[] {
-  if (!quem?.length) return [];
-  if (quem.includes("all")) return [JUNTAS];
-  const s = [...new Set(quem.map((q) => lados[q]).filter(Boolean))];
-  return s.length > 1 ? [JUNTAS] : s;
-}
+const IDS = { voiceparts: ["voiceparts"], you: ["you"], juntas: [JUNTAS] } as const;
 
 export function virar(song: Song, d: Dueto, T: Tema): Song {
   const m = (id: string) => song.members?.find((x) => x.id === id);
   const pessoa = (id: string, nome: string, cor: string): Membro => ({ id: nome.toLowerCase(), name: nome, color: cor, photo: m(id)?.photo, sub: m(id)?.name });
-  // por palavra: os dois lados na mesma palavra é JUNTAS. A frase com troca no meio (uma canta, a outra entra no fim)
-  // fica com os dois nomes, como no karaokê de sempre; JUNTAS só quando cantam as mesmas palavras
-  const lines: Line[] = song.lines.map((l) => {
+  // cada palavra com o lado dela. A frase com troca no meio (uma canta, a outra entra no fim) fica com os dois nomes,
+  // como no karaokê de sempre; JUNTAS quando cantam as mesmas palavras (ou num pedacinho curto no meio da outra)
+  const pl = palavras(song, d.lados);
+  const lines: Line[] = song.lines.map((l, i) => {
     if (!l.singers) return l;
-    if (!l.wordSingers) return { ...l, singers: ladoDe(l.singers, d.lados) };
-    const ws = l.wordSingers.map((q) => ladoDe(q ?? l.singers, d.lados));
-    const u = [...new Set(ws.flat())], sem = u.filter((x) => x !== JUNTAS);
+    const ws = pl[i].map((lado) => (lado ? [...IDS[lado]] : []));
+    // o nome da frase vem da letra principal (o ad-lib entre parênteses não dá o nome): a principal toda JUNTAS com um
+    // ad-lib da YOU é "★ JUNTAS", não "★ YOU"
+    const ad = adlibs(l.text), principal = ws.filter((_, k) => !ad[k]).flat();
+    const u = [...new Set(principal.length ? principal : ws.flat())], sem = u.filter((x) => x !== JUNTAS);
     return { ...l, wordSingers: ws, singers: sem.length ? sem : u };
   });
   return { ...song, lines, members: [pessoa(d.voiceparts, "VOICEPARTS", T.cheio), pessoa(d.you, "YOU", T.par)] };

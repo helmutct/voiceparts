@@ -71,7 +71,7 @@
         "Os cliques respondem na hora, a prévia mostra as palavras no lugar, e alguns minutos depois o vídeo novo sai com a frase certa."],
       ["pc-dueto", "You & Me", ["Abra a Love Lee (AKMU), toque em \"💞 You & Me\", escolha Suhyun para você e Chanhyuk para a YOU, e \"Fazer o vídeo\"; quando ficar pronto, \"▶ Cantar\"."],
         "As duas fotos ficam na tela a música toda; antes de cada vez aparece \"VOICEPARTS 🎤\", \"YOU 🎤\" ou \"JUNTAS 🎤\"; ninguém canta (é o instrumental)."],
-      ["pc-cover", "Gravar um cover", ["Com fone de ouvido e o microfone do computador: no fim de uma música, \"🎤 Gravar meu cover\" → \"🎤 Só a voz\".", "Cante um trecho (a sua voz serve) e pare.", "Espere o cover ficar pronto em \"🎬 Seus covers\" (alguns minutos) e ouça."],
+      ["pc-cover", "Gravar um cover", ["Com fone de ouvido e o microfone do computador: no player, \"🎙️ Gravar\" → \"🎙️ Gravar\".", "Cante um trecho (a sua voz serve) e pare, e toque em \"✨ Usar esta\".", "Espere o cover ficar pronto em \"🎬 Seus covers\" (alguns minutos) e ouça."],
         "A sua voz aparece junto com a música, no tempo, com um pouco de eco e num volume bom."],
     ];
     const CEL = [
@@ -81,10 +81,12 @@
         "Abre direto nas músicas, em tela cheia, sem pedir nada."],
       ["cel-aviso", "Aviso com o app fechado", ["Peça uma música nova, aceite o aviso 🔔 e feche o app."],
         "Chega o aviso no celular, e tocar nele abre a música. (No iPhone, só com o app aberto pelo ícone.)"],
-      ["cel-galeria", "Salvar na galeria", ["No player, \"📲 Salvar\" (iPhone: \"Salvar vídeo\")."],
+      ["cel-galeria", "Salvar na galeria", ["No player, \"⋯ Mais\" → \"📲 Salvar no celular\" (iPhone: \"Salvar vídeo\")."],
         "O vídeo aparece na galeria e toca lá, com som."],
       ["cel-bluetooth", "Fone Bluetooth", ["Toque uma música com um fone Bluetooth."],
-        "A letra continua junto com a voz; se não, ⋯ → \"A letra está atrasada / adiantada\" resolve."],
+        "A letra continua junto com a voz; se não, \"⋯ Mais\" → \"Ajustes da música\" → \"A letra está atrasada / adiantada\" resolve."],
+      ["cel-dueto", "Mandar o You & Me", ["Num You & Me pronto, \"🎙️ Gravar\", cante um trecho das partes da VOICEPARTS com fone e \"✨ Usar esta\".", "Quando ficar pronto, \"📲 Salvar ou mandar\" → WhatsApp, para você mesmo."],
+        "Chega o vídeo com a mensagem \"Canta comigo!\"; nas partes da YOU só a música toca, e nas da VOICEPARTS, a voz dela."],
     ];
     let aparelho = "iPhone", feitos = [];
     const ultimo = (ap, id) => feitos.filter((f) => f.aparelho === ap && f.passo === id).pop();
