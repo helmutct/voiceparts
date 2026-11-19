@@ -1,5 +1,5 @@
-"""Atualizar o app (8.2), pelo item do menu da bandeja, só para o papai: traz do GitHub o que mudou, instala, compila o
-player, publica a nuvem quando ela mudou, e recomeça o preparador. Cada passo vai para data/logs/atualizar.log.
+"""Atualizar o app (8.2), pelo item do menu da bandeja, só para o papai: traz do GitHub o que mudou, instala, compila a
+prévia, publica a nuvem quando ela mudou, e recomeça o preparador. Cada passo vai para data/logs/atualizar.log.
 
 uso: uv run python -m app.atualizar   (o mesmo que o item da bandeja, sem recomeçar o preparador)
 """
@@ -52,7 +52,6 @@ def update(publish: bool = True) -> dict:
             _run(f"instalar o {folder} (npm ci)", "npm ci", cwd=config.ROOT / folder)
     if changed(old, new, "video"):
         _run("compilar a prévia", "npm run build:previa", cwd=config.VIDEO)
-        _run("compilar o player", "npm run build:player", cwd=config.VIDEO)
         _run("compilar as conferências", "npm run build:check", cwd=config.VIDEO)
     published = False
     if publish and (changed(old, new, "cloud") or changed(old, new, "video")):

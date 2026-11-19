@@ -5,7 +5,6 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts",
-    "build:player": "esbuild player/main.tsx --bundle --minify --loader:.woff2=file --loader:.woff=file --public-path=/player/ --format=iife --jsx=automatic --target=es2020,safari15 --define:process.env.NODE_ENV=\\\"production\\\" --outfile=../cloud/public/player/player.js",
     "build:check": "esbuild check/visual-page.tsx --bundle --minify --loader:.woff2=dataurl --loader:.woff=dataurl --format=iife --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --outfile=out/visual-page.js && esbuild check/tela.ts --bundle --platform=node --format=cjs --outfile=out/tela.cjs",
     "build:divisao": "esbuild src/divisao.ts --bundle --format=esm --target=es2020,safari15 --outfile=../cloud/public/divisao.js",
     "build:previa": "esbuild player/previa.tsx --bundle --minify --loader:.woff2=file --loader:.woff=file --public-path=/player/ --format=iife --jsx=automatic --target=es2020,safari15 --define:process.env.NODE_ENV=\\\"production\\\" --outfile=../cloud/public/player/previa.js"
