@@ -21,6 +21,8 @@ export type Line = {
   // 3.6: quem canta (ids do perfil do grupo; ["all"] = todos) e, quando troca no meio, quem canta cada palavra
   singers?: string[];
   wordSingers?: string[][];
+  // 19/11/2026: a tradução em inglês da frase (do post do colorcodedlyrics; app/traducao.py), embaixo da letra
+  en?: string;
 };
 
 // o destaque vem um pouco antes da voz: o olho lê antes de cantar
@@ -186,7 +188,7 @@ export function retratos(lines: Line[], ids: string[]): { id: string; de: number
   const fim = lines.length ? Math.max(...lines.map(lineEnd)) : 0;
   const trechos: { id: string; de: number; ate: number }[] = [];
   let cur: { id: string; de: number; ate: number } | undefined;
-  for (let t = 0; t <= fim + 0.01; t += 0.01) {   // a mesma varredura de 10 ms da conferência (check/retrato.mjs)
+  for (let t = 0; t <= fim + 0.01; t += 0.01) {   // a mesma varredura de 10 ms da conferência (a antiga conferência do retrato)
     const q = cantando(lines, t) ?? [];
     const so = q.length === 1 && q[0] !== "all" && ids.includes(q[0]) ? q[0] : undefined;
     if (so && cur && cur.id === so && t - cur.ate <= RETRATO_VAO_S) cur.ate = t;

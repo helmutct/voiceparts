@@ -15,7 +15,8 @@ import time
 
 from rapidfuzz import fuzz
 
-from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, mv, net, official, palco, tema, resources, separate, separation_check, sync
+from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, mv, net, official, palco, tema, resources, separate, separation_check, sync, traducao
+from . import escolhas
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 from .song import save as save_song
@@ -90,6 +91,8 @@ def render_key(pub, audio: str, theme: str = "classico") -> dict:
     fotos_ = sorted(pub.glob("membro-*.png"))   # 3.7: as fotos da escalação
     if fotos_:
         key["fotos"] = h(b"".join(f.name.encode() + f.read_bytes() for f in fotos_))
+    if (pub / "capa.jpg").exists():   # 19/11/2026: a capa (ela pode trocar) também define o vídeo
+        key["capa"] = h((pub / "capa.jpg").read_bytes())
     return key
 
 
@@ -418,12 +421,23 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             l.pop("singers", None); l.pop("wordSingers", None)
     song.pop("members", None)
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
+    # 19/11/2026: as fotos que ela escolheu (dos membros, a capa), lidas agora, perto do vídeo (só pelo preparador)
+    rep["escolhas"] = escolhas.antes_do_video(slug)
     for f in pub.glob("membro-*.png"):
         f.unlink()
     perfil = grupo.load(artist)
     if ccl_ok and (folder / "membros.json").exists():
         imp = json.loads((folder / "membros.json").read_text(encoding="utf-8"))
         rep["membros"] = membros.attach(song["lines"], imp, perfil)
+    # a tradução em inglês de cada frase (embaixo da letra), pelo post que confirmou a letra; depois dos ajustes dela,
+    # que podem trazer um `en` velho. Falhar aqui nunca para a música
+    for l in song["lines"]:
+        l.pop("en", None)
+    if ccl_ok and b.get("Hangul") and b.get("Translation"):
+        try:
+            rep["traducao"] = traducao.aplicar(song["lines"], b)
+        except Exception as e:
+            rep["traducao_erro"] = f"{type(e).__name__}: {e}"[:200]
     # 3.7: a escalação do vídeo: os membros na ordem do perfil, com a foto ao lado do song.json; vale também para o que
     # ela marcou à mão (3.11) ou no jogo (3.12), numa música sem os dados do colorcodedlyrics
     if perfil and any(l.get("singers") for l in song["lines"]):
@@ -471,18 +485,15 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         made.write_text(json.dumps(recipe), encoding="utf-8")
     # 18/11/2026 (o palco do vídeo): a capa quadrada (o palco das músicas sem membros), as cores dela e os graves por
     # quadro (a luz pulsa com eles)
+    escolhas.capa_do_video(folder, pub)   # 19/11/2026: a capa que ela escolheu (a paleta sai da capa do vídeo)
     if palco.preparar(folder, pub, song):
         save_song(folder / "song.json", song)
         shutil.copy(folder / "song.json", pub / "song.json")
     # 3.8: o quanto o fundo clareia atrás da letra (a capa, ou os quadros do MV, com o véu do tema e o retrato da 3.9):
     # as cores dos membros são clareadas contra isso. Antes, com o MV valia a referência fixa da 3.5, medida só no Fancy e
     # sem o retrato: com o retrato por cima, uma cor no limite caía para ~3,5:1 nos MVs (revisão de 09/11/2026)
-    if not song.get("members"):
-        letra_bg = None
-    elif song.get("fundo") == "mv":
-        letra_bg = media_check.lyric_background_mv(pub / "fundo.mp4", *tema.veil(theme, mv=True), retrato=any(m.get("photo") for m in song["members"]))
-    else:
-        letra_bg = media_check.lyric_background(pub / "fundo.jpg", *tema.veil(theme), retrato=any(m.get("photo") for m in song["members"]))
+    # 19/11/2026: o vídeo é branco (a letra fica sobre o branco, as cores escurecidas para ele): não há fundo a medir
+    letra_bg = None
     if song.get("fundo_letra") != letra_bg:
         song.pop("fundo_letra", None)
         if letra_bg:

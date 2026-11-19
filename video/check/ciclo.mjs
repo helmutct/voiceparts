@@ -90,7 +90,7 @@ cena = () => ({ ...real, pc: { ligado: true }, pedidos: [pedido({ tipo: `dueto:$
 page = await abrir(`/dueto?musica=${SLUG}`);
 await page.waitForSelector(`[data-par="${PAR}"] [data-fazendo]`, { timeout: 15000 }).catch(() => {});
 check(!!(await page.$(`[data-par="${PAR}"] [data-fazendo]`)), `You & Me: o vídeo pedido aparece "Fazendo…"`);
-check(/\bEU\b/.test(await texto(page, "#ajuda")) && /VOCÊ/.test(await texto(page, "#ajuda")), "You & Me: a tela explica o que o vídeo tem (EU e VOCÊ)");
+check(/\bME\b/.test(await texto(page, "#ajuda")) && /\bYOU\b/.test(await texto(page, "#ajuda")), "You & Me: a tela explica o que o vídeo tem (ME e YOU)");
 // 17/11/2026: a internet pisca no meio da espera: a tela não pode achar que acabou (antes, avisava "não deu certo" e
 // parava de conferir, e o vídeo pronto nunca aparecia)
 const fazendo = cena; cena = () => null;
@@ -113,7 +113,9 @@ await page.waitForSelector("#inverter", { visible: true, timeout: 15000 });
 await page.tap("#inverter"); await wait(150); await page.tap("#inverter");
 await page.waitForFunction(() => performance.now() > 1900).catch(() => {});
 await wait(250);
-await page.tap("#fazer"); await wait(800);
+// (19/11/2026: o "Fazer o vídeo" passa pelas fotos do ME e do YOU, e o pedido sai de lá)
+await page.tap("#fazer");
+await page.waitForSelector("#continuar", { visible: true, timeout: 20000 }).catch(() => {}); await wait(600); await page.tap("#continuar").catch(() => {}); await wait(800);
 check(pedidosDueto === 1 && !(await page.$eval("#tour", (t) => !t.hidden).catch(() => false)), `You & Me: escolhendo logo, o tour não fica por cima e o "Fazer o vídeo" vale (${pedidosDueto} pedido)`);
 await page.close();
 

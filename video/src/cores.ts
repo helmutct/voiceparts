@@ -23,6 +23,18 @@ function hex([h, s, l]: [number, number, number]): string {
   return "#" + [f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
 }
 
+// 19/11/2026 (o vídeo branco): a cor como ela aparece sobre o branco: a mesma, se já se lê; senão, o mesmo tom, mais
+// escura, até `alvo` (4,5:1 no texto; 3:1 numa borda)
+export function escuro(cor: string, alvo = CONTRASTE_MIN, fundo = "#ffffff"): string {
+  if (contraste(cor, fundo) >= alvo) return cor.toLowerCase();
+  const [h, s, l] = hsl(cor);
+  for (let x = l; x >= 0; x -= 0.01) {
+    const c = hex([h, s, Math.max(0, x)]);
+    if (contraste(c, fundo) >= alvo) return c;
+  }
+  return "#000000";
+}
+
 // a cor como ela aparece na letra: a mesma, se já se lê; senão, o mesmo tom, mais clara, até se ler
 export function legivel(cor: string, fundo = FUNDO_LETRA): string {
   if (contraste(cor, fundo) >= CONTRASTE_MIN) return cor.toLowerCase();

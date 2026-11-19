@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b1f">
+  <title>VOICEPARTS ON STAGE</title>
+  <link rel="icon" href="/icone-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
+  <link rel="stylesheet" href="/estilo.css">
+  <style>
+    /* 19/11/2026: as fotos do vídeo. Antes de o vídeo sair, ela vê as fotos que o app escolheu e troca as que quiser (ou
+       volta à padrão), com a prévia do vídeo em cima, só do jeito que ela escolheu (karaokê do grupo, You & Me ou a capa
+       de uma música sem membros). O computador lê as escolhas logo antes de fazer o vídeo: escolher não atrasa nada */
+    #previa { height: min(46dvh, 520px); width: auto; max-width: 100%; aspect-ratio: 9 / 16; align-self: center; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #fff; }
+    #fotos { display: flex; flex-direction: column; gap: 12px; }
+    .linha-foto { display: grid; grid-template-columns: 72px 1fr; grid-template-areas: "foto nome" "foto acoes"; column-gap: 14px; row-gap: 6px; align-items: center; }
+    .linha-foto .foto { grid-area: foto; width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--c, var(--accent)); background: var(--c, var(--surface-2)) center / cover no-repeat;
+      display: grid; place-items: center; font: 900 28px Nunito, sans-serif; color: #fff; }
+    .linha-foto .foto.quadrada { border-radius: 14px; }
+    .linha-foto .nome { grid-area: nome; font-weight: 900; font-size: 18px; overflow-wrap: break-word; min-width: 0; }
+    .linha-foto .nome small { display: block; font-weight: 800; font-size: 14px; color: var(--muted); }
+    .linha-foto .acoes { grid-area: acoes; display: flex; flex-wrap: wrap; gap: 8px; }
+    .linha-foto .acoes .btn { padding: 8px 14px; min-height: 44px; font-size: 16px; position: relative; overflow: hidden; }
+    .linha-foto .acoes input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    #esperando { text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
+      <div style="min-width:0"><div class="brand">📸 Fotos do vídeo</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
+    <p class="muted" id="ajuda">Essas são as fotos que vão no vídeo. Toca em "Trocar foto" pra usar outra, do seu celular. A prévia mostra na hora como fica.</p>
+    <section class="card" id="esperando" hidden><p style="margin:0">Estou vendo quais fotos vão no vídeo… 📸<br><span class="muted">Leva uns minutinhos. Pode deixar esta tela aberta.</span></p></section>
+    <div id="previa" hidden aria-label="Prévia do vídeo"></div>
+    <section class="card" id="lista" hidden style="gap:12px"><p class="muted" id="vale" style="margin:0"></p><div id="fotos"></div></section>
+    <button class="btn" id="continuar" hidden>Pronto ✨</button>
+    <p class="muted" id="quando" style="margin:0"></p>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <link rel="stylesheet" href="/player/previa.css">
+  <script src="/player/previa.js"></script>
+  <script type="module">
+    import { PIXEL, capaGrande, demo, silencio, trecho } from "/fotos-demo.js";
+    import { ABERTOS, ajudaDaTela, avisar, faixaDeEstado, fraseDoAviso, pcLigado, quando } from "/ui.js";
+
+    const $ = (id) => document.getElementById(id);
+    const q = new URLSearchParams(location.search);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
+    const json = (u, o) => fetch(u, { cache: "no-store", ...o }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const erro = (r) => (r?.status === 413 ? "Essa foto é grande demais 😅" : navigator.onLine ? "Não consegui mandar a foto 😢 — tenta de novo" : "Sem internet 📶");
+    // You & Me: os nomes do vídeo são fixos (ME é ela, YOU é a dupla)
+    const NOMES = { me: "ME · Minji", you: "YOU · Y/N" };
+
+    // o que esta tela está fazendo: o pedido de uma música nova (?pedido=), o "Refazer o vídeo" dos Ajustes
+    // (?musica=&depois=refazer) ou o "Fazer o vídeo" do You & Me (?musica=&modo=dueto&voiceparts=&you=&com=)
+    const F = (window.fotos = { modo: null, slug: q.get("musica"), pedido: q.get("pedido"), song: null, perfil: null, dueto: null, capa: null,
+      escolhida: {}, previa: null, titulo: "", artista: "", pronta: null });
+    const DUETO = q.get("modo") === "dueto";
+    const base = () => `/files/musicas/${encodeURIComponent(F.slug)}`;
+
+    // ---------- o que vai no vídeo ----------
+    async function lerPedido() {
+      const d = await json("/api/musicas");
+      const p = d?.pedidos.find((x) => String(x.id) === F.pedido);
+      if (!p) { location.href = "/"; return null; }
+      F.titulo = p.titulo; F.artista = p.artista; F.capaPedido = capaGrande(p.capa);
+      const f = p.fotos ? JSON.parse(p.fotos) : null;
+      if (!f?.modo || f.modo === "nenhum") return null;
+      F.modo = f.modo; F.slug = f.slug || p.slug || null; F.grupo = f.grupo;
+      return f;
+    }
+    async function carregar() {
+      if (F.pedido) {
+        const f = await lerPedido();
+        if (!f) { $("esperando").hidden = false; setTimeout(carregar, 10000); return; }
+        $("esperando").hidden = true;
+        if (F.slug) F.song = await json(`${base()}/song.json`);
+      } else {
+        F.song = await json(`${base()}/song.json`);
+        if (!F.song) { location.href = "/"; return; }
+        F.titulo = F.song.title; F.artista = F.song.artist;
+        F.modo = DUETO ? "dueto" : F.song.members?.length ? "grupo" : "capa";
+        F.grupo = grupoSlug(F.song.artist);
+      }
+      $("titulo").textContent = `${F.titulo} · ${F.artista}`;
+      if (F.modo !== "capa") F.perfil = await json(`/api/grupos/${F.grupo}`);
+      if (F.modo === "grupo" && !F.perfil) F.modo = "capa";
+      if (F.modo === "dueto") F.dueto = await json("/api/dueto/fotos");
+      if (F.modo === "capa" && F.slug) F.capa = await json(`/api/musicas/${encodeURIComponent(F.slug)}/capa`);
+      montarPrevia();
+      desenhar();
+      $("continuar").hidden = false;
+      $("continuar").textContent = DUETO ? "Fazer o vídeo 💞" : q.get("depois") === "refazer" ? "🔄 Refazer o vídeo" : "Pronto ✨";
+      $("voltar").href = DUETO ? `/dueto?musica=${encodeURIComponent(F.slug)}` : F.pedido ? "/" : `/ajustes?musica=${encodeURIComponent(F.slug)}`;
+      F.pronta?.();
+    }
+
+    // os membros que aparecem: os da música (ou, antes dela, os do grupo), com a cor e a foto do perfil
+    const membros = () => (F.song?.members?.length ? F.song.members : F.perfil?.members ?? []).map((m) => F.perfil?.members.find((x) => x.id === m.id) ?? m);
+    const fotoDoPerfil = (m) => m.foto_nova ? `/files/${m.foto_nova}` : m.photo ? `/files/grupos/${m.photo}?v=${encodeURIComponent(F.perfil?.editado ?? "")}` : "";
+    const trocada = (m) => !!m.foto_nova || m.photo_padrao !== undefined;
+    // You & Me: o membro de cada lado (a foto padrão) e a divisão
+    function lados() {
+      const voiceparts = q.get("voiceparts"), you = q.get("you"), com = (q.get("com") || "").split(",").filter(Boolean);
+      const ls = Object.fromEntries((F.song?.members ?? []).map((m) => [m.id, m.id === voiceparts || com.includes(m.id) ? "voiceparts" : "you"]));
+      return { voiceparts, you, lados: ls };
+    }
+    const fotoDoLado = (lado) => F.escolhida[lado] || F.dueto?.[lado]?.url || fotoDoPerfil(membros().find((m) => m.id === lados()[lado === "me" ? "voiceparts" : "you"]) ?? {});
+    const capaAgora = () => F.escolhida.capa || F.capa?.nova?.url || F.capa?.padrao || F.capaPedido || undefined;
+
+    function duetoDaPrevia() {
+      const d = lados(), fotos = {};
+      if (F.escolhida.me || F.dueto?.me) fotos.voiceparts = F.escolhida.me || F.dueto.me.url;
+      if (F.escolhida.you || F.dueto?.you) fotos.you = F.escolhida.you || F.dueto.you.url;
+      return { ...d, ...(Object.keys(fotos).length ? { fotos } : {}) };
+    }
+    function montarPrevia() {
+      const song = F.song ? trecho(F.song) : demo({ titulo: F.titulo, artista: F.artista, modo: F.modo, membros: (F.perfil?.members ?? []).map(({ id, name, color }) => ({ id, name, color })) });
+      if (!window.Previa) return;
+      $("previa").hidden = false;
+      F.previa = Previa.montar($("previa"), { song, audioUrl: silencio(1), backgroundUrl: PIXEL, perfil: F.perfil, loop: true, mudo: true, autoPlay: true,
+        capaUrl: F.modo === "capa" ? capaAgora() : undefined, dueto: F.modo === "dueto" ? duetoDaPrevia() : undefined });
+      // (o toque na prévia toca e pausa; sozinha, ela já começa tocando, sem som)
+      setTimeout(() => { try { F.previa.player()?.play(); } catch {} }, 600);
+    }
+    function atualizarPrevia() {
+      if (!F.previa) return;
+      if (F.modo === "grupo") { F.previa.perfil(F.perfil); F.previa.fotos(Object.fromEntries(Object.entries(F.escolhida).filter(([k]) => k.startsWith("m:")).map(([k, v]) => [k.slice(2), v]))); }
+      if (F.modo === "dueto") F.previa.dueto(duetoDaPrevia());
+      if (F.modo === "capa") F.previa.capa(capaAgora());
+    }
+
+    // ---------- as fotos ----------
+    const linha = ({ chave, foto, nome, sub, cor, voltar, quadrada, inicial }) => `
+      <div class="linha-foto" data-foto="${esc(chave)}" style="--c:${esc(cor || "var(--accent)")}">
+        <span class="foto${quadrada ? " quadrada" : ""}" role="img" aria-label="Foto de ${esc(nome)}" style="background-image:${foto ? `url('${esc(foto)}')` : "none"}">${foto ? "" : esc(inicial ?? "")}</span>
+        <span class="nome">${esc(nome)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
+        <span class="acoes"><label class="btn soft" data-trocar>📷 Trocar foto<input type="file" accept="image/*" data-arquivo="${esc(chave)}" aria-label="Trocar a foto de ${esc(nome)}"></label>
+          ${voltar ? `<button class="btn soft" data-voltar="${esc(chave)}">↩️ Voltar à padrão</button>` : ""}</span>
+      </div>`;
+    function desenhar() {
+      $("lista").hidden = false;
+      if (F.modo === "grupo") {
+        $("vale").textContent = "Uma foto trocada vale em todas as músicas do grupo.";
+        $("fotos").innerHTML = membros().map((m) => linha({ chave: `m:${m.id}`, foto: F.escolhida[`m:${m.id}`] || fotoDoPerfil(m), nome: m.name, cor: m.color,
+          voltar: !!F.escolhida[`m:${m.id}`] || trocada(m), inicial: m.name[0] })).join("");
+      } else if (F.modo === "dueto") {
+        $("vale").textContent = "As fotos do ME e do YOU valem em todos os seus You & Me.";
+        $("fotos").innerHTML = ["me", "you"].map((l) => linha({ chave: l, foto: fotoDoLado(l), nome: NOMES[l], sub: l === "me" ? "você" : "a sua dupla",
+          cor: l === "me" ? "#d6247a" : "#087aa3", voltar: !!(F.escolhida[l] || F.dueto?.[l]) })).join("");
+      } else {
+        $("vale").textContent = "A capa vale só nesta música.";
+        $("fotos").innerHTML = linha({ chave: "capa", foto: capaAgora(), nome: "A capa", sub: F.artista, quadrada: true, voltar: !!(F.escolhida.capa || F.capa?.nova) });
+      }
+    }
+
+    // a foto que ela escolheu aparece na hora (pequena, para a prévia), antes de a nuvem responder
+    function miniatura(arquivo) {
+      return new Promise((ok) => {
+        const url = URL.createObjectURL(arquivo), img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, 720 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+          ok(c.toDataURL("image/jpeg", 0.88));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); ok(null); };
+        img.src = url;
+      });
+    }
+    const rota = (chave) => chave.startsWith("m:") ? `/api/grupos/${F.grupo}/membros/${encodeURIComponent(chave.slice(2))}/foto`
+      : chave === "capa" ? `/api/musicas/${encodeURIComponent(F.slug)}/capa` : `/api/dueto/foto/${chave}`;
+    function guardar(chave, resposta) {
+      if (chave.startsWith("m:")) F.perfil = resposta; else if (chave === "capa") F.capa = resposta; else F.dueto = resposta;
+    }
+    async function trocar(chave, arquivo) {
+      const antes = F.escolhida[chave];
+      const mini = await miniatura(arquivo);
+      if (mini) { F.escolhida[chave] = mini; desenhar(); atualizarPrevia(); }
+      try {
+        const r = await fetch(rota(chave), { method: "POST", headers: { "Content-Type": arquivo.type || "image/jpeg" }, body: arquivo });
+        if (!r.ok) { F.escolhida[chave] = antes; if (!antes) delete F.escolhida[chave]; desenhar(); atualizarPrevia(); avisar(erro(r)); return; }
+        guardar(chave, await r.json());
+        await depoisDeMudar("Foto trocada 📸");
+      } catch { delete F.escolhida[chave]; desenhar(); atualizarPrevia(); avisar(erro()); }
+    }
+    async function voltar(chave) {
+      try {
+        const r = await fetch(rota(chave), { method: "DELETE" });
+        if (!r.ok) throw new Error(r.status);
+        delete F.escolhida[chave]; guardar(chave, await r.json());
+        desenhar(); atualizarPrevia();
+        await depoisDeMudar("Voltou a foto de antes ↩️");
+      } catch { avisar(navigator.onLine ? "Não consegui agora 😢 — tenta de novo" : "Sem internet 📶"); }
+    }
+
+    // o computador já leu as fotos para o vídeo que está fazendo? Então a troca vale no próximo vídeo
+    async function jaLeu() {
+      const d = await json("/api/musicas");
+      if (!d) return { lida: false };
+      const abertos = d.pedidos.filter((p) => ABERTOS.includes(p.estado));
+      const lidas = (p) => p.estado === "preparando" && !!(p.fotos && JSON.parse(p.fotos).lidas);
+      const naBiblioteca = !!F.slug && d.musicas.some((m) => m.slug === F.slug);
+      if (F.pedido) {
+        const p = abertos.find((x) => String(x.id) === F.pedido);
+        return { lida: !p || lidas(p), naBiblioteca };
+      }
+      if (DUETO) {
+        const par = `${q.get("voiceparts")}_${q.get("you")}`;
+        return { lida: abertos.some((p) => p.tipo?.startsWith("dueto:") && p.slug === F.slug && p.tipo.split(":").slice(1, 3).join("_") === par && lidas(p)), naBiblioteca };
+      }
+      return { lida: abertos.some((p) => ["ajuste", "refazer", "colar"].includes(p.tipo) && p.slug === F.slug && lidas(p)), naBiblioteca };
+    }
+    async function depoisDeMudar(feito) {
+      const { lida, naBiblioteca } = await jaLeu();
+      if (!lida) {
+        avisar(`${feito} — ${F.pedido ? "o vídeo já sai assim" : "o próximo vídeo sai assim"}`);
+        return;
+      }
+      // (a música ainda não está pronta: dá para refazer quando ela ficar)
+      if (!naBiblioteca) { avisar(`Esta foto vale no próximo vídeo. Quando a música ficar pronta, toca em "🔄 Refazer o vídeo", nos Ajustes dela.`, { ms: 9000 }); return; }
+      avisar("Esta foto vale no próximo vídeo.", { ms: 12000, acoes: [{ texto: "🔄 Refazer agora", id: "refazer-agora", principal: true, fn: () => fazer(true) }] });
+    }
+
+    // ---------- o botão principal ----------
+    async function fazer(deNovo = false) {
+      try {
+        let r;
+        if (DUETO) {
+          const d = lados();
+          r = await fetch(`/api/musicas/${encodeURIComponent(F.slug)}/dueto`, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ voiceparts: d.voiceparts, you: d.you, comVoiceparts: (q.get("com") || "").split(",").filter(Boolean) }) });
+        } else if (F.slug && (deNovo || q.get("depois") === "refazer")) {
+          r = await fetch(`/api/musicas/${encodeURIComponent(F.slug)}/refazer`, { method: "POST" });
+        } else { location.href = $("voltar").href; return; }
+        if (!r.ok) throw new Error(r.status);
+        const min = DUETO ? 5 : 10;
+        avisar(`${DUETO ? "Pedido feito! 💞" : "Vou fazer o vídeo de novo ✨"} Fica pronto ${quando(await pcLigado(), min)}. ${await fraseDoAviso()}`, { ms: 5000 });
+        setTimeout(() => (location.href = $("voltar").href), 2500);
+      } catch { avisar(navigator.onLine ? "Não consegui pedir agora 😢 — tenta de novo" : "Sem internet 📶"); }
+    }
+
+    $("fotos").addEventListener("change", (e) => { const f = e.target.closest("[data-arquivo]"); if (f?.files[0]) trocar(f.dataset.arquivo, f.files[0]); f && (f.value = ""); });
+    $("fotos").addEventListener("click", (e) => { const b = e.target.closest("[data-voltar]"); if (b) voltar(b.dataset.voltar); });
+    $("continuar").addEventListener("click", () => fazer());
+    faixaDeEstado();
+    pcLigado().then((l) => ($("quando").textContent = l ? "O computador do papai pega as fotos logo antes de fazer o vídeo." : "O computador do papai pega as fotos quando ligar, logo antes de fazer o vídeo 💻"));
+    const tour = ajudaDaTela({ chave: "tourFotos", abrirAgora: false, passos: () => [
+      { id: "previa", alvo: $("previa"), texto: "Aqui é a prévia: o vídeo vai ficar assim. Cada foto acende quando é a vez dela." },
+      { id: "trocar", alvo: document.querySelector("[data-trocar]"), texto: "📷 Trocar foto: escolhe outra foto do seu celular. Eu ajusto a foto em volta do rosto." },
+      { id: "continuar", alvo: $("continuar"), texto: "Quando estiver do seu jeito, toca aqui. Se mudar de ideia, \"↩️ Voltar à padrão\" volta a foto de antes." },
+    ] });
+    F.carregada = carregar().then(() => setTimeout(() => tour.abrir(), 1500));
+  </script>
+</body>
+</html>

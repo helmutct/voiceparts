@@ -9,6 +9,7 @@ import "@fontsource/fredoka/600.css";
 import "@fontsource/jua/400.css";
 import "@fontsource/noto-sans-kr/500.css";
 import "@fontsource/nunito/900.css";
+import "@fontsource/outfit/500.css";
 import "@fontsource/outfit/600.css";
 import "@fontsource/outfit/800.css";
 import "@fontsource/righteous/400.css";
@@ -35,6 +36,12 @@ export const TEMAS: Record<string, Tema> = {
   pastel: { nome: "Pastel", rom: { familia: "Fredoka", peso: "600" }, hangul: "Do Hyeon", hangulPeso: "400", texto: "#fff8f0", cheio: "#ad96ff", par: "#6fe3b4",
     base: "#2a1f33", veu: { cor: "34,22,44", capa: [0.4, 0.72, 0.4], mv: [0.15, 0.62, 0.15] } },
 };
+
+// 19/11/2026: o vídeo branco (aprovado no protótipo). O fundo é branco em todos os temas (o tema muda as fontes); a letra
+// escura, o Hangul e a tradução em cinza; ME rosa, YOU azul e ME & YOU (ou TODOS) dourado, escurecidos para ler no branco;
+// sem membros, a letra enche em violeta (não se confunde com o ME)
+export const BRANCO = { fundo: "#ffffff", faixa: "#f3f1f6", tinta: "#15111c", han: "#5b5566", en: "#6e6878", apagada: "#d9d5df",
+  me: "#d6247a", you: "#087aa3", juntos: "#8f5f00", solo: "#6a3fd0" } as const;
 
 // NÓS (no You & Me) e TODOS (no karaokê): as duas, ou o grupo inteiro
 export const OURO = "#ffd166";

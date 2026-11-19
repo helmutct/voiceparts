@@ -14,7 +14,8 @@ Formato (tempos em segundos):
     não conferiu: vira pergunta no "Me ajuda a conferir?", 12/11/2026), dance_break (depois dela vem uma pausa de 8 s ou mais
     em que ninguém canta: o vídeo mostra "DANCE BREAK", 5.5), singers (quem canta, os ids do perfil do grupo na ordem em
     que cantam, ou ["all"] para todos, 3.6), wordSingers (quando troca no meio da frase: uma lista de ids por palavra), quem_por_ela (quem canta foi escolhido por ela
-    nos Ajustes, 3.11: o pipeline não recalcula); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou
+    nos Ajustes, 3.11: o pipeline não recalcula), en (a tradução em inglês da frase, do post do colorcodedlyrics que confirmou a
+    letra; só nas frases com Hangul); words: um item por palavra de `text`, cada um null (sem medida) ou [início, fim] ou
     [início, fim, fim da sustentação]
   as frases seguem o contrato de tempos da `sync.time_problems` (em ordem, dentro do áudio, sem tempo na letra)
 """
@@ -77,6 +78,8 @@ def problems(song: dict) -> list[str]:
             out.append(f"frase {i}: singers precisa ser uma lista de ids")
         if "wordSingers" in l and not (isinstance(l["wordSingers"], list) and len(l["wordSingers"]) == n and all(map(ids, l["wordSingers"]))):
             out.append(f"frase {i}: wordSingers precisa de uma lista de ids por palavra ({n})")
+        if "en" in l and not (isinstance(l["en"], str) and l["en"].strip()):
+            out.append(f"frase {i}: en precisa ser um texto")
         if "sungEnd" in l and not _num(l["sungEnd"]):
             out.append(f"frase {i}: sungEnd inválido")
         if "alternativas" in l and not (isinstance(l["alternativas"], list) and all(map(_num, l["alternativas"]))):

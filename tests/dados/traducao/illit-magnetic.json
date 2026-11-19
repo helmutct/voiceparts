@@ -1,0 +1,301 @@
+{
+ "post": 196179,
+ "hangul": [
+  "Baby",
+  "I’m just trying to play it cool",
+  "But I just can’t hide that",
+  "I want you",
+  "Wait a minute 이게 뭐지?",
+  "내 심장이 lub-dub",
+  "자꾸만 뛰어",
+  "저 멀리서도 oh my gosh!",
+  "끌어당겨 you’re my crush!",
+  "초능력처럼",
+  "거대한 자석이 된 것만 같아 my heart",
+  "네 모든 게 내 맘에 달라붙어버려 boy",
+  "We’re magnetized 인정할게",
+  "This time I want",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super 이끌림",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super 이끌림",
+  "BAE BAE BAE BAE BAE BAE BAE BAE BAE",
+  "Dash-da-da Dash-da-da Dash-da",
+  "Like it’s magnetic",
+  "BAE BAE BAE BAE BAE BAE BAE BAE BAE",
+  "Dash-da-da Dash-da-da",
+  "Baby don’t say no",
+  "정반대 같아 our type",
+  "넌 J 난 완전 P",
+  "S와 N 극이지만",
+  "그래서 끌리지",
+  "내가 만들래 green light",
+  "여잔 배짱이지",
+  "So let’s go let’s go",
+  "Let’s go let’s go",
+  "숨기고 싶지 않아 자석 같은 my heart",
+  "내 맘의 끌림대로 너를 향해 갈게 boy",
+  "We’re magnetized 인정할게",
+  "This time I want",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super 이끌림",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super 이끌림",
+  "No push and pull",
+  "전속력으로 너에게 갈게",
+  "(In a rush in a rush)",
+  "Our chemistry",
+  "난 과몰입해 지금 순간에",
+  "(Baby you’re my crush you’re my crush)",
+  "No push and pull",
+  "네게 집중 후회는 안 할래",
+  "(Gonna dash gonna dash)",
+  "Never holding back",
+  "직진해 yeah",
+  "This time I want",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super 이끌림",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super 이끌림",
+  "BAE BAE BAE BAE BAE BAE BAE BAE BAE",
+  "Dash-da-da Dash-da-da Dash-da",
+  "Like it’s magnetic",
+  "BAE BAE BAE BAE BAE BAE BAE BAE BAE",
+  "Dash-da-da Dash-da-da",
+  "Baby don’t say no"
+ ],
+ "translation": [
+  "Baby",
+  "I’m just trying to play it cool",
+  "But I just can’t hide that",
+  "I want you",
+  "Wait a minute, what is this?",
+  "My heart’s going lub-dub",
+  "Just keeps on pounding",
+  "Even from afar—oh my gosh!",
+  "Pulling me close—you’re my crush!",
+  "Like a superpower",
+  "My heart feels like a giant magnet",
+  "Everything about you sticks to my heart, boy",
+  "We’re magnetized, I admit it",
+  "This time I want",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super attractive",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super attractive",
+  "Bae Bae Bae Bae Bae Bae Bae Bae Bae",
+  "Dash-da-da Dash-da-da Dash-da",
+  "Like it’s magnetic",
+  "Bae Bae Bae Bae Bae Bae Bae Bae Bae",
+  "Dash-da-da Dash-da-da",
+  "Baby don’t say no",
+  "Completely opposite, our type",
+  "You’re J and I’m so P",
+  "S and N, polar opposites",
+  "But that’s what pulls us in",
+  "I’ll make it a green light",
+  "Girls gotta have guts!",
+  "So let’s go let’s go",
+  "Let’s go let’s go",
+  "Don’t wanna hide it, the magnet in my heart",
+  "Gonna follow my feelings and get with you, boy",
+  "We’re magnetized, I admit it",
+  "This time I want",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super attractive",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super attractive",
+  "No push and pull",
+  "Gonna R.U.N to you",
+  "(In a rush in a rush)",
+  "Our chemistry",
+  "Yeah I’m in too deep now",
+  "(Baby you’re my crush you’re my crush)",
+  "No push and pull",
+  "No regrets, gonna zero in on you",
+  "(Gonna dash gonna dash)",
+  "Never holding back",
+  "Straight ahead, yeah",
+  "This time I want",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super attractive",
+  "You You You You like it’s magnetic",
+  "U U U U U U U U super attractive",
+  "Bae Bae Bae Bae Bae Bae Bae Bae Bae",
+  "Dash-da-da Dash-da-da Dash-da",
+  "Like it’s magnetic",
+  "Bae Bae Bae Bae Bae Bae Bae Bae Bae",
+  "Dash-da-da Dash-da-da",
+  "Baby don’t say no"
+ ],
+ "lines": [
+  {
+   "text": "Baby, I'm just trying to play it cool",
+   "hasHangul": false
+  },
+  {
+   "text": "But I just can't hide that I want you",
+   "hasHangul": false
+  },
+  {
+   "text": "Wait a minute, 이게 뭐지? (뭐지?)",
+   "hasHangul": true
+  },
+  {
+   "text": "내 심장이 lub-dub, 자꾸만 뛰어 (뛰어)",
+   "hasHangul": true
+  },
+  {
+   "text": "저 멀리서도, oh, (oh) my (my) gosh (gosh)",
+   "hasHangul": true
+  },
+  {
+   "text": "끌어당겨, you're my crush, 초능력처럼",
+   "hasHangul": true
+  },
+  {
+   "text": "거대한 자석이 된 것만 같아 my heart",
+   "hasHangul": true
+  },
+  {
+   "text": "네 모든 게 내 맘에 달라붙어버려, boy",
+   "hasHangul": true
+  },
+  {
+   "text": "We're magnetized, 인정할게",
+   "hasHangul": true
+  },
+  {
+   "text": "This time, I want",
+   "hasHangul": false
+  },
+  {
+   "text": "You, you, you, you, like it's magnetic",
+   "hasHangul": false
+  },
+  {
+   "text": "You, you, you, you, you, you, you, you, super 이끌림",
+   "hasHangul": true
+  },
+  {
+   "text": "You, you, you, you, like it's magnetic",
+   "hasHangul": false
+  },
+  {
+   "text": "You, you, you, you, you, you, you, you, super 이끌림",
+   "hasHangul": true
+  },
+  {
+   "text": "Bae, bae, bae, bae, bae, bae, bae, bae, bae",
+   "hasHangul": false
+  },
+  {
+   "text": "Dash-da-da, dash-da-da, dash-da, like it's magnetic",
+   "hasHangul": false
+  },
+  {
+   "text": "Bae, bae, bae, bae, bae, bae, bae, bae, bae",
+   "hasHangul": false
+  },
+  {
+   "text": "Dash-da-da, dash-da-da, baby, don't say no",
+   "hasHangul": false
+  },
+  {
+   "text": "정반대 같아 our type, 넌 J, 난 완전 P",
+   "hasHangul": true
+  },
+  {
+   "text": "S와 N 극이지만, 그래서 끌리지",
+   "hasHangul": true
+  },
+  {
+   "text": "내가 만들래 green light, 여잔 배짱이지",
+   "hasHangul": true
+  },
+  {
+   "text": "So let's go, let's go, let's go, let's go",
+   "hasHangul": false
+  },
+  {
+   "text": "숨기고 싶지 않아 자석 같은 my heart",
+   "hasHangul": true
+  },
+  {
+   "text": "내 맘의 끌림대로 너를 향해 갈게, boy",
+   "hasHangul": true
+  },
+  {
+   "text": "We're magnetized, 인정할게",
+   "hasHangul": true
+  },
+  {
+   "text": "This time, I want",
+   "hasHangul": false
+  },
+  {
+   "text": "You, you, you, you, like it's magnetic",
+   "hasHangul": false
+  },
+  {
+   "text": "You, you, you, you, you, you, you, you, super 이끌림",
+   "hasHangul": true
+  },
+  {
+   "text": "You, you, you, you, like it's magnetic",
+   "hasHangul": false
+  },
+  {
+   "text": "You, you, you, you, you, you, you, you, super 이끌림",
+   "hasHangul": true
+  },
+  {
+   "text": "No push and pull, 전속력으로 너에게 갈게 (in a rush, in a rush)",
+   "hasHangul": true
+  },
+  {
+   "text": "Our chemistry, 난 과몰입해 지금 순간에 (baby, you're my crush, you're my crush)",
+   "hasHangul": true
+  },
+  {
+   "text": "No push and pull, 네게 집중 후회는 안 할래 (gonna dash, gonna dash)",
+   "hasHangul": true
+  },
+  {
+   "text": "Never holding back, 직진해, yeah (직진해, yeah), this time, I want",
+   "hasHangul": true
+  },
+  {
+   "text": "You, you, you, you, like it's magnetic",
+   "hasHangul": false
+  },
+  {
+   "text": "You, you, you, you, you, you, you, you, super 이끌림",
+   "hasHangul": true
+  },
+  {
+   "text": "You, you, you, you, like it's magnetic",
+   "hasHangul": false
+  },
+  {
+   "text": "You, you, you, you, you, you, you, you, super 이끌림",
+   "hasHangul": true
+  },
+  {
+   "text": "Bae, bae, bae, bae, bae, bae, bae, bae, bae",
+   "hasHangul": false
+  },
+  {
+   "text": "Dash-da-da, dash-da-da, dash-da, like it's magnetic",
+   "hasHangul": false
+  },
+  {
+   "text": "Bae, bae, bae, bae, bae, bae, bae, bae, bae",
+   "hasHangul": false
+  },
+  {
+   "text": "Dash-da-da, dash-da-da, baby, don't say no",
+   "hasHangul": false
+  }
+ ]
+}

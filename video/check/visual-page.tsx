@@ -14,7 +14,7 @@ declare global {
     __BG?: string;
     __TEMA?: string;
     __CAPA?: string;
-    __DUETO?: { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you"> };
+    __DUETO?: { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you">; fotos?: { voiceparts?: string; you?: string } };
     __temaFontes: { rom: string[]; hangul: string[] };
     __diff: (a: string, b: string) => Promise<number>;
   }

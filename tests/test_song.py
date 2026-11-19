@@ -26,6 +26,8 @@ def test_formato_certo_passa():
     (lambda s: s["lines"][0]["words"].__setitem__(0, [11.0, 10.0]), "palavra"),
     (lambda s: s.update(lyrics_offset=45), "lyrics_offset"),
     (lambda s: s["lines"][0].update(romWords=["jaemi", "jom"]), "romWords"),
+    (lambda s: s["lines"][0].update(en=["Let's have fun"]), "en precisa"),
+    (lambda s: s["lines"][0].update(en=" "), "en precisa"),
     (lambda s: s.pop("title"), "title"),
     (lambda s: s["lines"][1].update(text="[00:13.84] Look at me"), "tempo escrito"),
 ])

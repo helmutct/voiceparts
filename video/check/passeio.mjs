@@ -156,11 +156,11 @@ await page.waitForFunction(() => window.dueto?.ls, { timeout: 15000 }).catch(() 
 await wait(1500);
 await tourDaTela("You & Me");
 const porc = await texto("#porcentos"), av = await texto("#avatares");
-check(/EU \d+%/.test(porc) && /NÓS \d+%/.test(porc) && /VOCÊ \d+%/.test(porc) && av.includes("EU") && av.includes("VOCÊ"), `You & Me: já vem dividida ("${porc.replace(/\s+/g, " ")}"), com as fotos de EU e VOCÊ`);
+check(/(^|\s)ME \d+%/.test(porc) && /ME & YOU \d+%/.test(porc) && /(^|[^&] )YOU \d+%/.test(porc) && av.includes("ME") && av.includes("YOU"), `You & Me: já vem dividida ("${porc.replace(/\s+/g, " ")}"), com as fotos de ME e YOU`);
 const euAntes = await page.$$eval("#lado-voiceparts [data-mover]", (bs) => bs.map((b) => b.dataset.mover).join());
 await page.tap("#inverter"); await wait(400);
 const voceDepois = await page.$$eval("#lado-you [data-mover]", (bs) => bs.map((b) => b.dataset.mover).join());
-check(euAntes === voceDepois && !(await page.$eval("#fazer", (b) => b.disabled)), "You & Me: \"Trocar EU e VOCÊ\" troca os lados, e dá pra pedir o vídeo");
+check(euAntes === voceDepois && !(await page.$eval("#fazer", (b) => b.disabled)), "You & Me: \"Trocar ME e YOU\" troca os lados, e dá pra pedir o vídeo");
 await foto(page, "you-and-me");
 await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.tap("#voltar")]);
 await wait(1500);

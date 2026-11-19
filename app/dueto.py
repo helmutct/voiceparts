@@ -199,11 +199,49 @@ def ganho(n: int, sr: int, parts, fade: float = FADE_S) -> np.ndarray:
     return g
 
 
+# 19/11/2026: as fotos que ela escolheu para ME e YOU (valem em todos os You & Me; o preparador as traz da nuvem antes do
+# render e apaga a daqui quando ela volta à padrão). Sem elas, a foto do membro de cada lado
+FOTOS_DUETO = {"voiceparts": config.ROOT / "data" / "dueto" / "me.jpg", "you": config.ROOT / "data" / "dueto" / "you.jpg"}
+
+
+def fotos_do_dueto(pub: Path) -> dict[str, str]:
+    """copia as fotos escolhidas para a pasta do render (dueto-me.jpg, dueto-you.jpg) e diz quais valem"""
+    import shutil
+
+    out = {}
+    for lado, f in FOTOS_DUETO.items():
+        dst = pub / f"dueto-{'me' if lado == VOICEPARTS else 'you'}.jpg"
+        if f.exists():
+            shutil.copy(f, dst)
+            out[lado] = dst.name
+        elif dst.exists():
+            dst.unlink()
+    return out
+
+
 def props(folder: Path, voiceparts: str, you: str, ls: dict[str, str]) -> dict:
     from . import tema
 
-    return {"folder": f"musicas/{folder.name}", "audio": "instrumental", "tema": tema.current(),
-            "dueto": {"voiceparts": voiceparts, "you": you, "lados": ls}}
+    d = {"voiceparts": voiceparts, "you": you, "lados": ls}
+    fotos = fotos_do_dueto(config.VIDEO / "public" / "musicas" / folder.name)
+    if fotos:
+        d["fotos"] = fotos
+    return {"folder": f"musicas/{folder.name}", "audio": "instrumental", "tema": tema.current(), "dueto": d}
+
+
+def com_voz(folder: Path, video: Path) -> Path | None:
+    """19/11/2026: a voz guia do You & Me: o mesmo vídeo com o áudio guia (o do video-comvoz.mp4) no lugar do instrumental,
+    sem render de novo (o vídeo é copiado; segundos). video-comvoz-dueto-<voiceparts>_<you>.mp4: o nome não começa com
+    "video-dueto-", para a lista dos You & Me prontos não o confundir com uma dupla"""
+    import subprocess
+
+    guia = config.VIDEO / "public" / "musicas" / folder.name / "guia.m4a"
+    if not guia.exists():
+        return None
+    out = video.with_name(video.name.replace("video-dueto-", "video-comvoz-dueto-", 1))
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-i", str(guia), "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest",
+                    "-movflags", "+faststart", str(out)], check=True, capture_output=True)
+    return out
 
 
 def render(folder: Path, voiceparts: str, you: str, ls: dict[str, str]) -> Path:
@@ -216,6 +254,7 @@ def render(folder: Path, voiceparts: str, you: str, ls: dict[str, str]) -> Path:
     subprocess.run(["npx", "remotion", "render", "src/index.ts", "KaraokeCelular", str(out), "--codec=h264", "--hardware-acceleration=if-possible",
                     "--color-space=bt709", f"--props={p}"], cwd=config.VIDEO, check=True, capture_output=True, shell=True)   # o npx é um .cmd
     out.with_suffix(".json").write_text(json.dumps({"voiceparts": voiceparts, "you": you, "lados": ls}, ensure_ascii=False), encoding="utf-8")
+    com_voz(folder, out)
     return out
 
 

@@ -4,20 +4,22 @@
 // 18/11/2026: as pessoas são EU (as partes de quem grava) e VOCÊ (as da dupla), e as duas juntas são NÓS: num grupo de
 // cinco dividido em dois, o nome de um membro não diz a ninguém quando é a sua vez. A foto de cada lado é a do membro
 // recomendado daquele lado (o pedido traz qual), sem o nome dele. Por dentro, os lados continuam "voiceparts" e "you".
+// 19/11/2026 (o vídeo branco): ME, YOU e ME & YOU, com os nomes fixos "Minji" (ME) e "Y/N" (YOU) junto da foto. A foto de
+// cada lado pode ser a que ela escolheu (fotos.voiceparts / fotos.you: vale em todos os You & Me); senão, a do membro.
 import type { Membro } from "./Escalacao";
 import type { Song } from "./Karaoke";
-import type { Tema } from "./temas";
+import { BRANCO, type Tema } from "./temas";
 import { palavras } from "./divisao";
 import { SUA_VEZ_S, adlibs, partesDe, showTime, type Line } from "./timing";
 
-export type Dueto = { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you"> };
+export type Dueto = { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you">; fotos?: { voiceparts?: string; you?: string } };
 export const LADOS = ["voiceparts", "you"] as const;
 export const JUNTAS = "all";
 const IDS = { voiceparts: ["voiceparts"], you: ["you"], juntas: [JUNTAS] } as const;
 
 export function virar(song: Song, d: Dueto, T: Tema): Song {
   const m = (id: string) => song.members?.find((x) => x.id === id);
-  const pessoa = (lado: "voiceparts" | "you", id: string, nome: string, cor: string): Membro => ({ id: lado, name: nome, color: cor, photo: m(id)?.photo });
+  const pessoa = (lado: "voiceparts" | "you", id: string, nome: string, cor: string): Membro => ({ id: lado, name: nome, color: cor, photo: d.fotos?.[lado] ?? m(id)?.photo });
   // cada palavra com o lado dela. A frase com troca no meio (uma canta, a outra entra no fim) fica com os dois lados,
   // como no karaokê de sempre; NÓS quando cantam as mesmas palavras (ou num pedacinho curto no meio da outra)
   const pl = palavras(song, d.lados);
@@ -30,7 +32,8 @@ export function virar(song: Song, d: Dueto, T: Tema): Song {
     const u = [...new Set(principal.length ? principal : ws.flat())], sem = u.filter((x) => x !== JUNTAS);
     return { ...l, wordSingers: ws, singers: sem.length ? sem : u };
   });
-  return { ...song, lines, members: [pessoa("voiceparts", d.voiceparts, "EU", T.cheio), pessoa("you", d.you, "VOCÊ", T.par)] };
+  void T;
+  return { ...song, lines, members: [pessoa("voiceparts", d.voiceparts, "ME", BRANCO.me), pessoa("you", d.you, "YOU", BRANCO.you)] };
 }
 
 // de que lado da tela a frase fica (como o "duet view" do Apple Music Sing): EU à esquerda, VOCÊ à direita, NÓS no meio

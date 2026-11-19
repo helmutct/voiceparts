@@ -68,9 +68,9 @@ let t = await tela();
 const rec = todas._padrao[bias];
 const recEu = Object.keys(rec.lados).filter((m) => rec.lados[m] === "voiceparts").sort();
 const p0 = pcDe(rec.lados);
-check(JSON.stringify(t.eu) === JSON.stringify(recEu) && JSON.stringify(t.pc) === JSON.stringify(p0.pc) && t.rotulos.join(" ") === "EU NÓS VOCÊ" && !t.equilibrar,
-  `abre com a divisão recomendada${bias ? ` (bias ${bias} do lado dela)` : ""}: EU ${t.eu.join(", ")}; ${t.pc.join("% / ")}% (o computador: ${p0.pc.join("% / ")}%)`);
-check(t.avatares.includes("EU") && t.avatares.includes("VOCÊ") && !song.members.some((m) => t.avatares.toUpperCase().includes(m.name.toUpperCase())), `as fotos de cada lado com EU e VOCÊ, sem nome de membro ("${t.avatares}")`);
+check(JSON.stringify(t.eu) === JSON.stringify(recEu) && JSON.stringify(t.pc) === JSON.stringify(p0.pc) && t.rotulos.join(" ") === "ME ME & YOU YOU" && !t.equilibrar,
+  `abre com a divisão recomendada${bias ? ` (bias ${bias} do lado dela)` : ""}: ME ${t.eu.join(", ")}; ${t.pc.join("% / ")}% (o computador: ${p0.pc.join("% / ")}%)`);
+check(t.avatares.includes("ME") && t.avatares.includes("YOU") && !song.members.some((m) => t.avatares.toUpperCase().includes(m.name.toUpperCase())), `as fotos de cada lado com ME e YOU, sem nome de membro ("${t.avatares}")`);
 // 2. um membro do lado de VOCÊ vem para o lado dela
 const mover = t.voce.length > 1 ? t.voce[0] : null;
 if (mover) {
@@ -80,7 +80,9 @@ if (mover) {
   check(t.eu.includes(mover) && JSON.stringify(t.pc) === JSON.stringify(p1.pc) && t.equilibrar,
     `tocando em ${mover}, ele vai pro lado dela: ${t.pc.join("% / ")}% (o computador: ${p1.pc.join("% / ")}%)`);
   // 3. o pedido leva as fotos e a divisão
-  await tocar("#fazer"); await wait(800);
+  // (19/11/2026: o "Fazer o vídeo" passa pelas fotos do ME e do YOU, e o pedido sai de lá)
+  await tocar("#fazer");
+  await page.waitForSelector("#continuar", { visible: true, timeout: 20000 }).catch(() => {}); await wait(600); await page.tap("#continuar").catch(() => {}); await wait(800);
   const ped = pedidos.at(-1);
   check(ped && ped.voiceparts === p1.fotos.voiceparts && ped.you === p1.fotos.you && JSON.stringify([...ped.comVoiceparts].sort()) === JSON.stringify([...p1.com].sort()),
     `o pedido leva as fotos de cada lado e a divisão (${JSON.stringify(ped)})`);
@@ -95,12 +97,12 @@ await abrir();
 t = await tela();
 if (t.voce.length === 1) {
   await tocar(`#lado-you [data-mover="${t.voce[0]}"]`); await wait(400);
-  check((await tela()).voce.length === 1, "o último membro do lado de VOCÊ não sai dele");
+  check((await tela()).voce.length === 1, "o último membro do lado de YOU não sai dele");
 }
 const antesInv = await tela();
 await tocar("#inverter"); await wait(400);
 const inv = await tela();
-check(JSON.stringify(inv.eu) === JSON.stringify(antesInv.voce) && JSON.stringify(inv.voce) === JSON.stringify(antesInv.eu), `"Trocar EU e VOCÊ" inverte a divisão (EU agora: ${inv.eu.join(", ")})`);
+check(JSON.stringify(inv.eu) === JSON.stringify(antesInv.voce) && JSON.stringify(inv.voce) === JSON.stringify(antesInv.eu), `"Trocar ME e YOU" inverte a divisão (ME agora: ${inv.eu.join(", ")})`);
 // 4. a divisão de um vídeo pronto: "Cantar"; mudando, "Fazer de novo"
 const prontos = (await (await fetch(`${BASE}/api/musicas`, cookie)).json()).musicas.find((m) => m.slug === SLUG)?.duetos_prontos ?? [];
 for (const d of prontos) {

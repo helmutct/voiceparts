@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 const PUB = join(import.meta.dirname, "..", "..", "cloud", "public");
 // as telas dela (as do papai e as de teste ficam de fora), o aviso do celular e as peças comuns
-const ARQS = ["index.html", "video.html", "dueto.html", "ajustar.html", "ajustes.html", "grupo.html", "gravar.html", "sw.js", "ui.js", "salvar.js"];
+const ARQS = ["index.html", "video.html", "dueto.html", "ajustar.html", "ajustes.html", "grupo.html", "gravar.html", "fotos.html", "fotos-demo.js", "sw.js", "ui.js", "salvar.js"];
 // [proibido, o nome certo]
 const PROIBIDOS = [
   [/Seja um membro/i, "Ser um membro"],
@@ -40,8 +40,9 @@ const PROIBIDOS = [
   [/Tema dos vídeos|Escolher o tema/i, "(o tema saiu da tela: os vídeos ficam no Clássico)"],
   [/Com a câmera|Enviar um vídeo/i, "Gravar (só a voz: o rosto dela não vai nos vídeos)"],
   [/Gravar meu cover/i, "Gravar"],
-  // 18/11/2026: no You & Me, as pessoas são EU e VOCÊ (e NÓS); o nome de um membro não diz a ninguém quando é a vez
-  [/\bYOU\b(?! &)|VOICEPARTS \(|\bJUNTAS\b|Outra dupla|Quem você vai ser/, "EU, VOCÊ e NÓS (You & Me)"],
+  // 18/11/2026: no You & Me, o nome de um membro não diz a ninguém quando é a vez. 19/11/2026 (o vídeo branco): as
+  // pessoas são ME e YOU, e as duas juntas ME & YOU (os nomes de antes, EU, VOCÊ e NÓS, saíram)
+  [/(?<!\p{L})(EU|VOCÊ|NÓS)(?!\p{L})|VOICEPARTS \(|\bJUNTAS\b|Outra dupla|Quem você vai ser/u, "ME, YOU e ME & YOU (You & Me)"],
 ];
 // o que aparece para ela. Textos entre aspas que são só códigos de estado (comparados no código, nunca mostrados) não contam
 const CODIGOS = new Set(['"quase pronta"', "'quase pronta'"]);

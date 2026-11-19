@@ -17,6 +17,7 @@ from pathlib import Path
 import requests
 
 from . import config, grupo, history, limpeza, lrclib_diario, motivo, tema, ytdlp
+from . import escolhas
 from .holdout import python_exe, run_isolated
 from .song import load as load_song
 
@@ -28,7 +29,9 @@ FILES = ("song.json", "video-karaoke.mp4", "video-comvoz.mp4")
 EXTRA = {"fundo.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "fundo.jpg",
          "original.m4a": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "original.m4a",
          # 18/11/2026: a capa quadrada, o palco das músicas sem membros na prévia dos ajustes
-         "capa.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "capa.jpg"}
+         "capa.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "capa.jpg",
+         # 19/11/2026: a capa do álbum à parte (a capa.jpg pode ser a que ela escolheu): o "Voltar à padrão" das fotos
+         "capa-padrao.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "capa-padrao.jpg"}
 # o plano grátis aceita até 100 MB por envio; acima disso, upload em partes (ainda não feito)
 MAX_BYTES = 95 * 1024 * 1024
 SIGNAL_S = 30
@@ -98,20 +101,56 @@ def send_group(group: str) -> bool:
     if not profile:
         return False
     slug = grupo.slug(group)
-    r = requests.head(f"{BASE}/files/grupos/{slug}.json", timeout=60, cookies={"aos": os.environ["APP_ACCESS_KEY"]}, headers={"User-Agent": config.USER_AGENT})
-    if r.status_code == 200:
+    if tem_na_nuvem(f"grupos/{slug}.json"):
         return False
     for m in profile["members"]:
-        if m.get("photo") and (grupo.folder() / m["photo"]).exists():
-            with open(grupo.folder() / m["photo"], "rb") as fh:
-                _put(f"grupos/{m['photo']}", fh)
+        for foto in (m.get("photo"), m.get("photo_padrao")):   # (e a do app, se ela trocou: o "Voltar à padrão")
+            if foto and (grupo.folder() / foto).exists():
+                with open(grupo.folder() / foto, "rb") as fh:
+                    _put(f"grupos/{foto}", fh)
     _put(f"grupos/{slug}.json", json.dumps(profile, ensure_ascii=False).encode("utf-8"))
     return True
 
 
+def tem_na_nuvem(path: str) -> bool:
+    r = requests.head(f"{BASE}/files/{path}", timeout=60, cookies={"aos": os.environ["APP_ACCESS_KEY"]}, headers={"User-Agent": config.USER_AGENT})
+    return r.status_code == 200
+
+
+def _guardar_padrao(m: dict, pasta: Path) -> None:
+    """19/11/2026: a primeira troca guarda a foto do app (<id>-padrao.png), para o "Voltar à padrão" """
+    if "photo_padrao" in m:
+        return
+    atual = grupo.folder() / m["photo"] if m.get("photo") else None
+    if atual and atual.exists():
+        padrao = pasta / f"{m['id']}-padrao.png"
+        padrao.write_bytes(atual.read_bytes())
+        m["photo_padrao"], m["photo_padrao_fonte"] = f"{pasta.name}/{padrao.name}", m.get("photo_fonte")
+    else:
+        m["photo_padrao"] = ""
+
+
+def _voltar_padrao(m: dict, pasta: Path) -> None:
+    """ela voltou à padrão: a foto do app volta a ser a do membro (ou nenhuma, se o app não tinha)"""
+    padrao = m.pop("photo_padrao")
+    fonte = m.pop("photo_padrao_fonte", None)
+    foto = pasta / f"{m['id']}.png"
+    if padrao and (grupo.folder() / padrao).exists():
+        os.replace(grupo.folder() / padrao, foto)
+        m["photo"] = f"{pasta.name}/{foto.name}"
+        if fonte:
+            m["photo_fonte"] = fonte
+        else:
+            m.pop("photo_fonte", None)
+    else:
+        foto.unlink(missing_ok=True)
+        m.pop("photo", None); m.pop("photo_fonte", None)
+
+
 def bring_groups() -> list[str]:
     """3.10: o que mudou na tela do grupo (cor, bias, foto nova) vem para o perfil do PC e vale no próximo vídeo. A foto
-    nova é recortada aqui (redonda, no rosto), volta para a nuvem e vira a foto do membro"""
+    nova é recortada aqui (no rosto, fotos.recorte), volta para a nuvem e vira a foto do membro. 19/11/2026: a do app
+    fica guardada (photo_padrao) e volta quando ela toca em "Voltar à padrão" (voltou_padrao na nuvem)"""
     from io import BytesIO
 
     from PIL import Image
@@ -127,19 +166,28 @@ def bring_groups() -> list[str]:
         if not local or local.get("editado") == g["editado"]:
             continue
         by_id = {m["id"]: m for m in cloud["members"]}
+        pasta = grupo.folder() / g["slug"]
         for m in local["members"]:
             c = by_id.get(m["id"])
             if not c:
                 continue
             m["color"] = c["color"]
             if c.get("foto_nova"):
-                foto, _ = fotos.round_crop(Image.open(BytesIO(_get_file(c["foto_nova"]).content)))
-                pasta = grupo.folder() / g["slug"]; pasta.mkdir(parents=True, exist_ok=True)
-                foto.save(pasta / f"{m['id']}.png")
-                m["photo"], m["photo_fonte"] = f"{g['slug']}/{m['id']}.png", "escolhida no app"
-                with open(pasta / f"{m['id']}.png", "rb") as fh:
-                    _put(f"grupos/{m['photo']}", fh)
-                _post(f"/api/pc/grupos/{g['slug']}/membros/{m['id']}/foto-pronta", {"foto_nova": c["foto_nova"], "photo": m["photo"]})
+                foto, _ = fotos.recorte(Image.open(BytesIO(_get_file(c["foto_nova"]).content)))
+                pasta.mkdir(parents=True, exist_ok=True)
+                buf = BytesIO(); foto.save(buf, "PNG", optimize=True)
+                # o recorte vai à parte: só vira a foto se ela não trocou de novo (nem voltou à padrão) enquanto isso
+                recorte, photo = f"grupos/{g['slug']}/{m['id']}-recorte.png", f"{g['slug']}/{m['id']}.png"
+                _put(recorte, buf.getvalue())
+                r = _post(f"/api/pc/grupos/{g['slug']}/membros/{m['id']}/foto-pronta", {"foto_nova": c["foto_nova"], "recorte": recorte, "photo": photo})
+                if "valeu" not in r:   # (a nuvem de antes não sabe do recorte à parte: a foto vai no lugar dela)
+                    _put(f"grupos/{photo}", buf.getvalue())
+                if r.get("valeu", True):
+                    _guardar_padrao(m, pasta)
+                    fotos.salvar(foto, pasta / f"{m['id']}.png")
+                    m["photo"], m["photo_fonte"] = photo, "escolhida no app"
+            elif c.get("voltou_padrao") and "photo_padrao" in m:
+                _voltar_padrao(m, pasta)
         if cloud.get("bias"):
             local["bias"] = cloud["bias"]
         else:
@@ -300,6 +348,7 @@ def make_duet(p: dict) -> tuple[str, str | None]:
     if not (folder / "song.json").exists() or not (config.VIDEO / "public" / "musicas" / slug / "instrumental.m4a").exists():
         return "erro", "a música não está pronta neste computador"
     _stage(p, "vídeo")
+    escolhas_do_dueto(p)
     exe, flags = python_exe()
     r = subprocess.run([exe, "-m", "app.dueto", str(folder), voiceparts, you, *com, "--video"], capture_output=True, text=True, encoding="utf-8",
                        errors="replace", creationflags=flags, cwd=config.ROOT)
@@ -314,10 +363,77 @@ def make_duet(p: dict) -> tuple[str, str | None]:
         _put(f"musicas/{slug}/{video.name}", fh)
     if _size_online(f"musicas/{slug}/{video.name}") != video.stat().st_size:
         return "erro", "o vídeo do dueto não chegou inteiro"
+    # 19/11/2026: a voz guia do You & Me (o mesmo vídeo com o áudio guia; app/dueto.py), antes de avisar que ficou pronto
+    guia = folder / f"video-comvoz-dueto-{voiceparts}_{you}.mp4"
+    if guia.exists():
+        with open(guia, "rb") as fh:
+            _put(f"musicas/{slug}/{guia.name}", fh)
     return "pronta", None
 
 
+def _fotos_lidas(p: dict) -> None:
+    """19/11/2026: a nuvem fica sabendo que as escolhas dela já foram lidas para este vídeo (a tela das fotos diz que
+    uma troca agora vale no próximo vídeo)"""
+    try:
+        _post(f"/api/pc/pedido/{p['id']}/fotos", {"lidas": True})
+    except requests.RequestException:
+        pass   # é só informação
+
+
+def _linha_do_pipeline(p: dict, line: str) -> None:
+    if line.startswith("ETAPA "):
+        _stage(p, line[6:].strip())
+    elif line.startswith(escolhas.LIDAS):
+        _fotos_lidas(p)
+
+
+def escolhas_do_dueto(p: dict) -> dict:
+    """You & Me, logo antes do render: as fotos dos membros, e a do ME e a do YOU que ela escolheu. Nunca para o vídeo"""
+    out = {}
+    for nome, f in (("grupos", bring_groups), ("dueto", escolhas.do_dueto)):
+        try:
+            out[nome] = f()
+        except Exception as e:
+            print(f"escolhas ({nome}) não vieram: {type(e).__name__}: {e}", flush=True)
+    _fotos_lidas(p)
+    return out
+
+
+# ---------- 19/11/2026: a pré-análise, à parte da música ----------
+# As fotos do vídeo dá para escolher em ~1 min, sem esperar a música (8–66 min medidos; o vídeo é a última parte): uma
+# linha à parte, num fio só dela, também para os pedidos que esperam a vez. Um pedido que não deu (site fora do ar)
+# tenta de novo depois de PRE_DE_NOVO_S
+PRE_S = 20
+PRE_DE_NOVO_S = 10 * 60
+PRE_TENTAR = {}
+
+
+def pre_analises(stop: threading.Event) -> None:
+    from . import pre_analise
+    while not stop.is_set():
+        try:
+            pedidos = requests.get(f"{BASE}/api/pc/pre-analise", headers=_headers(), timeout=60)
+            pedidos = pedidos.json().get("pedidos", []) if pedidos.status_code == 200 else []
+            for p in pedidos:
+                if time.time() < PRE_TENTAR.get(p["id"], 0) or stop.is_set():
+                    continue
+                t = time.time()
+                try:
+                    achou = pre_analise.analisar(p)
+                except Exception as e:   # (iTunes ou o site de letras fora do ar: de novo daqui a pouco)
+                    PRE_TENTAR[p["id"]] = time.time() + PRE_DE_NOVO_S
+                    print(f"pré-análise {p['id']} ({p['artista']} — {p['titulo']}): {type(e).__name__}: {e}"[:300], flush=True)
+                    continue
+                _post(f"/api/pc/pedido/{p['id']}/fotos", achou)
+                print(f"pré-análise {p['id']} ({p['artista']} — {p['titulo']}): {achou} em {time.time() - t:.0f} s", flush=True)
+        except requests.RequestException as e:
+            print(f"pré-análise: nuvem fora de alcance ({type(e).__name__})", flush=True)
+        stop.wait(PRE_S)
+
+
 def prepare(p: dict) -> tuple[str, str | None]:
+    # 19/11/2026: o pipeline lê as escolhas dela (fotos, capa) perto do vídeo só quando é um pedido dela
+    os.environ["VP_ESCOLHAS"] = "1"
     if str(p.get("tipo") or "").startswith("dueto:") and p.get("slug"):
         # o sinal continua durante o render (antes, no "Ser um membro", o PC aparecia desligado depois de 2 min)
         stop = threading.Event()
@@ -356,7 +472,7 @@ def prepare(p: dict) -> tuple[str, str | None]:
             return "esperando", str(e)
     try:
         rep = run_isolated(f"{p['artista']} {p['titulo']}", p["itunes_id"], video=True,
-                           on_line=lambda line: line.startswith("ETAPA ") and _stage(p, line[6:].strip()), **extra)
+                           on_line=lambda line: _linha_do_pipeline(p, line), **extra)
     finally:
         stop.set()
         _awake(False)
@@ -541,6 +657,7 @@ def loop(stop: threading.Event) -> None:
     # o PC acabou de ligar: o que ficou pela metade volta para a fila na hora (2.4)
     print(f"retomados: {_post('/api/pc/retomar').get('retomados', 0)}", flush=True)
     print(ytdlp.daily(force=True), flush=True)   # 2.14: a cada início, e depois uma vez por dia, entre músicas
+    threading.Thread(target=pre_analises, args=(stop,), daemon=True).start()   # 19/11/2026: as fotos, à parte
     while not stop.is_set():
         try:
             if text := ytdlp.daily():

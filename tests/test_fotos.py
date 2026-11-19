@@ -1,6 +1,4 @@
-"""3.4: fotos dos membros: achar a página e o arquivo certos, e o recorte redondo."""
-from PIL import Image
-
+"""3.4: fotos dos membros: achar a página e o arquivo certos (o recorte quadrado: test_escolhas.py)."""
 from app import fotos
 
 
@@ -25,10 +23,3 @@ def test_commons_so_foto_do_membro_sozinho(monkeypatch):
     monkeypatch.setattr(fotos, "_query", query)
     got = fotos.commons("Sieun", "STAYC", ["Sumin", "Isa", "Seeun", "Yoon", "J"])
     assert [g["fonte"] for g in got] == ["File:20220804 STAYC Sieun.png (Wikimedia Commons)", "File:SIEUN (STAYC) 220430.jpg (Wikimedia Commons)"]
-
-
-def test_recorte_redondo_sem_rosto_usa_o_centro_de_cima():
-    img = Image.new("RGB", (600, 900), (200, 180, 160))
-    out, rosto = fotos.round_crop(img)
-    assert out.size == (fotos.SIZE, fotos.SIZE) and out.mode == "RGBA" and not rosto
-    assert out.getpixel((0, 0))[3] == 0 and out.getpixel((fotos.SIZE // 2, fotos.SIZE // 2))[3] == 255   # círculo

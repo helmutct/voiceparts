@@ -1,26 +1,39 @@
 """Fotos dos membros (3.4): a foto de cada membro vem da página dele na Wikipédia em inglês (pela API do MediaWiki; as
-fotos são do Wikimedia Commons, com licença livre, e o arquivo de origem fica no perfil), recortada redonda e centrada
-no rosto, e vai para o perfil do grupo. O Kpop Wiki, previsto antes, recusa o download das imagens a robôs (403), e
-isso não se contorna. Membro que já tem foto não é buscado de novo (a foto trocada por ela, na 3.10, fica). Um pedido
-por vez, com pausa, como pede a etiqueta do MediaWiki.
+fotos são do Wikimedia Commons, com licença livre, e o arquivo de origem fica no perfil), recortada no rosto, e vai para
+o perfil do grupo. O Kpop Wiki, previsto antes, recusa o download das imagens a robôs (403), e isso não se contorna.
+Membro que já tem foto não é buscado de novo (a foto trocada por ela, na 3.10, fica). Um pedido por vez, com pausa,
+como pede a etiqueta do MediaWiki.
+
+19/11/2026 (o vídeo branco): as fotos ficam lado a lado numa faixa no alto do vídeo, em colunas de larguras diferentes
+(quem canta se alarga), com `object-fit: cover`. Por isso a foto é um quadrado de 720 px, sem círculo e sem
+transparência, com o rosto ocupando ~32% do lado e um pouco acima do meio (o centro do rosto a ~42% do alto): numa
+coluna estreita ou larga, o rosto continua na foto. A tela do app que quer a foto redonda arredonda com CSS.
 
 uso: uv run python -m app.fotos "<grupo>"
+     uv run python -m app.fotos --refazer-todas [--sem-enviar]   (as fotos de todos os perfis, de novo, no formato novo)
 """
 import io
+import json
+import os
 import re
 import sys
 import time
 
 import requests
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageOps
 
 from . import config, grupo, net
 
 API = "https://en.wikipedia.org/w/api.php"
 COMMONS = "https://commons.wikimedia.org/w/api.php"
-THUMB = 1200   # a miniatura do servidor basta para um recorte de 512 px
-SIZE = 512
+THUMB = 1200   # a miniatura do servidor basta para um recorte de 720 px
+SIZE = 720
+# o rosto ocupa ROSTO do lado do quadrado, com o centro a ROSTO_Y do alto
+ROSTO = 0.32
+ROSTO_Y = 0.42
 PAUSA_S = 1.0
+# a largura pedida ao Commons quando a foto é buscada de novo pelo arquivo de origem
+REFAZER_LARGURA = 1000
 
 
 def _query(api: str = API, **params) -> dict:
@@ -86,23 +99,40 @@ def face_box(img: Image.Image) -> tuple[int, int, int] | None:
     return round((x + w / 2) / scale), round((y + h / 2) / scale), round(max(w, h) / scale)
 
 
-def round_crop(img: Image.Image) -> tuple[Image.Image, bool]:
-    """recorte quadrado com o rosto no centro (o rosto ocupa ~45% do lado), em círculo com fundo transparente; sem
-    rosto achado, o terço de cima no centro (fotos oficiais são retratos). Devolve (imagem, achou o rosto)"""
-    img = ImageOps.exif_transpose(img).convert("RGB")
+def recorte(img: Image.Image) -> tuple[Image.Image, bool]:
+    """o quadrado de SIZE px com o rosto em ROSTO do lado, o centro dele a ROSTO_Y do alto (sem círculo, sem
+    transparência: o vídeo põe a foto em colunas de larguras diferentes). Sem rosto achado, o quadrado de cima no
+    centro (fotos oficiais são retratos). Devolve (imagem RGB, achou o rosto)"""
+    img = ImageOps.exif_transpose(img)
+    if img.mode in ("RGBA", "LA", "P", "PA"):
+        # uma foto com transparência (um PNG recortado) fica sobre branco, o fundo do vídeo
+        img = img.convert("RGBA"); fundo = Image.new("RGBA", img.size, (255, 255, 255, 255)); fundo.alpha_composite(img); img = fundo
+    img = img.convert("RGB")
     f = face_box(img)
     if f:
         cx, cy, s = f
-        side = min(round(s / 0.45), img.width, img.height)
+        side = min(round(s / ROSTO), img.width, img.height)
+        left, top = cx - side // 2, round(cy - ROSTO_Y * side)
     else:
-        side = min(img.width, img.height); cx, cy = img.width // 2, side // 2
-    left = min(max(cx - side // 2, 0), img.width - side)
-    top = min(max(cy - side // 2, 0), img.height - side)
-    sq = img.crop((left, top, left + side, top + side)).resize((SIZE, SIZE), Image.LANCZOS)
-    mask = Image.new("L", (SIZE * 4, SIZE * 4), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, SIZE * 4 - 1, SIZE * 4 - 1), fill=255)
-    out = sq.convert("RGBA"); out.putalpha(mask.resize((SIZE, SIZE), Image.LANCZOS))
-    return out, bool(f)
+        side = min(img.width, img.height); left, top = (img.width - side) // 2, 0
+    left = min(max(left, 0), img.width - side)
+    top = min(max(top, 0), img.height - side)
+    return img.crop((left, top, left + side, top + side)).resize((SIZE, SIZE), Image.LANCZOS), bool(f)
+
+
+def do_circulo(img: Image.Image) -> Image.Image:
+    """a foto redonda de antes (fundo transparente): o quadrado inscrito no círculo, em SIZE px. Uma foto que já é
+    quadrada (sem os cantos transparentes) fica como está"""
+    img = img.convert("RGBA")
+    if img.getpixel((0, 0))[3] > 0:
+        return img.convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
+    w = img.width; lado = w / 2 ** 0.5; m = (w - lado) / 2
+    return img.crop((round(m), round(m), round(m + lado), round(m + lado))).convert("RGB").resize((SIZE, SIZE), Image.LANCZOS)
+
+
+def salvar(foto: Image.Image, path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    foto.save(path, optimize=True)
 
 
 def fetch(group: str) -> dict:
@@ -121,13 +151,12 @@ def fetch(group: str) -> dict:
             time.sleep(PAUSA_S)
             r = requests.get(c["url"], headers={"User-Agent": config.USER_AGENT}, timeout=60)
             r.raise_for_status()
-            foto, rosto = round_crop(Image.open(io.BytesIO(r.content)))
+            foto, rosto = recorte(Image.open(io.BytesIO(r.content)))
             if rosto:   # foto sem rosto achado (de costas, de longe, um autógrafo) não serve
                 done = (foto, c["fonte"]); break
         if not done:
             out[m["id"]] = "sem foto com rosto na Wikipédia nem no Commons"; continue
-        pasta.mkdir(parents=True, exist_ok=True)
-        done[0].save(pasta / f"{m['id']}.png")
+        salvar(done[0], pasta / f"{m['id']}.png")
         m["photo"] = f"{grupo.slug(group)}/{m['id']}.png"
         m["photo_fonte"] = done[1]
         out[m["id"]] = f"ok ({done[1]})"
@@ -135,8 +164,84 @@ def fetch(group: str) -> dict:
     return out
 
 
+# ---------- 19/11/2026: as fotos de antes (redondas, 512 px) refeitas no formato novo ----------
+
+def arquivo_da_fonte(fonte: str | None) -> str | None:
+    """o arquivo de origem guardado no perfil: "Gaeul (singer) (Wikipédia), File:Gaeul.png" → "File:Gaeul.png";
+    "File:SIEUN (STAYC) 220430.jpg (Wikimedia Commons)" → "File:SIEUN (STAYC) 220430.jpg"; foto dela (sem arquivo): None"""
+    m = re.search(r"File:(.+?\.(?:jpe?g|png|webp|tiff?|gif))(?=\s*(?:\(Wikimedia Commons\))?\s*$)", fonte or "", re.I)
+    return f"File:{m.group(1)}" if m else None
+
+
+def baixar_da_fonte(arquivo: str) -> bytes:
+    """o arquivo de origem de novo, na largura REFAZER_LARGURA (pelo Commons; um arquivo que só existe na Wikipédia em
+    inglês, pela API dela)"""
+    for api in (COMMONS, API):
+        pages = _query(api, titles=arquivo, prop="imageinfo", iiprop="url", iiurlwidth=REFAZER_LARGURA).get("query", {}).get("pages", {})
+        info = next((p["imageinfo"][0] for p in pages.values() if p.get("imageinfo")), None)
+        if info:
+            time.sleep(PAUSA_S)
+            r = requests.get(info.get("thumburl") or info["url"], headers={"User-Agent": config.USER_AGENT}, timeout=60)
+            r.raise_for_status()
+            return r.content
+    raise FileNotFoundError(f"{arquivo} não está no Commons nem na Wikipédia")
+
+
+def refazer_foto(path, fonte: str | None) -> str:
+    """refaz uma foto do perfil no formato novo: pelo arquivo de origem, ou (foto escolhida por ela, ou a origem
+    sumiu) pelo quadrado dentro do círculo da foto de antes. Devolve como foi ("fonte" ou "círculo")"""
+    arq = arquivo_da_fonte(fonte)
+    if arq:
+        try:
+            foto, rosto = recorte(Image.open(io.BytesIO(baixar_da_fonte(arq))))
+            if rosto:
+                salvar(foto, path)
+                return "fonte"
+        except (net.Unavailable, requests.RequestException, FileNotFoundError, OSError) as e:
+            print(f"  {path.name}: {arq} não veio ({type(e).__name__}: {str(e)[:80]}); fica o quadrado da foto de antes", flush=True)
+    salvar(do_circulo(Image.open(path)), path)
+    return "círculo"
+
+
+def refazer_todas(enviar: bool = True) -> dict:
+    """todas as fotos de todos os perfis no formato novo. Com `enviar`, a cópia da nuvem também (a nuvem guarda as fotos
+    em grupos/<caminho>, o mesmo do PC; só dos grupos que a nuvem já tem: os outros vão inteiros no primeiro envio)"""
+    conta = {"perfis": 0, "fotos": 0, "fonte": 0, "círculo": 0, "sem foto": 0, "falhas": 0, "enviadas": 0}
+    prep = None
+    if enviar:
+        from . import preparador as prep
+    for f in sorted(grupo.folder().glob("*.json")):
+        profile = json.loads(f.read_text(encoding="utf-8"))
+        conta["perfis"] += 1
+        na_nuvem = bool(prep) and prep.tem_na_nuvem(f"grupos/{grupo.slug(profile['group'])}.json")
+        for m in profile["members"]:
+            # a foto de agora e, se ela trocou, a do app (photo_padrao), guardada para o "Voltar à padrão"
+            fotos = [(m.get("photo"), m.get("photo_fonte"))] + ([(m["photo_padrao"], m.get("photo_padrao_fonte"))] if m.get("photo_padrao") else [])
+            for caminho, fonte in fotos:
+                if not caminho or not (grupo.folder() / caminho).exists():
+                    conta["sem foto"] += 1
+                    continue
+                try:
+                    como = refazer_foto(grupo.folder() / caminho, fonte)
+                except Exception as e:   # uma foto que não deu não para as outras
+                    conta["falhas"] += 1
+                    print(f"  {caminho}: {type(e).__name__}: {e}", flush=True)
+                    continue
+                conta["fotos"] += 1; conta[como] += 1
+                print(f"{profile['group']} {caminho}: {como}", flush=True)
+                if na_nuvem:
+                    with open(grupo.folder() / caminho, "rb") as fh:
+                        prep._put(f"grupos/{caminho}", fh)
+                    conta["enviadas"] += 1
+    return conta
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] == ["--refazer-todas"]:
+        enviar = "--sem-enviar" not in sys.argv and bool(os.environ.get("APP_UPLOAD_SECRET"))
+        print(json.dumps(refazer_todas(enviar=enviar), ensure_ascii=False))
+        return
     for k, v in fetch(sys.argv[1]).items():
         print(f"{k}: {v}")
 

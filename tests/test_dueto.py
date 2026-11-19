@@ -181,3 +181,39 @@ def test_a_divisao_recomendada():
     a2, _, ls2 = dueto.divisao_padrao(s)                       # sem bias: quem mais canta fica do lado dela
     assert a2 == "yujin" and ls2["yujin"] == "voiceparts"
     assert dueto.divisao_padrao(_song({"chanhyuk": 55, "suhyun": 43.5}), "suhyun")[:2] == ("suhyun", "chanhyuk")
+
+
+def test_voz_guia_do_dueto_e_o_mesmo_video_com_o_audio_guia(tmp_path, monkeypatch):
+    """19/11/2026: a voz guia do You & Me: o vídeo do dueto copiado (sem render de novo) com o áudio guia no lugar do
+    instrumental, com o mesmo tamanho; o nome não começa com "video-dueto-" (a lista dos prontos não o vê como dupla)"""
+    import subprocess
+
+    from app import config, media_check
+    pub = tmp_path / "video" / "public" / "musicas" / "x"
+    pub.mkdir(parents=True)
+    monkeypatch.setattr(config, "VIDEO", tmp_path / "video")
+    folder = tmp_path / "songs" / "x"
+    folder.mkdir(parents=True)
+    run = lambda *a: subprocess.run(["ffmpeg", "-v", "error", "-y", *a], check=True)
+    video = folder / "video-dueto-a_b.mp4"
+    run("-f", "lavfi", "-i", "color=c=red:s=64x64:d=3", "-f", "lavfi", "-i", "sine=f=220:d=3", "-c:v", "libx264", "-c:a", "aac", "-shortest", str(video))
+    run("-f", "lavfi", "-i", "sine=f=880:d=3", "-c:a", "aac", str(pub / "guia.m4a"))
+    out = dueto.com_voz(folder, video)
+    assert out == folder / "video-comvoz-dueto-a_b.mp4" and out.exists()
+    sondar = lambda f, s: subprocess.run(["ffprobe", "-v", "error", "-select_streams", s, "-show_entries", "stream=codec_name,duration", "-of", "csv=p=0", str(f)],
+                                         capture_output=True, text=True).stdout.strip()
+    assert sondar(out, "v") == sondar(video, "v")            # o vídeo copiado, igual
+    assert abs(float(sondar(out, "a").split(",")[1]) - 3) < 0.1
+    _, como = media_check.mp4_ok(out)
+    assert "índice no começo" in como                        # o celular toca antes de baixar tudo
+    # o áudio é o guia (880 Hz), não o do dueto (220 Hz)
+    pcm = media_check.pcm(out, 16000)
+    freq = np.argmax(np.abs(np.fft.rfft(pcm[:16000]))) * 16000 / len(pcm[:16000])
+    assert abs(freq - 880) < 20
+
+
+def test_sem_audio_guia_nao_faz_a_voz_guia(tmp_path, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "VIDEO", tmp_path / "video")
+    (tmp_path / "s").mkdir()
+    assert dueto.com_voz(tmp_path / "s", tmp_path / "s" / "video-dueto-a_b.mp4") is None

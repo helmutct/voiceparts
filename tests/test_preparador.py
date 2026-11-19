@@ -12,6 +12,17 @@ def sem_espera():
     preparador.WAIT["ate"] = 0.0
 
 
+ESCOLHAS_DO_DUETO, PRE_ANALISES = preparador.escolhas_do_dueto, preparador.pre_analises
+
+
+@pytest.fixture(autouse=True)
+def sem_nuvem_das_fotos(monkeypatch):
+    """as escolhas das fotos e a pré-análise falam com a nuvem: nos testes, só quando o teste pede"""
+    monkeypatch.setattr(preparador, "escolhas_do_dueto", lambda p: {})
+    monkeypatch.setattr(preparador, "pre_analises", lambda stop: None)
+    monkeypatch.setenv("VP_ESCOLHAS", "0")   # (prepare liga; volta ao fim do teste)
+
+
 def _folder(situacao="pronta", big=False):
     f = config.SONGS / "grupo-musica"
     f.mkdir(parents=True)

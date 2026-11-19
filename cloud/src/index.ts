@@ -164,20 +164,78 @@ const GRAVACAO_MAX = 95 * 1024 * 1024;
 // 3.10: o perfil de cada grupo, copiado pelo PC (grupos/<grupo>.json no R2, as fotos em grupos/<grupo>/<id>.png). A tela
 // do grupo troca a cor, a foto e a bias aqui; o PC traz a mudança e usa no próximo vídeo
 const FOTO_MAX = 15 * 1024 * 1024;
-type Perfil = { group: string; bias?: string; editado?: string; members: { id: string; name: string; color: string; photo?: string; foto_nova?: string }[] };
+// 19/11/2026: a foto que ela trocou guarda a do app em photo_padrao (o arquivo; "" quando o app não tinha foto), para o
+// "Voltar à padrão"; voltou_padrao diz ao PC que ela voltou (o PC volta a dele)
+type Perfil = { group: string; bias?: string; editado?: string; members: { id: string; name: string; color: string; photo?: string; foto_nova?: string;
+  photo_padrao?: string; voltou_padrao?: string }[] };
 async function perfil(env: Env, slug: string): Promise<Perfil | null> {
   const o = await env.FILES.get(`grupos/${slug}.json`);
   return o ? (await o.json()) as Perfil : null;
 }
 const gravarPerfil = (env: Env, slug: string, p: Perfil) =>
   env.FILES.put(`grupos/${slug}.json`, JSON.stringify(p), { httpMetadata: { contentType: "application/json" } });
+// uma cópia dentro do R2 (a foto do app guardada antes da troca, e de volta no "Voltar à padrão")
+async function copiar(env: Env, de: string, para: string): Promise<boolean> {
+  const o = await env.FILES.get(de);
+  if (!o) return false;
+  await env.FILES.put(para, o.body, { httpMetadata: o.httpMetadata });
+  return true;
+}
+
+// 19/11/2026: as fotos do vídeo que ela troca antes do vídeo sair. Uma foto mandada pelo celular: o formato e o tamanho
+// conferidos (as mesmas regras da foto de um membro); devolve o tipo, ou a resposta de erro
+const FOTO_TIPOS = /^image\/(jpeg|png|webp|heic|heif)$/;
+function fotoDoPedido(request: Request): { formato: string } | Response {
+  const formato = (request.headers.get("Content-Type") ?? "").split(";")[0].trim();
+  if (!FOTO_TIPOS.test(formato)) return bad("não é uma foto");
+  if (Number(request.headers.get("Content-Length") ?? 0) > FOTO_MAX) return Response.json({ erro: "grande demais" }, { status: 413 });
+  return { formato };
+}
+async function gravarFoto(env: Env, request: Request, chave: string, formato: string): Promise<boolean> {
+  const obj = await env.FILES.put(chave, request.body, { httpMetadata: { contentType: formato } });
+  if (!obj || obj.size === 0) { await env.FILES.delete(chave); return false; }
+  return true;
+}
+// You & Me: a foto do ME e a do YOU que ela escolheu (valem em todos os You & Me); sem escolha, a do membro
+const LADOS_DUETO = ["me", "you"] as const;
+async function fotosDoDueto(env: Env): Promise<Record<string, { chave: string; url: string; quando: string } | null>> {
+  const { results } = await env.DB.prepare("select chave, valor from config where chave in ('dueto_me', 'dueto_you')").all<{ chave: string; valor: string }>();
+  const out: Record<string, { chave: string; url: string; quando: string } | null> = { me: null, you: null };
+  for (const r of results) {
+    const lado = r.chave.slice(6), v = JSON.parse(r.valor) as { quando: string };
+    out[lado] = { chave: `dueto/${lado}.jpg`, url: `/files/dueto/${lado}.jpg?v=${encodeURIComponent(v.quando)}`, quando: v.quando };
+  }
+  return out;
+}
+// a capa de uma música sem membros: a que ela escolheu (musicas/<slug>/capa-nova.<ext>, só desta música) e a do app
+async function capaDaMusica(env: Env, slug: string) {
+  const nova = (await env.FILES.list({ prefix: `musicas/${slug}/capa-nova.` })).objects[0];
+  const padrao = (await env.FILES.head(`musicas/${slug}/capa-padrao.jpg`)) ? "capa-padrao.jpg" : (await env.FILES.head(`musicas/${slug}/capa.jpg`)) ? "capa.jpg" : null;
+  return {
+    nova: nova ? { chave: nova.key, url: `/files/${nova.key}?v=${nova.uploaded.getTime()}`, quando: nova.uploaded.toISOString() } : null,
+    padrao: padrao ? `/files/musicas/${slug}/${padrao}` : null,
+  };
+}
+// a música existe (na biblioteca, ou num pedido que o PC já reconheceu: a pré-análise dá o nome da pasta)
+async function musicaOuPedido(env: Env, slug: string): Promise<boolean> {
+  if (await env.DB.prepare("select 1 from musicas where slug = ?").bind(slug).first()) return true;
+  return !!(await env.DB.prepare("select 1 from pedidos where json_extract(fotos, '$.slug') = ? and estado in ('esperando', 'preparando', 'tentar depois')")
+    .bind(slug).first().catch(() => null));
+}
+// o artista principal de um crédito, como o PC (pipeline.primary_artist): "LE SSERAFIM & Nile Rodgers" → LE SSERAFIM
+export const artistaPrincipal = (credito: string) => credito.split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b)\s*/i)[0].trim();
+// o nome do perfil do grupo, igual ao do PC (grupo.slug)
+export const grupoSlug = (nome: string) => nome.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
 
 // You & Me: os vídeos de dueto de uma música (video-dueto-<voiceparts>_<you>.mp4)
 async function apagarDuetos(env: Env, slug: string): Promise<void> {
-  const l = await env.FILES.list({ prefix: `musicas/${slug}/video-dueto-` }).catch(() => null);
-  if (l?.objects.length) await env.FILES.delete(l.objects.map((o) => o.key));
+  // 19/11/2026: e a voz guia de cada um (video-comvoz-dueto-<voiceparts>_<you>.mp4)
+  for (const prefix of [`musicas/${slug}/video-dueto-`, `musicas/${slug}/video-comvoz-dueto-`]) {
+    const l = await env.FILES.list({ prefix }).catch(() => null);
+    if (l?.objects.length) await env.FILES.delete(l.objects.map((o) => o.key));
+  }
 }
-// o aviso do You & Me pronto e o link do vídeo (sem nome de membro: no You & Me, as pessoas são EU e VOCÊ)
+// o aviso do You & Me pronto e o link do vídeo (sem nome de membro: no You & Me, as pessoas são ME e YOU)
 async function avisoDueto(_env: Env, slug: string, titulo: string, tipo: string): Promise<{ titulo: string; corpo: string; url: string }> {
   const [, voiceparts, you] = tipo.split(":");
   return { titulo: `💞 O seu You & Me ficou pronto!`, corpo: `${titulo} · toca pra cantar a dois`,
@@ -274,6 +332,24 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     const m = p?.members.find((x) => x.id === fotoPronta[2]);
     if (!p || !m) return notFound();
     const b = await body(request);
+    // 19/11/2026: o recorte vem num arquivo à parte e só vira a foto do membro se a foto nova ainda é a mesma: ela
+    // pode ter escolhido outra, ou voltado à padrão, enquanto o PC recortava (antes, o PC gravava por cima da foto e
+    // um "Voltar à padrão" no meio ficava com a foto trocada). `valeu` diz ao PC se ele usa o recorte também
+    const recorte = text(b?.recorte, 200);
+    if (recorte) {
+      if (!recorte.startsWith(`grupos/${fotoPronta[1]}/`)) return bad("recorte fora do grupo");
+      const valeu = !!m.foto_nova && m.foto_nova === b?.foto_nova;
+      if (valeu) {
+        const foto = `${fotoPronta[1]}/${m.id}.png`;
+        await copiar(env, recorte, `grupos/${foto}`);
+        await env.FILES.delete(m.foto_nova!);
+        delete m.foto_nova;
+        m.photo = foto;
+        await gravarPerfil(env, fotoPronta[1], p);
+      }
+      await env.FILES.delete(recorte);
+      return Response.json({ ok: true, valeu });
+    }
     if (m.foto_nova && m.foto_nova === b?.foto_nova) {   // outra foto escolhida enquanto o PC recortava: essa fica para a próxima vez
       await env.FILES.delete(m.foto_nova);
       delete m.foto_nova;
@@ -281,6 +357,32 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     m.photo = text(b?.photo, 200) ?? m.photo;
     await gravarPerfil(env, fotoPronta[1], p);
     return Response.json({ ok: true });
+  }
+  // 19/11/2026: a pré-análise: os pedidos de música nova sem as fotos do vídeo ainda (o PC acha o grupo, as fotos, ou a
+  // capa, em ~1 min, à parte da música); e o que ele achou, ou que ele já leu as escolhas dela (perto do vídeo)
+  if (path === "/api/pc/pre-analise" && request.method === "GET") {
+    const { results } = await env.DB.prepare(`select id, itunes_id, titulo, artista, tipo, estado from pedidos where estado in ('esperando', 'preparando', 'tentar depois')
+      and fotos is null and tipo in ('musica', 'colar') order by id limit 10`).all();
+    return Response.json({ pedidos: results });
+  }
+  const fotosPedido = path.match(/^\/api\/pc\/pedido\/(\d+)\/fotos$/);
+  if (fotosPedido && request.method === "POST") {
+    const b = await body(request);
+    const r = await env.DB.prepare("select fotos from pedidos where id = ?").bind(Number(fotosPedido[1])).first<{ fotos: string | null }>();
+    if (!b || !r) return notFound();
+    const f = JSON.parse(r.fotos ?? "{}") as Record<string, string>;
+    if (b.modo !== undefined) {
+      if (!["grupo", "capa", "nenhum"].includes(String(b.modo))) return bad("modo inválido");
+      f.modo = String(b.modo);
+    }
+    for (const k of ["grupo", "slug"]) {
+      if (b[k] === undefined) continue;
+      if (typeof b[k] !== "string" || !/^[a-z0-9-]{1,120}$/.test(b[k] as string)) return bad(`${k} inválido`);
+      f[k] = b[k] as string;
+    }
+    if (b.lidas === true) f.lidas = now();
+    await env.DB.prepare("update pedidos set fotos = ? where id = ?").bind(JSON.stringify(f), Number(fotosPedido[1])).run();
+    return Response.json({ ok: true, fotos: f });
   }
   if (path === "/api/pc/marcas" && request.method === "GET") {
     const { results } = await env.DB.prepare("select * from marcas where trazida = 0 order by id limit 100").all();
@@ -373,8 +475,10 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
 async function appApi(request: Request, env: Env, path: string): Promise<Response> {
   if (path === "/api/musicas" && request.method === "GET") {
     const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa, tocada, limpa from musicas order by coalesce(tocada, atualizada) desc").all();
-    const { results: pedidos } = await env.DB.prepare(
-      "select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30").all();
+    // (19/11/2026: com as fotos do vídeo de cada pedido; sem a coluna ainda, migração 0017 não aplicada, a lista sai sem elas)
+    const consulta = (fotos: string) => env.DB.prepare(
+      `select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo${fotos} from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30`).all();
+    const { results: pedidos } = await consulta(", fotos").catch(() => consulta(""));
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
     // os You & Me prontos de cada música (pelos arquivos), para o Início mostrar e abrir. Numa listagem só da pasta das
@@ -597,10 +701,75 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const obj = await env.FILES.put(chave, request.body, { httpMetadata: { contentType: formato } });
     if (!obj || obj.size === 0) { await env.FILES.delete(chave); return bad("foto vazia"); }
     if (m.foto_nova) await env.FILES.delete(m.foto_nova);
+    // 19/11/2026: na primeira troca, a foto do app fica guardada (o "Voltar à padrão" volta para ela)
+    if (m.photo_padrao === undefined) {
+      const padrao = `${fotoMembro[1]}/${m.id}-padrao.png`;
+      m.photo_padrao = m.photo && (await copiar(env, `grupos/${m.photo}`, `grupos/${padrao}`)) ? padrao : "";
+    }
+    delete m.voltou_padrao;
     m.foto_nova = chave;
     p.editado = now();
     await gravarPerfil(env, fotoMembro[1], p);
     return Response.json(p);
+  }
+  // 19/11/2026: "Voltar à padrão": a foto do app volta na hora (na tela e na prévia), e o PC volta a dele quando trouxer
+  if (fotoMembro && request.method === "DELETE") {
+    const p = await perfil(env, fotoMembro[1]);
+    const m = p?.members.find((x) => x.id === fotoMembro[2]);
+    if (!p || !m) return notFound();
+    if (m.foto_nova) { await env.FILES.delete(m.foto_nova); delete m.foto_nova; }
+    if (m.photo_padrao !== undefined) {
+      const foto = `${fotoMembro[1]}/${m.id}.png`;
+      if (m.photo_padrao && (await copiar(env, `grupos/${m.photo_padrao}`, `grupos/${foto}`))) {
+        m.photo = foto;
+        await env.FILES.delete(`grupos/${m.photo_padrao}`);
+      } else if (!m.photo_padrao) {
+        // o app não tinha foto desse membro: volta a inicial
+        if (m.photo) await env.FILES.delete(`grupos/${m.photo}`);
+        delete m.photo;
+      }
+      delete m.photo_padrao;
+      m.voltou_padrao = now();
+    }
+    p.editado = now();
+    await gravarPerfil(env, fotoMembro[1], p);
+    return Response.json(p);
+  }
+  // 19/11/2026: You & Me: a foto do ME e a do YOU (dueto/me.jpg e dueto/you.jpg no R2; quando, na config); valem em
+  // todos os You & Me. Sem escolha, o vídeo usa a foto do membro daquele lado
+  if (path === "/api/dueto/fotos" && request.method === "GET") return Response.json(await fotosDoDueto(env), { headers: { "Cache-Control": "no-store" } });
+  const fotoDueto = path.match(/^\/api\/dueto\/foto\/(me|you)$/);
+  if (fotoDueto && request.method === "POST") {
+    const f = fotoDoPedido(request);
+    if (f instanceof Response) return f;
+    if (!(await gravarFoto(env, request, `dueto/${fotoDueto[1]}.jpg`, f.formato))) return bad("foto vazia");
+    await env.DB.prepare("insert into config (chave, valor, atualizado) values (?, ?, ?) on conflict(chave) do update set valor = excluded.valor, atualizado = excluded.atualizado")
+      .bind(`dueto_${fotoDueto[1]}`, JSON.stringify({ quando: now(), tipo: f.formato }), now()).run();
+    return Response.json(await fotosDoDueto(env));
+  }
+  if (fotoDueto && request.method === "DELETE") {
+    await env.FILES.delete(`dueto/${fotoDueto[1]}.jpg`);
+    await env.DB.prepare("delete from config where chave = ?").bind(`dueto_${fotoDueto[1]}`).run();
+    return Response.json(await fotosDoDueto(env));
+  }
+  // 19/11/2026: a capa de uma música sem membros (só desta música): a escolhida e a do app
+  const capa = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/capa$/);
+  if (capa && request.method === "GET") return Response.json(await capaDaMusica(env, capa[1]), { headers: { "Cache-Control": "no-store" } });
+  if (capa && request.method === "POST") {
+    if (!(await musicaOuPedido(env, capa[1]))) return notFound();
+    const f = fotoDoPedido(request);
+    if (f instanceof Response) return f;
+    const antes = (await env.FILES.list({ prefix: `musicas/${capa[1]}/capa-nova.` })).objects.map((o) => o.key);
+    const chave = `musicas/${capa[1]}/capa-nova.${f.formato.split("/")[1]}`;
+    if (!(await gravarFoto(env, request, chave, f.formato))) return bad("foto vazia");
+    const velhas = antes.filter((k) => k !== chave);
+    if (velhas.length) await env.FILES.delete(velhas);
+    return Response.json(await capaDaMusica(env, capa[1]));
+  }
+  if (capa && request.method === "DELETE") {
+    const l = (await env.FILES.list({ prefix: `musicas/${capa[1]}/capa-nova.` })).objects.map((o) => o.key);
+    if (l.length) await env.FILES.delete(l);
+    return Response.json(await capaDaMusica(env, capa[1]));
   }
   // 5.2: o tema do vídeo: a prévia mostra na hora, e o PC usa no próximo vídeo
   if (path === "/api/tema" && request.method === "GET") return Response.json({ tema: await temaAtual(env), temas: TEMAS });
@@ -668,7 +837,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (!m) return notFound();
     return Response.json({ ok: true, pedido: await refazer(env, refazerVideo[1], m, "ajuste") });
   }
-  // You & Me: a foto de cada lado (EU e VOCÊ) e a divisão; o PC faz o vídeo do dueto
+  // You & Me: a foto de cada lado (ME e YOU) e a divisão; o PC faz o vídeo do dueto
   const dueto = path.match(/^\/api\/musicas\/([a-z0-9-]+)\/dueto$/);
   if (dueto && request.method === "POST") {
     const b = await body(request);
@@ -751,6 +920,11 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const capa = text(b.capa, 300);
     const r = await env.DB.prepare("insert into pedidos (itunes_id, titulo, artista, capa, criado, atualizado) values (?, ?, ?, ?, ?, ?) returning id")
       .bind(b.itunes_id, titulo, artista, capa && /^https:\/\/is\d+-ssl\.mzstatic\.com\//.test(capa) ? capa : null, now(), now()).first();
+    // 19/11/2026: um grupo que o app já conhece: as fotos do vídeo dá para escolher na hora, sem esperar o computador
+    const g = grupoSlug(artistaPrincipal(artista));
+    if (r?.id && (await env.FILES.head(`grupos/${g}.json`))) {
+      await env.DB.prepare("update pedidos set fotos = ? where id = ?").bind(JSON.stringify({ modo: "grupo", grupo: g }), r.id).run().catch(() => {});
+    }
     return Response.json({ id: r?.id });
   }
   return notFound();
