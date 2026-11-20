@@ -114,7 +114,24 @@ def download_audio(video_id: str, path: Path) -> Path:
     return path
 
 
-def choose(meta: dict, folder: Path, check=fingerprint.check, download=download_audio) -> tuple[dict | None, list[str]]:
+def capa_do_youtube(video_id: str, folder: Path) -> None:
+    """a capa do vídeo escolhido em capa.jpg (pelo yt-dlp, que converte a miniatura com o ffmpeg)"""
+    _ytdlp("--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg", "-o", str(folder / "capa"),
+           f"https://music.youtube.com/watch?v={video_id}")
+
+
+def capa_por_http(video_id: str, folder: Path) -> None:
+    """20/11/2026: a mesma capa, direto do servidor de miniaturas do YouTube (já em JPG): o baixador de qualquer computador
+    não precisa do ffmpeg"""
+    import requests
+    for nome in ("maxresdefault", "sddefault", "hqdefault"):
+        r = requests.get(f"https://i.ytimg.com/vi/{video_id}/{nome}.jpg", timeout=30)
+        if r.status_code == 200 and len(r.content) > 2000:
+            (folder / "capa.jpg").write_bytes(r.content)
+            return
+
+
+def choose(meta: dict, folder: Path, check=fingerprint.check, download=download_audio, capa=capa_do_youtube) -> tuple[dict | None, list[str]]:
     """o áudio oficial: o primeiro candidato que o som confirma; sem dados no AcoustID, a regra dos nomes.
     Última chance (1.55): se o som recusou todos, o de nome, artista e duração certos, porque um rótulo errado
     na impressão digital não pode barrar a música sozinho (RAIN: "Maddie", com 2 envios). Ele só passa se a
@@ -140,8 +157,7 @@ def choose(meta: dict, folder: Path, check=fingerprint.check, download=download_
             chosen = fallback or last_chance
         if chosen:
             shutil.copy(work / f"{chosen['id']}.m4a", folder / "audio.m4a")
-            _ytdlp("--skip-download", "--write-thumbnail", "--convert-thumbnails", "jpg", "-o", str(folder / "capa"),
-                   f"https://music.youtube.com/watch?v={chosen['id']}")
+            capa(chosen["id"], folder)
         return chosen, log
     finally:
         shutil.rmtree(work, ignore_errors=True)

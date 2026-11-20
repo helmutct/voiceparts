@@ -1,4 +1,5 @@
 """Nome da música e do artista: uma só forma de limpar e comparar (1.2)."""
+import hashlib
 import html
 import re
 import unicodedata
@@ -110,3 +111,25 @@ def same_song_name(name: str, title: str) -> bool:
 def is_other_version(name: str, wanted: str = "") -> bool:
     """versão japonesa, remix, ao vivo… que não foi pedida"""
     return bool(OTHER_VERSION.search(name)) and not OTHER_VERSION.search(wanted)
+
+
+# 20/11/2026: os nomes da pasta da música, aqui (leve) e não no pipeline: o baixador de qualquer computador usa sem
+# carregar os modelos
+def slugify(s: str) -> str:
+    # sem acento: "Marília Mendonça" → "marilia-mendonca" (1.29)
+    import unicodedata
+    plain = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", plain.lower())).strip("-") or key(s)
+
+
+def folder_name(artist: str, title: str) -> str:
+    """a pasta da música. O nome legível só guarda letras latinas: "PSY 챔피언" e "PSY 낙원" cairiam ambas em
+    `psy`, e a segunda usaria o áudio guardado da primeira (1.52). Com outra escrita, entra uma marca do nome inteiro."""
+    slug = slugify(f"{artist}-{title}")
+    whole = f"{key(artist)}|{key(title)}"
+    return f"{slug}-{hashlib.sha1(whole.encode('utf-8')).hexdigest()[:8]}" if re.search(r"[^a-z0-9|]", whole) else slug
+
+
+def primary_artist(credit: str) -> str:
+    """o artista principal de um crédito: "LE SSERAFIM & Nile Rodgers" → "LE SSERAFIM" """
+    return clean_artist(re.split(r"\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b)\s*", credit, flags=re.I)[0])

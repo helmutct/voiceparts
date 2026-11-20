@@ -16,7 +16,7 @@ from pathlib import Path
 
 import requests
 
-from . import baixar, config, grupo, history, limpeza, lrclib_diario, motivo, net, tema, ytdlp
+from . import baixador, config, grupo, history, limpeza, lrclib_diario, motivo, net, tema, ytdlp
 from . import escolhas
 from .holdout import python_exe, run_isolated
 from .song import load as load_song
@@ -574,7 +574,7 @@ def trazer_audio(p: dict) -> bool:
     if not slug:
         return False
     pasta = config.SONGS / slug
-    for nome in baixar.ARQUIVOS:
+    for nome in baixador.ARQUIVOS:
         try:
             r = _get_file(f"pedidos/{p['id']}/audio/{nome}")
         except requests.HTTPError:
@@ -584,36 +584,32 @@ def trazer_audio(p: dict) -> bool:
     return (pasta / "audio.m4a").exists() and (pasta / "escolha.json").exists()
 
 
+class NuvemDoPC(baixador.Nuvem):
+    """as rotas do PC (o segredo de envio) para o baixador"""
+
+    def pedidos(self):
+        r = requests.get(f"{BASE}/api/pc/baixar", headers=_headers(), timeout=60)
+        r.raise_for_status()
+        return r.json().get("pedidos") or []
+
+    def pegar(self, pid):
+        return bool(_post(f"/api/pc/pedido/{pid}/pegar").get("ok"))
+
+    def nao_da(self, pid, motivo):
+        _post_until_sent(f"/api/pc/pedido/{pid}", {"estado": "não dá", "motivo": motivo, "codigo": "sem_oficial"})
+
+    def enviar(self, pid, nome, arquivo):
+        with open(arquivo, "rb") as f:
+            _put(f"pedidos/{pid}/audio/{nome}", f)
+
+    def pronto(self, pid, slug):
+        _post(f"/api/pc/pedido/{pid}/audio", {"slug": slug})
+
+
 def baixar_pendentes() -> int:
-    """20/11/2026 (PREPARO=nuvem): o PC só baixa o áudio das músicas novas (o YouTube não deixa a nuvem baixar) e manda
-    para pedidos/<id>/audio/; a nuvem faz o resto. Quantos baixou"""
-    r = requests.get(f"{BASE}/api/pc/baixar", headers=_headers(), timeout=60)
-    r.raise_for_status()
-    feitos = 0
-    for p in r.json().get("pedidos") or []:
-        if time.time() < WAIT["ate"]:
-            break
-        print(f"baixar para a nuvem: pedido {p['id']}: {p['artista']} — {p['titulo']}", flush=True)
-        _post(f"/api/pc/pedido/{p['id']}", {"estado": "baixar no pc", "etapa": "Baixando a música…", "progresso": 0.0})
-        try:
-            slug, pasta = baixar.audio(int(p["itunes_id"]))
-        except net.Unavailable as e:
-            # YouTube fora do ar ou pedindo "não sou um robô": o pedido continua esperando o PC, e a fila espera
-            WAIT["ate"] = time.time() + (BLOCK_WAIT_S if blocked(str(e)) else YOUTUBE_GAP_S)
-            print(f"  não deu agora: {e}", flush=True)
-            break
-        WAIT["ate"] = time.time() + YOUTUBE_GAP_S
-        if not slug:
-            _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "não dá", "motivo": pasta, "codigo": "sem_oficial"})
-            continue
-        for nome in baixar.ARQUIVOS:
-            if (pasta / nome).exists():
-                with open(pasta / nome, "rb") as f:
-                    _put(f"pedidos/{p['id']}/audio/{nome}", f)
-        _post(f"/api/pc/pedido/{p['id']}/audio", {"slug": slug})
-        print(f"  enviado para a nuvem: {slug}", flush=True)
-        feitos += 1
-    return feitos
+    """20/11/2026 (PREPARO=nuvem): o PC só baixa o áudio das músicas novas (o YouTube não deixa a nuvem baixar), pelo
+    mesmo baixador de qualquer computador (app/baixador.py): numa pasta temporária, apagada depois do envio"""
+    return baixador.atender(NuvemDoPC())
 
 
 def ciclo_da_nuvem() -> int:

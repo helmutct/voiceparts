@@ -13,6 +13,8 @@ interface Env {
   // 20/11/2026: onde as músicas são preparadas ("nuvem" ou "pc", do .env do papai) e o endereço que acorda a nuvem (Modal)
   PREPARO?: string;
   MODAL_URL?: string;
+  // a chave do AcoustID, que o baixador usa para conferir a gravação pelo som
+  ACOUSTID_API_KEY?: string;
 }
 
 const COOKIE = "aos";
@@ -201,6 +203,84 @@ async function acordarNuvem(env: Env, forcar = false): Promise<boolean> {
     return false;
   }
 }
+// 20/11/2026: um computador pega uma música nova para baixar, só ele: com dois ligados (o PC e um baixador), os dois não
+// baixam a mesma. Um que parou no meio (sem notícia há PEGO_MS) solta a música para outro
+const PEGO_MS = 10 * 60 * 1000;
+async function pegarParaBaixar(env: Env, id: number): Promise<boolean> {
+  const r = await env.DB.prepare(`update pedidos set etapa = 'Baixando a música…', atualizado = ? where id = ? and estado = 'baixar no pc'
+    and (etapa is null or atualizado < ?)`).bind(now(), id, new Date(Date.now() - PEGO_MS).toISOString()).run();
+  return r.meta.changes > 0;
+}
+const livresParaBaixar = (env: Env) => env.DB.prepare(`select id, itunes_id, titulo, artista, tipo from pedidos where estado = 'baixar no pc'
+  and (etapa is null or atualizado < ?) order by id limit 5`).bind(new Date(Date.now() - PEGO_MS).toISOString()).all();
+
+// o áudio de uma música nova já está em pedidos/<id>/audio/ (mandado pelo PC ou por um baixador): o pedido volta para a
+// fila, e a nuvem acorda
+async function audioBaixado(env: Env, id: number, slug: string | null): Promise<Response> {
+  if (!(await env.FILES.head(`pedidos/${id}/audio/audio.m4a`))) return bad("falta o áudio");
+  const r = await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null, progresso = null, slug = coalesce(?, slug), atualizado = ? where id = ? and estado = 'baixar no pc'")
+    .bind(slug, now(), id).run();
+  if (r.meta.changes) await acordarNuvem(env);
+  return r.meta.changes ? Response.json({ ok: true }) : notFound();
+}
+
+// 20/11/2026: o baixador, em qualquer computador (Windows ou Mac). A chave dele só permite isto: ver as músicas novas que
+// esperam o áudio, mandar o áudio delas (só os três arquivos, só para um pedido que espera) e dizer que não achou
+const ARQUIVOS_DO_BAIXADOR: Record<string, string> = { "audio.m4a": "audio/mp4", "escolha.json": "application/json", "capa.jpg": "image/jpeg" };
+const BAIXADOR_MAX = 40 * 1024 * 1024;
+async function hashDaChave(chave: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(chave));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function baixadorDaChave(env: Env, request: Request): Promise<{ id: number } | null> {
+  const chave = request.headers.get("Authorization")?.replace(/^Bearer /, "");
+  if (!chave || chave.length < 20) return null;
+  return env.DB.prepare("select id from baixadores where chave_hash = ? and revogado is null").bind(await hashDaChave(chave)).first<{ id: number }>();
+}
+async function baixadorApi(request: Request, env: Env, path: string, b: { id: number }): Promise<Response> {
+  await env.DB.prepare("update baixadores set ultimo_sinal = ? where id = ?").bind(now(), b.id).run();
+  if (path === "/api/baixador/config" && request.method === "GET") {
+    const codigo = await env.FILES.head("baixador/codigo.zip");
+    return Response.json({ acoustid: env.ACOUSTID_API_KEY ?? null, codigo: codigo?.etag ?? null });
+  }
+  if (path === "/api/baixador/codigo" && request.method === "GET") {
+    const o = await env.FILES.get("baixador/codigo.zip");
+    return o ? new Response(o.body, { headers: { "Content-Type": "application/zip", ETag: o.etag } }) : notFound();
+  }
+  if (path === "/api/baixador/pedidos" && request.method === "GET") {
+    return Response.json({ pedidos: (await livresParaBaixar(env)).results });
+  }
+  const m = path.match(/^\/api\/baixador\/pedido\/(\d+)\/([a-z0-9.-]+)$/);
+  if (!m) return notFound();
+  const id = Number(m[1]), acao = m[2];
+  const esperando = await env.DB.prepare("select 1 from pedidos where id = ? and estado = 'baixar no pc'").bind(id).first();
+  if (!esperando) return notFound();
+  if (request.method === "PUT" && ARQUIVOS_DO_BAIXADOR[acao]) {
+    if (Number(request.headers.get("Content-Length") ?? 0) > BAIXADOR_MAX) return Response.json({ erro: "grande demais" }, { status: 413 });
+    const o = await env.FILES.put(`pedidos/${id}/audio/${acao}`, request.body, { httpMetadata: { contentType: ARQUIVOS_DO_BAIXADOR[acao] } });
+    return Response.json({ ok: true, tamanho: o?.size ?? 0 });
+  }
+  if (request.method !== "POST") return notFound();
+  const corpo = await body(request);
+  if (acao === "pegar") return Response.json({ ok: await pegarParaBaixar(env, id) });
+  if (acao === "nao-da") {
+    await env.DB.prepare("update pedidos set estado = 'não dá', codigo = 'sem_oficial', motivo = ?, etapa = null, atualizado = ? where id = ?")
+      .bind(text(corpo?.motivo, 500), now(), id).run();
+    const p = await env.DB.prepare("select titulo from pedidos where id = ?").bind(id).first<{ titulo: string }>();
+    if (p) await avisarCom(env, { titulo: `Não deu certo 😢 ${p.titulo}`, corpo: "Toca pra ver o motivo e o que dá pra fazer", url: "/" });
+    return Response.json({ ok: true });
+  }
+  if (acao === "pronto") return audioBaixado(env, id, text(corpo?.slug, 120));
+  return notFound();
+}
+// algum computador que baixa (o PC do preparador ou um baixador) deu sinal há pouco
+async function computadorLigado(env: Env): Promise<boolean> {
+  const limite = new Date(Date.now() - PC_OFF_MS).toISOString();
+  const pc = await env.DB.prepare("select 1 from pc where id = 1 and ultimo_sinal > ?").bind(limite).first();
+  const b = await env.DB.prepare("select 1 from baixadores where revogado is null and ultimo_sinal > ?").bind(limite).first().catch(() => null);
+  return !!(pc || b);
+}
+
 // a cada 5 min (cron): trabalho esperando e a nuvem quieta, acorda; se nem assim ela responde há 15 min, o pedido mostra o
 // motivo (e continua na fila: volta sozinho quando a nuvem responder)
 async function vigiarNuvem(env: Env, agora = Date.now()): Promise<void> {
@@ -468,20 +548,13 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
   // 20/11/2026: as músicas novas que esperam o PC baixar o áudio (com o preparo na nuvem)
   if (path === "/api/pc/baixar" && request.method === "GET") {
     await signal(env, request);
-    const { results } = await env.DB.prepare("select id, itunes_id, titulo, artista, tipo from pedidos where estado = 'baixar no pc' order by id limit 5").all();
-    return Response.json({ pedidos: results });
+    return Response.json({ pedidos: (await livresParaBaixar(env)).results });
   }
+  const pegar = path.match(/^\/api\/pc\/pedido\/(\d+)\/pegar$/);
+  if (pegar && request.method === "POST") return Response.json({ ok: await pegarParaBaixar(env, Number(pegar[1])) });
   // o áudio que o PC baixou já está em pedidos/<id>/audio/: o pedido volta para a fila, e a nuvem acorda
   const audioPronto = path.match(/^\/api\/pc\/pedido\/(\d+)\/audio$/);
-  if (audioPronto && request.method === "POST") {
-    const id = Number(audioPronto[1]);
-    if (!(await env.FILES.head(`pedidos/${id}/audio/audio.m4a`))) return bad("falta o áudio");
-    const slug = text((await body(request))?.slug, 120);
-    const r = await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null, progresso = null, slug = coalesce(?, slug), atualizado = ? where id = ? and estado = 'baixar no pc'")
-      .bind(slug, now(), id).run();
-    if (r.meta.changes) await acordarNuvem(env);
-    return r.meta.changes ? Response.json({ ok: true }) : notFound();
-  }
+  if (audioPronto && request.method === "POST") return audioBaixado(env, Number(audioPronto[1]), text((await body(request))?.slug, 120));
   const m = path.match(/^\/api\/pc\/pedido\/(\d+)$/);
   if (m && request.method === "POST") {
     const b = await body(request);
@@ -559,7 +632,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
       `select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo${fotos} from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro', 'baixar no pc') order by id desc limit 30`).all();
     const { results: pedidos } = await consulta(", fotos").catch(() => consulta(""));
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
-    const computador = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
+    const computador = (!!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS) || (await computadorLigado(env));
     // 20/11/2026: com o preparo na nuvem, quem prepara está sempre disponível (o computador só baixa o áudio das novas)
     const nuvem = naNuvem(env), ligado = nuvem || computador;
     // os You & Me prontos de cada música (pelos arquivos), para o Início mostrar e abrir. Numa listagem só da pasta das
@@ -988,6 +1061,24 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     console.error("app:", JSON.stringify(b).slice(0, 2000));
     return Response.json({ ok: true });
   }
+  // 20/11/2026: os computadores que baixam o áudio das músicas novas. A chave aparece uma vez só, no comando de instalar
+  if (path === "/api/baixadores" && request.method === "GET") {
+    const { results } = await env.DB.prepare("select id, nome, criado, ultimo_sinal from baixadores where revogado is null order by id").all();
+    const limite = Date.now() - PC_OFF_MS;
+    return Response.json({ baixadores: results.map((r) => ({ ...r, ligado: !!r.ultimo_sinal && Date.parse(String(r.ultimo_sinal)) > limite })) });
+  }
+  if (path === "/api/baixadores" && request.method === "POST") {
+    const nome = text((await body(request))?.nome, 60) ?? "Computador";
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    const chave = [...bytes].map((x) => x.toString(16).padStart(2, "0")).join("");
+    const r = await env.DB.prepare("insert into baixadores (nome, chave_hash, criado) values (?, ?, ?) returning id").bind(nome, await hashDaChave(chave), now()).first<{ id: number }>();
+    return Response.json({ id: r?.id, nome, chave });
+  }
+  const baixador = path.match(/^\/api\/baixadores\/(\d+)$/);
+  if (baixador && request.method === "DELETE") {
+    const r = await env.DB.prepare("update baixadores set revogado = ? where id = ? and revogado is null").bind(now(), Number(baixador[1])).run();
+    return r.meta.changes ? Response.json({ ok: true }) : notFound();
+  }
   if (path === "/api/pedidos" && request.method === "POST") {
     const b = await body(request);
     const titulo = text(b?.titulo), artista = text(b?.artista);
@@ -1039,8 +1130,14 @@ export default {
       return sameSecret(auth, env.APP_UPLOAD_SECRET) ? guarded(url.pathname, () => pcApi(request, env, url.pathname)) : notFound();
     }
 
-    // 2.15: os ícones são públicos: no Android, quem baixa o ícone do app é o servidor do Google, sem o cookie
-    if (/^\/icone-(180|192|512)\.png$/.test(url.pathname)) return env.ASSETS.fetch(request);
+    // 20/11/2026: o baixador, com a chave dele (só as rotas de baixar músicas novas)
+    if (url.pathname.startsWith("/api/baixador/")) {
+      const b = await baixadorDaChave(env, request);
+      return b ? guarded(url.pathname, () => baixadorApi(request, env, url.pathname, b)) : notFound();
+    }
+    // 2.15: os ícones são públicos: no Android, quem baixa o ícone do app é o servidor do Google, sem o cookie. 20/11/2026:
+    // e o programa do baixador (o `uv run` de qualquer computador o pega pelo endereço; a chave vai à parte)
+    if (/^\/icone-(180|192|512)\.png$/.test(url.pathname) || url.pathname === "/baixador.py") return env.ASSETS.fetch(request);
 
     // link secreto: grava o cookie e volta para a página sem a chave na URL
     const k = url.searchParams.get("k");

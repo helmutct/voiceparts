@@ -3,6 +3,7 @@
     python -m app.nuvem configurar   publica o app do Modal, os segredos, e leva PREPARO (do .env) para o Worker;
                                      na primeira vez, semeia o volume com as músicas que já existem
     python -m app.nuvem semear       só semeia (de novo) o volume com as músicas da biblioteca
+    python -m app.nuvem baixador     só publica (de novo) o código do baixador de qualquer computador
 
 PREPARO=nuvem no .env: a nuvem prepara tudo, e o PC (se ligado) só baixa o áudio das músicas novas. PREPARO=pc: o PC
 prepara, como antes. Mudou o .env, rode `configurar` de novo.
@@ -68,6 +69,24 @@ def semear() -> None:
             _modal("volume", "put", "--force", VOLUME, str(raiz / parte), f"/{parte}")
 
 
+# 20/11/2026: o código que o baixador de qualquer computador usa (o mesmo do app para achar a gravação oficial)
+CODIGO_DO_BAIXADOR = ("__init__.py", "config.py", "identity.py", "net.py", "fingerprint.py", "official.py", "baixador.py")
+
+
+def publicar_baixador() -> None:
+    """o código do baixador vai para a nuvem (baixador/codigo.zip); cada baixador pega a versão nova sozinho"""
+    import io
+    import zipfile
+    from .preparador import _put
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for nome in CODIGO_DO_BAIXADOR:
+            z.write(config.ROOT / "app" / nome, f"app/{nome}")
+    _put("baixador/codigo.zip", buf.getvalue())
+    _wrangler_secret("ACOUSTID_API_KEY", os.environ["ACOUSTID_API_KEY"])
+    print(f"código do baixador publicado ({len(buf.getvalue()) // 1024} KB)", flush=True)
+
+
 def configurar(semear_volume: bool | None = None) -> None:
     preparo = config.preparo()
     print(f"PREPARO={preparo}", flush=True)
@@ -84,6 +103,7 @@ def configurar(semear_volume: bool | None = None) -> None:
     print(f"endereço que acorda a nuvem: {url}", flush=True)
     _wrangler_secret("MODAL_URL", url)
     _wrangler_secret("PREPARO", preparo)
+    publicar_baixador()
     if semear_volume or (semear_volume is None and preparo == "nuvem" and not _volume_tem_musicas()):
         semear()
     print("pronto", flush=True)
@@ -102,6 +122,8 @@ def main():
         configurar()
     elif arg == ["semear"]:
         semear()
+    elif arg == ["baixador"]:
+        publicar_baixador()
     else:
         sys.exit(__doc__)
 

@@ -47,6 +47,24 @@
       <div class="chips" role="group" aria-label="Qual celular" style="margin:8px 0"><button class="chip" data-aparelho="iPhone" aria-pressed="true">iPhone</button><button class="chip" data-aparelho="Android" aria-pressed="false">Android</button></div>
       <div id="cel" style="display:flex;flex-direction:column;gap:14px"></div>
     </details>
+    <!-- 20/11/2026: os computadores que baixam o áudio das músicas novas (o YouTube não deixa a nuvem baixar). Qualquer
+         Windows ou Mac, em qualquer pasta: um comando instala o uv e liga o baixador, que não guarda nada no computador -->
+    <section class="card" id="baixadores" style="gap:10px">
+      <h3>💻 Computadores que baixam as músicas novas</h3>
+      <p class="muted" style="margin:0">A nuvem prepara tudo, menos baixar o áudio de uma música nova: isso precisa de um computador ligado, Windows ou Mac (qualquer um). Ele baixa, manda para a nuvem e apaga; não guarda nada.</p>
+      <div id="baixadores-lista" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div style="display:flex;flex-direction:column;gap:8px"><input id="baixador-nome" placeholder="Nome do computador (ex.: notebook)" style="padding:10px 12px;border-radius:14px;background:var(--ink);color:var(--text);border:1px solid var(--line);font:inherit;font-size:16px">
+        <button class="btn" id="baixador-conectar">➕ Conectar um computador</button></div>
+      <div id="baixador-comandos" hidden style="display:flex;flex-direction:column;gap:8px">
+        <p style="margin:0">Cole <b>no computador que vai baixar</b> (a chave aparece só agora):</p>
+        <b>Windows</b> <span class="muted">(menu Iniciar → digite PowerShell → Enter; cole e Enter)</span>
+        <textarea id="cmd-win" readonly></textarea><button class="btn soft" data-copiar="cmd-win">Copiar para Windows</button>
+        <b>Mac</b> <span class="muted">(abra o Terminal; cole e Enter)</span>
+        <textarea id="cmd-mac" readonly></textarea><button class="btn soft" data-copiar="cmd-mac">Copiar para Mac</button>
+        <p class="muted" style="margin:0">Ele já fica ligando junto com o computador. Para parar: "Desligar" aqui.</p>
+      </div>
+    </section>
+
     <!-- 8.1: quanto da nuvem grátis está em uso (saiu do Início dela em 12/11/2026: é coisa do papai) -->
     <p id="espaco" class="muted" hidden></p>
   </main>
@@ -123,6 +141,26 @@
       $("problemas-lista").innerHTML = ruins.map((p) => `<li><b>${esc(p.artista)} — ${esc(p.titulo)}</b><br><span class="muted">${esc((p.motivo || "sem motivo").slice(0, 300))}</span></li>`).join("");
     }).catch(() => {});
     fetch("/api/teste-papai", { cache: "no-store" }).then((r) => r.json()).then((d) => { feitos = d.resultados || []; desenhar(); }).catch(desenhar);
+    // 20/11/2026: os computadores que baixam as músicas novas
+    const BASE = location.origin;
+    async function baixadores() {
+      const d = await (await fetch("/api/baixadores", { cache: "no-store" })).json().catch(() => ({ baixadores: [] }));
+      $("baixadores-lista").innerHTML = (d.baixadores || []).map((b) => `<div class="two" style="align-items:center"><span><b>${esc(b.nome)}</b> ${b.ligado ? "🟢 ligado" : "⚪ desligado"}</span>
+        <button class="btn soft" data-desligar="${b.id}">Desligar</button></div>`).join("") || `<p class="muted" style="margin:0">Nenhum computador conectado ainda.</p>`;
+    }
+    $("baixador-conectar").onclick = async () => {
+      const r = await (await fetch("/api/baixadores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: $("baixador-nome").value || "Computador" }) })).json();
+      const run = `run ${BASE}/baixador.py ${r.chave} --ao-ligar`;
+      $("cmd-win").value = `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"; & "$env:USERPROFILE\\.local\\bin\\uv.exe" ${run}`;
+      $("cmd-mac").value = `curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uv ${run}`;
+      $("baixador-comandos").hidden = false; baixadores();
+    };
+    document.addEventListener("click", async (e) => {
+      const c = e.target.closest("[data-copiar]"), d = e.target.closest("[data-desligar]");
+      if (c) { const t = $(c.dataset.copiar); try { await navigator.clipboard.writeText(t.value); toast("Copiado ✨"); } catch { t.select(); } }
+      if (d) { await fetch(`/api/baixadores/${d.dataset.desligar}`, { method: "DELETE" }); toast("Desligado"); baixadores(); }
+    });
+    baixadores(); setInterval(baixadores, 20000);
     desenhar();
   </script>
 </body>

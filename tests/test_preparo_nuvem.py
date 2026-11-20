@@ -57,30 +57,56 @@ def test_a_nuvem_se_identifica_e_o_pc_nao(monkeypatch, segredos):
     assert preparador._headers()["X-Preparo"] == "nuvem"
 
 
-def test_o_pc_baixa_e_manda_o_audio_para_a_nuvem(monkeypatch, segredos, tmp_path):
-    pasta = tmp_path / "grupo-musica"
-    pasta.mkdir()
-    for nome in ("audio.m4a", "escolha.json", "capa.jpg"):
-        (pasta / nome).write_bytes(nome.encode())
+def _baixar_falso(slug, motivo=None):
+    """o baixador sem YouTube: escreve os três arquivos na pasta temporária que ele recebe"""
+    def baixar(itunes_id, pasta, capa=None):
+        if not slug:
+            return None, motivo
+        for nome in ("audio.m4a", "escolha.json", "capa.jpg"):
+            (pasta / nome).write_bytes(nome.encode())
+        return slug, None
+    return baixar
+
+
+def test_o_pc_baixa_e_manda_o_audio_para_a_nuvem_sem_guardar_nada(monkeypatch, segredos, tmp_path):
     monkeypatch.setattr(preparador.requests, "get", lambda *a, **k: Resp({"pedidos": [{"id": 9, "itunes_id": 123, "artista": "G", "titulo": "M"}]}))
-    monkeypatch.setattr(preparador.baixar, "audio", lambda itunes_id: ("grupo-musica", pasta))
+    monkeypatch.setattr(preparador.baixador, "baixar", _baixar_falso("grupo-musica"))
+    monkeypatch.setattr(preparador.config, "TMP", tmp_path)
     enviados, posts = [], []
     monkeypatch.setattr(preparador, "_put", lambda path, f: enviados.append((path, f.read())))
-    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posts.append((path, body)) or {})
-    monkeypatch.setitem(preparador.WAIT, "ate", 0.0)
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posts.append((path, body)) or {"ok": True})
+    monkeypatch.setitem(preparador.baixador.ESPERA, "ate", 0.0)
     assert preparador.baixar_pendentes() == 1
     assert sorted(p for p, _ in enviados) == ["pedidos/9/audio/audio.m4a", "pedidos/9/audio/capa.jpg", "pedidos/9/audio/escolha.json"]
     assert posts[-1] == ("/api/pc/pedido/9/audio", {"slug": "grupo-musica"})
+    assert list(tmp_path.iterdir()) == [], "o áudio não fica no computador"
 
 
-def test_sem_gravacao_oficial_o_pedido_vira_nao_da(monkeypatch, segredos):
+def test_sem_gravacao_oficial_o_pedido_vira_nao_da(monkeypatch, segredos, tmp_path):
     monkeypatch.setattr(preparador.requests, "get", lambda *a, **k: Resp({"pedidos": [{"id": 9, "itunes_id": 1, "artista": "G", "titulo": "M"}]}))
-    monkeypatch.setattr(preparador.baixar, "audio", lambda itunes_id: (None, "nenhum áudio oficial confirmado"))
+    monkeypatch.setattr(preparador.baixador, "baixar", _baixar_falso(None, "nenhum áudio oficial confirmado"))
+    monkeypatch.setattr(preparador.config, "TMP", tmp_path)
     posts = []
-    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posts.append((path, body)) or {})
-    monkeypatch.setitem(preparador.WAIT, "ate", 0.0)
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: posts.append((path, body)) or {"ok": True})
+    monkeypatch.setitem(preparador.baixador.ESPERA, "ate", 0.0)
     assert preparador.baixar_pendentes() == 0
     assert posts[-1][1]["estado"] == "não dá" and posts[-1][1]["codigo"] == "sem_oficial"
+
+
+def test_o_youtube_pedindo_robo_faz_o_baixador_esperar(monkeypatch, segredos, tmp_path):
+    from app import net
+    monkeypatch.setattr(preparador.requests, "get", lambda *a, **k: Resp({"pedidos": [{"id": 9, "itunes_id": 1, "artista": "G", "titulo": "M"},
+                                                                                    {"id": 10, "itunes_id": 2, "artista": "G", "titulo": "N"}]}))
+
+    def bloqueado(*a, **k):
+        raise net.Blocked("YouTube pediu para confirmar que não é um robô")
+    monkeypatch.setattr(preparador.baixador, "baixar", bloqueado)
+    monkeypatch.setattr(preparador.config, "TMP", tmp_path)
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: {"ok": True})
+    monkeypatch.setitem(preparador.baixador.ESPERA, "ate", 0.0)
+    assert preparador.baixar_pendentes() == 0
+    assert preparador.baixador.ESPERA["ate"] > preparador.time.time() + 25 * 60, "a fila espera 30 min, sem tentar a próxima"
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_na_nuvem_o_audio_do_pc_vai_para_a_pasta(monkeypatch, segredos):
@@ -105,3 +131,11 @@ def test_na_nuvem_sem_audio_o_pedido_volta_para_o_pc(monkeypatch, segredos):
     monkeypatch.setattr(preparador, "run_isolated", lambda *a, **k: pytest.fail("não prepara sem o áudio"))
     assert preparador.prepare({"id": 3, "tipo": "musica", "slug": None, "artista": "G", "titulo": "M", "itunes_id": 1})[0] == "baixar no pc"
     assert posts[-1] == ("/api/pc/pedido/3", {"estado": "baixar no pc", "slug": None})
+
+
+def test_musica_que_outro_computador_pegou_nao_e_baixada_de_novo(monkeypatch, segredos, tmp_path):
+    monkeypatch.setattr(preparador.requests, "get", lambda *a, **k: Resp({"pedidos": [{"id": 9, "itunes_id": 1, "artista": "G", "titulo": "M"}]}))
+    monkeypatch.setattr(preparador.baixador, "baixar", lambda *a, **k: pytest.fail("baixou a música que outro pegou"))
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: {"ok": False})
+    monkeypatch.setitem(preparador.baixador.ESPERA, "ate", 0.0)
+    assert preparador.baixar_pendentes() == 0

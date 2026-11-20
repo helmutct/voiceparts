@@ -18,7 +18,7 @@ from rapidfuzz import fuzz
 from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, net, official, palco, tema, resources, separate, separation_check, sync, traducao
 from . import align, escolhas, placa, render
 from .align import Aligner, load_voice
-from .identity import HANGUL, KANA, clean_artist, clean_title, key
+from .identity import HANGUL, KANA, clean_artist, clean_title, folder_name, key, primary_artist, slugify  # noqa: F401
 from .song import save as save_song
 
 
@@ -54,21 +54,6 @@ def case_rules(letter: dict, identity: str | None, moved: float, ended_early: bo
     return used
 
 
-def slugify(s: str) -> str:
-    # sem acento: "Marília Mendonça" → "marilia-mendonca" (1.29)
-    import unicodedata
-    plain = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
-    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", plain.lower())).strip("-") or key(s)
-
-
-def folder_name(artist: str, title: str) -> str:
-    """a pasta da música. O nome legível só guarda letras latinas: "PSY 챔피언" e "PSY 낙원" cairiam ambas em
-    `psy`, e a segunda usaria o áudio guardado da primeira (1.52). Com outra escrita, entra uma marca do nome inteiro."""
-    slug = slugify(f"{artist}-{title}")
-    whole = f"{key(artist)}|{key(title)}"
-    return f"{slug}-{hashlib.sha1(whole.encode('utf-8')).hexdigest()[:8]}" if re.search(r"[^a-z0-9|]", whole) else slug
-
-
 def same_song_in_folder(folder, meta: dict) -> bool:
     """a pasta guarda esta música? O mesmo artista e título podem ser músicas diferentes ("Intro" de dois
     álbuns): com outro id do iTunes e outra duração, é outra"""
@@ -96,11 +81,6 @@ def render_key(pub, audio: str, theme: str = "classico") -> dict:
 
 def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
-
-
-def primary_artist(credit: str) -> str:
-    """o artista principal de um crédito: "LE SSERAFIM & Nile Rodgers" → "LE SSERAFIM" """
-    return clean_artist(re.split(r"\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b)\s*", credit, flags=re.I)[0])
 
 
 class Stop(Exception):
