@@ -50,7 +50,7 @@ def run(service: str, args: list[str], tries: int = 3, timeout: int = 300) -> su
     for attempt in range(tries):
         calls[service] += 1
         try:
-            p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
+            p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=timeout, creationflags=config.sem_janela())
             if p.returncode == 0:
                 return p
             last = (p.stderr.strip().splitlines() or [f"saiu com {p.returncode}"])[-1][:160]

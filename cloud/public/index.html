@@ -57,9 +57,9 @@
     .nao-deu .acoes-nd { display: flex; flex-wrap: wrap; gap: 8px; }
     .nao-deu .acoes-nd .btn { width: auto; min-height: 44px; padding: 8px 16px; font-size: 16px; }
     a.mini { text-decoration: none; }
-    /* 19/11/2026: o pedido e, embaixo, o "📸 Escolher as fotos" */
+    /* 20/11/2026: o pedido e, embaixo, o You & Me que ela pediu junto (as escolhas são feitas no começo) */
     .pedido-item { flex: none; display: flex; flex-direction: column; gap: 6px; width: 260px; }
-    .pedido-item .fotos-pedido { min-height: 44px; padding: 8px 14px; font-size: 16px; text-decoration: none; }
+    .pedido-item .duo-depois { font-weight: 800; font-size: 15px; padding-left: 4px; }
     .link { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 900; font-size: 16px; text-align: left; }
     .aviso-versao { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); font-weight: 800; font-size: 16px; }
     /* o 👀 na capa: um sinal com nome */
@@ -81,7 +81,7 @@
     <section id="nao-deu" class="secao" hidden><h2>Não deu certo 😢</h2><div id="lista-nao-deu" class="nao-deu"></div></section>
     <section id="preparando" class="secao" hidden><h2>Preparando</h2><p class="muted nota" id="preparando-nota">O computador do papai está preparando. Toca numa pra ver em que parte está.</p><div id="lista-pedidos" class="strip"></div></section>
     <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div>
-      <p id="legenda" class="muted nota" hidden></p><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem música aqui. Busca a primeira lá em cima: em uns 20 minutos ela fica pronta ✨</p></section>
+      <p id="legenda" class="muted nota" hidden></p><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem música aqui. Busca a primeira lá em cima: em alguns minutos ela fica pronta ✨</p></section>
     <!-- as gravações dela (antes, só apareciam dentro do Gravar) -->
     <section id="meus-covers" class="secao" hidden><h2>Meus covers 🎙️</h2><div id="lista-covers" class="strip"></div></section>
     <footer class="rodape"><p id="pc" class="muted"></p><button id="ligar-avisos" class="link" hidden>🔔 Me avisa quando uma música ficar pronta</button></footer>
@@ -97,7 +97,7 @@
        dois jeitos de cantar, gravar, pedir e consertar); o resto fica no ⋯ Mais do player -->
   <div class="scrim" id="folha-mapa" hidden><div class="sheet mapa" role="dialog" aria-label="O que dá pra fazer aqui">
     <div class="folha-topo"><h3>O que dá pra fazer aqui 🎤</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
-    <p class="muted">Eu sou o VOICEPARTS ON STAGE, o seu karaokê: K-pop e outras músicas. Você pede uma música, eu preparo no computador do papai (uns 20 minutos), e você canta com a letra no tempo certo. Nas músicas em coreano, a letra vem também romanizada (o coreano escrito com as nossas letras).</p>
+    <p class="muted">Eu sou o VOICEPARTS ON STAGE, o seu karaokê: K-pop e outras músicas. Você pede uma música, eu preparo (em alguns minutos), e você canta com a letra no tempo certo. Nas músicas em coreano, a letra vem também romanizada (o coreano escrito com as nossas letras).</p>
     <div class="recurso"><i aria-hidden="true">🎤</i><span><b>Karaokê</b><small>A música sem a voz, com a letra acendendo no tempo. Nas músicas de grupo, mostra quem canta cada parte. <em>Quando usar:</em> sempre que quiser cantar. <em>Onde:</em> toca na capa da música. 🎧 Voz guia: a voz original baixinho, pra quando você ainda não sabe a música.</small></span></div>
     <div class="recurso"><i aria-hidden="true">💞</i><span><b>You & Me</b><small>Nas músicas de grupo: a música vira um dueto. As suas partes aparecem como ME, as da sua dupla como YOU, e a letra mostra de quem é a vez. <em>Quando usar:</em> pra cantar com alguém, junto ou mandando a sua parte. <em>Onde:</em> no player, embaixo; os prontos aparecem na capa com 💞.</small></span></div>
     <div class="recurso"><i aria-hidden="true">🎙️</i><span><b>Gravar e mandar</b><small>Você grava a sua voz cantando, e eu monto um vídeo seu. No You & Me, a sua voz fica só nas suas partes (ME), e quem receber canta quando aparece YOU. <em>Quando usar:</em> pra ter um vídeo seu, ou chamar alguém pra cantar com você. <em>Onde:</em> no player, embaixo.</small></span></div>
@@ -131,6 +131,7 @@
       semInternet(false);
       await ui;
       const { musicas, pedidos, pc, preparo } = dados;
+      UI.lembrarPreparo(preparo);
       // 2.6: a que ficou pronta desde a última vez que ela viu entra com um brilho (também se o app estava fechado)
       const novas = new Set(musicas.map((m) => m.slug).filter((s) => vistas && !vistas.has(s)));
       vistas = new Set(musicas.map((m) => m.slug));
@@ -144,17 +145,18 @@
       document.getElementById("preparando").hidden = !abertos.length;
       document.getElementById("lista-pedidos").innerHTML = abertos.map((p) => {
         const h = hue(p.artista);
-        // 19/11/2026: as fotos do vídeo dá para escolher antes de o vídeo sair, assim que o app sabe quais são
-        const fotos = (() => { try { const f = JSON.parse(p.fotos || "null"); return f && ["grupo", "capa"].includes(f.modo); } catch { return false; } })();
+        // 20/11/2026: as escolhas são feitas no começo (a tela Montar o vídeo); durante o preparo, o cartão só mostra o
+        // andamento, e o You & Me que ela pediu junto
+        const duo = (() => { try { return !!JSON.parse(p.fotos || "null")?.dueto; } catch { return false; } })();
         return `<div class="pedido-item"><button class="mini" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
           <b>${esc(UI.nomeDoPedido(p))}</b><span>${esc(UI.linhaDoPedido(p, pc.ligado, UI.antesDe(p, abertos), pc.computador))}</span>
           ${p.estado === "preparando" && pc.ligado && p.progresso != null ? `<div class="bar" aria-hidden="true"><div style="width:${Math.max(3, Math.round(p.progresso * 100))}%"></div></div>` : ""}</button>
-          ${fotos ? `<a class="btn soft fotos-pedido" data-fotos-pedido="${p.id}" href="/fotos?pedido=${p.id}">📸 Escolher as fotos</a>` : ""}</div>`;
+          ${duo ? `<span class="muted duo-depois">💞 You & Me: logo depois do karaokê</span>` : ""}</div>`;
       }).join("");
       document.getElementById("nao-deu").hidden = !naoDeu.length;
       document.getElementById("lista-nao-deu").innerHTML = naoDeu.map((p) => {
         if (String(p.tipo || "").startsWith("dueto:") && p.slug) return `<div class="card" data-pedido="${p.id}"><b>${esc(UI.nomeDoPedido(p))}</b><span class="frase">${esc(UI.NAO_DEU_DUETO[0])}</span>
-          <p class="muted">${esc(UI.NAO_DEU_DUETO[1])}</p><div class="acoes-nd"><a class="btn" href="/dueto?musica=${encodeURIComponent(p.slug)}">💞 Tentar de novo</a><button class="btn soft" data-nd="tirar">Tirar da lista</button></div></div>`;
+          <p class="muted">${esc(UI.NAO_DEU_DUETO[1])}</p><div class="acoes-nd"><a class="btn" href="/pedir?musica=${encodeURIComponent(p.slug)}&modo=dueto">💞 Tentar de novo</a><button class="btn soft" data-nd="tirar">Tirar da lista</button></div></div>`;
         const [frase, porque] = p.estado === "erro" ? UI.NAO_DA.defeito : UI.NAO_DA[p.codigo] || UI.NAO_DA.outro, colar = ["sem_letra", "letra_errada"].includes(p.codigo);
         return `<div class="card" data-pedido="${p.id}"><b>${esc(UI.nomeDoPedido(p))}</b><span class="frase">${esc(frase)}</span><p class="muted">${esc(porque)}</p>
           <div class="acoes-nd">${colar ? `<button class="btn" data-nd="colar">📋 Colar a letra</button>` : ""}
@@ -241,7 +243,7 @@
         : `<div class="folha-topo"><h3>${esc(m.titulo)}</h3><button class="fechar" type="button" data-acao="fechar" aria-label="Fechar">✕</button></div>
            ${m.limpa ? `<button class="opt" data-acao="trazer"><i aria-hidden="true">💤</i><span><b>Trazer de volta</b><small>O vídeo foi guardado pra economizar espaço. Fica pronta ${UI.quando(PC)}.</small></span></button>`
              : `<a class="opt" href="/video?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">▶</i><span><b>Cantar</b><small>Abre o karaokê dessa música.</small></span></a>`}
-           ${GRUPOS.get(m.artista) && !m.limpa ? `<a class="opt" href="/dueto?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">💞</i><span><b>You & Me</b><small>A música vira um dueto: as suas partes aparecem como ME, e as da sua dupla como YOU.</small></span></a>` : ""}
+           ${GRUPOS.get(m.artista) && !m.limpa ? `<a class="opt" href="/pedir?musica=${encodeURIComponent(slug)}&modo=dueto"><i aria-hidden="true">💞</i><span><b>You & Me</b><small>A música vira um dueto: as suas partes aparecem como ME, e as da sua dupla como YOU.</small></span></a>` : ""}
            <button class="opt" data-acao="salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo para a galeria, para ver ou mandar depois.</small></span></button>
            <a class="opt" href="/ajustes?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>A letra adiantada ou atrasada, uma frase fora do tempo, ou as palavras erradas.</small></span></a>
            <button class="opt danger" data-acao="apagar"><i aria-hidden="true">🗑️</i><span><b>Apagar</b><small>Ela sai das suas músicas. Dá pra pedir de novo depois.</small></span></button>`;
@@ -287,7 +289,7 @@
       const { chave } = await (await fetch("/api/avisos/chave")).json().catch(() => ({}));
       if (!chave) return;
       conteudo.dataset.slug = ""; conteudo.dataset.chave = chave;
-      conteudo.innerHTML = `<h3>Quer que eu te avise quando ficar pronta? 🔔</h3><p class="muted">Uma música nova leva uns 20 minutos. Quando ela ficar pronta (ou o vídeo de um membro, ou um cover), aparece um aviso no celular, mesmo com o app fechado.</p>
+      conteudo.innerHTML = `<h3>Quer que eu te avise quando ficar pronta? 🔔</h3><p class="muted">Uma música nova leva uns ${UI.minutosDe("musica")} minutos. Quando ela ficar pronta (ou o vídeo de um membro, ou um cover), aparece um aviso no celular, mesmo com o app fechado.</p>
         <button class="btn" data-acao="aviso-sim">Sim, me avisa 🔔</button><button class="btn soft" data-acao="aviso-nao">Agora não</button>`;
       folha.hidden = false; abertaEm = Date.now();
     }
@@ -367,6 +369,14 @@
     try { const v = JSON.parse(localStorage.getItem("vistas")); if (Array.isArray(v)) vistas = new Set(v); } catch {}
     const primeiraCarga = carregar();
     setInterval(carregar, 20000);
+    // 20/11/2026: de volta do "Pronto ✨" da tela Montar o vídeo: o pedido já está em Preparando
+    if (new URLSearchParams(location.search).has("feito")) {
+      history.replaceState(null, "", "/");
+      primeiraCarga.then(async () => {
+        toast(`Pedido feito! 🎤 Fica pronta ${UI.quando(PC, UI.minutosDe("musica"))}. Ela está aqui em Preparando.`);
+        perguntarAviso().catch((err) => console.warn("aviso:", err));
+      });
+    }
     // 2.6: tocando na capinha, a etapa em linguagem dela
     document.getElementById("lista-pedidos").addEventListener("click", (e) => {
       const p = PEDIDOS.get(e.target.closest("[data-pedido]")?.dataset.pedido);
@@ -430,7 +440,7 @@
         aoTerminar: () => perguntarAviso().catch(() => {}), passos: () => [
           { id: "oi", alvo: document.querySelector("#inicio h1"), texto: "🎤 Oi! Eu sou o VOICEPARTS ON STAGE, o seu karaokê: K-pop e outras músicas. Você pede uma música, eu preparo, e você canta com a letra no tempo certo (nas em coreano, também romanizada: o coreano escrito com as nossas letras)." },
           { id: "busca", alvo: document.querySelector("#inicio .cabeca .search"), texto: "🔍 Busca pelo nome da música ou do grupo, ou cola um link do YouTube." },
-          { id: "pc", alvo: $("pc"), texto: "💻 Eu preparo as músicas no computador do papai. Uma música nova fica pronta em uns 20 minutos, e o computador precisa estar ligado. Enquanto isso, ela aparece em Preparando." },
+          { id: "pc", alvo: $("pc"), texto: UI.minutosDe("musica") < 10 ? "☁️ Eu preparo as músicas na nuvem. Uma música nova fica pronta em uns " + UI.minutosDe("musica") + " minutos (o computador do papai só baixa a música). Enquanto isso, ela aparece em Preparando." : "💻 Eu preparo as músicas no computador do papai. Uma música nova fica pronta em uns 20 minutos, e o computador precisa estar ligado. Enquanto isso, ela aparece em Preparando." },
           { id: "capa2", alvo: document.querySelector("#musicas .cell"), texto: "▶ Toca na capa pra cantar no karaokê. Nas músicas de grupo em que eu sei quem canta cada parte, o ⋯ tem o 💞 You & Me: a música vira um dueto, você e a sua dupla." },
           { id: "mapa2", alvo: document.querySelector("#inicio [data-ajuda]"), texto: "❓ Aqui tem o mapa do app: karaokê, You & Me, gravar e mandar, e o que fazer quando algo está errado." },
         ] });
@@ -447,7 +457,7 @@
     function botao(r) {
       if (r.ja_tem) return `<a class="btn" href="/video?musica=${encodeURIComponent(r.ja_tem)}">Você já tem essa! Cantar 🎶</a>`;
       if (r.a_caminho) return `<a class="btn soft" href="#inicio">Já está a caminho ✨</a>`;
-      return `<button class="btn" data-pedir="${r.itunes_id}">Pedir essa música 🎤</button><p class="pedir-nota">Fica pronta em uns 20 minutos. Até lá, ela aparece em Preparando, no Início.</p>`;
+      return `<button class="btn" data-pedir="${r.itunes_id}">Pedir essa música 🎤</button><p class="pedir-nota">Fica pronta em uns ${UI.minutosDe("musica")} minutos. Já começo a preparar, e você escolhe como vai ser o vídeo.</p>`;
     }
     const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
     const etiqueta = (r) => (r.ja_tem ? "já é sua" : r.a_caminho ? "a caminho" : "");
@@ -501,22 +511,10 @@
         return toast(t ? "O que você copiou não é um link do YouTube. Copia o link do vídeo e cola aqui 🙂" : "Segura no campo de busca e escolhe Colar 📋");
       }
       if (el.dataset.escolher) { const i = +el.dataset.escolher; mostrar([ultimos[i], ...ultimos.filter((_, k) => k !== i)]); scrollTo({ top: 0, behavior: "smooth" }); return; }
+      // 20/11/2026: a tela Montar o vídeo abre na hora e faz o pedido (o preparo começa enquanto ela escolhe)
       const r = ultimos.find((x) => String(x.itunes_id) === el.dataset.pedir);
-      el.disabled = true;
-      try {
-        const resp = await fetch("/api/pedidos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itunes_id: r.itunes_id, titulo: r.titulo, artista: r.artista, capa: r.capa }) });
-        const d = await resp.json();
-        if (!resp.ok) throw new Error(d.erro || resp.status);
-        if (d.ja_tem) { location.href = `/video?musica=${encodeURIComponent(d.ja_tem)}`; return; }
-        $("q").value = ""; $("resultados").innerHTML = AJUDA();
-        location.hash = "";
-        toast(`Pedido feito! 🎤 Fica pronta ${UI.quando(PC, 20)}. Até lá ela aparece em Preparando, aqui no Início.`);
-        perguntarAviso().catch((err) => console.warn("aviso:", err));
-      } catch (err) {
-        console.warn("pedido não foi:", err);
-        el.disabled = false;
-        toast(navigator.onLine ? "Não consegui pedir agora 😢 — tenta de novo" : "Sem internet 📶");
-      }
+      const q = new URLSearchParams({ novo: "1", itunes: String(r.itunes_id), titulo: r.titulo, artista: r.artista, ...(r.capa ? { capa: r.capa } : {}) });
+      location.href = `/pedir?${q}`;
     });
     addEventListener("offline", () => semInternet(true));
     // o aviso de "online" chega antes de a rede estar pronta: tenta algumas vezes, sem esperar os 20 s

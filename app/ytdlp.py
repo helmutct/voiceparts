@@ -31,10 +31,8 @@ def update() -> dict:
     uv = shutil.which("uv")
     if uv:
         upgrade = [a for p in PACKAGES for a in ("--upgrade-package", p)]
-        # sem janela: o preparador roda com pythonw
-        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         for cmd in ([uv, "lock", *upgrade], [uv, "sync", "--inexact"]):
-            subprocess.run(cmd, cwd=config.ROOT, check=True, capture_output=True, timeout=600, creationflags=flags)
+            subprocess.run(cmd, cwd=config.ROOT, check=True, capture_output=True, timeout=600, creationflags=config.sem_janela())
     after = versions()
     return {p: (before[p], after[p]) for p in PACKAGES}
 

@@ -47,7 +47,7 @@ def test_o_video_nao_usa_fundo(arquivo):
         assert velho not in src, f"{arquivo}: {velho}"
 
 
-@pytest.mark.parametrize("pagina", ["ajustes.html", "ajustar.html", "previa.html", "fotos.html"])
+@pytest.mark.parametrize("pagina", ["ajustes.html", "ajustar.html", "previa.html", "pedir.html"])
 def test_as_telas_passam_a_pasta(pagina):
     src = (config.ROOT / "cloud" / "public" / pagina).read_text(encoding="utf-8")
     assert "backgroundUrl" not in src and "fundo.jpg" not in src

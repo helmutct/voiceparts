@@ -179,7 +179,7 @@
     });
     // 13/11/2026: refazer o vídeo com o que é de agora (tema, cores, fotos, membros que chegaram depois)
     // 19/11/2026: antes, as fotos do vídeo (ela vê a prévia, troca as que quiser, e o "Refazer o vídeo" é lá)
-    $("refazer").addEventListener("click", () => { location.href = `/fotos?musica=${encodeURIComponent(slug)}&depois=refazer`; });
+    $("refazer").addEventListener("click", () => { location.href = `/pedir?musica=${encodeURIComponent(slug)}&depois=refazer`; });
     // 2.17: desfaz tudo: volta a versão do PC, antes de qualquer ajuste (12/11/2026: pergunta antes, numa folha)
     const folhaComeco = import("/ui.js").then((m) => m.ligarFolha($("folha-comeco")));
     $("comeco").addEventListener("click", async () => (await folhaComeco).abrir());

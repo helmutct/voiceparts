@@ -1,8 +1,10 @@
 """Nome da música e do artista: uma só forma de limpar e comparar (1.2)."""
 import hashlib
 import html
+import json
 import re
 import unicodedata
+from pathlib import Path
 
 HANGUL = re.compile(r"[가-힣]")
 KANA = re.compile(r"[぀-ヿ]")
@@ -133,3 +135,26 @@ def folder_name(artist: str, title: str) -> str:
 def primary_artist(credit: str) -> str:
     """o artista principal de um crédito: "LE SSERAFIM & Nile Rodgers" → "LE SSERAFIM" """
     return clean_artist(re.split(r"\s*(?:,|&|\bfeat\.?|\bft\.?|\bwith\b)\s*", credit, flags=re.I)[0])
+
+
+# a mesma gravação tem a mesma duração; a folga é a dos metadados (segundos arredondados, silêncio nas pontas)
+SAME_RECORDING_S = 3
+
+
+def same_song_in_folder(folder: Path, meta: dict) -> bool:
+    """a pasta guarda esta música? O mesmo artista e título podem ser músicas diferentes ("Intro" de dois
+    álbuns): com outro id do iTunes e outra duração, é outra"""
+    f = Path(folder) / "relatorio.json"
+    if not f.exists():
+        return True
+    old = json.loads(f.read_text(encoding="utf-8")).get("musica") or {}
+    if not old.get("itunes_id") or not meta.get("itunes_id") or old["itunes_id"] == meta["itunes_id"]:
+        return True
+    return abs(float(old.get("duration") or 0) - float(meta.get("duration") or 0)) <= SAME_RECORDING_S
+
+
+def pasta_da_musica(songs: Path, meta: dict) -> str:
+    """o nome da pasta da música (20/11/2026: o pipeline e a nuvem, que põe ali o áudio baixado em outro computador,
+    usam a mesma regra; antes, uma "Intro" nova podia ter o áudio posto na pasta de outra "Intro")"""
+    slug = folder_name(primary_artist(meta["artist"]), clean_title(meta["title"]))
+    return slug if same_song_in_folder(Path(songs) / slug, meta) else f"{slug}-{meta['itunes_id']}"

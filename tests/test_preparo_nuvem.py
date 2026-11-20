@@ -123,6 +123,21 @@ def test_na_nuvem_o_audio_do_pc_vai_para_a_pasta(monkeypatch, segredos):
     assert preparador.trazer_audio({"id": 7, "slug": None}) is False
 
 
+def test_na_nuvem_o_audio_de_outra_musica_de_mesmo_nome_vai_para_a_pasta_dela(monkeypatch, segredos):
+    """20/11/2026: uma "Intro" nova não põe o áudio na pasta da "Intro" de outro álbum (o pipeline usa <slug>-<id>)"""
+    import json
+    from app import official
+    velha = preparador.config.SONGS / "grupo-intro"
+    velha.mkdir(parents=True)
+    (velha / "relatorio.json").write_text(json.dumps({"musica": {"itunes_id": 1, "duration": 100.0}}), encoding="utf-8")
+    (velha / "audio.m4a").write_bytes(b"a velha")
+    monkeypatch.setattr(official, "itunes_track", lambda i: {"itunes_id": i, "artist": "Grupo", "title": "Intro", "duration": 200.0})
+    monkeypatch.setattr(preparador, "_get_file", lambda path: Resp(content=b"a nova"))
+    assert preparador.trazer_audio({"id": 9, "slug": "grupo-intro", "itunes_id": 2}) is True
+    assert (velha / "audio.m4a").read_bytes() == b"a velha"
+    assert (preparador.config.SONGS / "grupo-intro-2" / "audio.m4a").read_bytes() == b"a nova"
+
+
 def test_na_nuvem_sem_audio_o_pedido_volta_para_o_pc(monkeypatch, segredos):
     monkeypatch.setenv("VP_NUVEM", "1")
     monkeypatch.setattr(preparador, "trazer_audio", lambda p: False)
@@ -139,3 +154,18 @@ def test_musica_que_outro_computador_pegou_nao_e_baixada_de_novo(monkeypatch, se
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: {"ok": False})
     monkeypatch.setitem(preparador.baixador.ESPERA, "ate", 0.0)
     assert preparador.baixar_pendentes() == 0
+
+
+def test_a_fila_confere_se_um_acordar_chegou_no_fim(monkeypatch):
+    """20/11/2026: o áudio que chegava bem quando a fila saía ("já rodando") esperava o cron; agora a fila roda de novo"""
+    estado = {"fila": 1.0}
+    rodadas = []
+
+    def ciclo():
+        rodadas.append(1)
+        if len(rodadas) == 1:
+            estado["de_novo"] = 2.0   # um acordar chegou durante a última volta
+        return 1
+    monkeypatch.setattr(preparador, "ciclo_da_nuvem", ciclo)
+    assert preparador.ciclos_ate_acabar(estado) == 2
+    assert "fila" not in estado and "de_novo" not in estado

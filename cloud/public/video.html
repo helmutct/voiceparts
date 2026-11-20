@@ -191,7 +191,7 @@
     const enc = encodeURIComponent(slug);
     $("ir-ajustes").href = `/ajustes?musica=${enc}`;
     $("cover").href = $("gravar").href = `/gravar?musica=${enc}${dueto ? `&v=${encodeURIComponent(dueto)}` : ""}`;
-    $("fim-dueto").href = $("mudar-divisao").href = $("modo-dueto").href = `/dueto?musica=${enc}`;
+    $("fim-dueto").href = $("mudar-divisao").href = $("modo-dueto").href = `/pedir?musica=${enc}&modo=dueto`;
     $("modo-karaoke").href = `/video?musica=${enc}`;
     $(dueto ? "modo-dueto" : "modo-karaoke").setAttribute("aria-current", "page");
     const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";

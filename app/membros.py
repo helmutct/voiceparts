@@ -84,11 +84,13 @@ def colored_lines(fragment: str) -> list[list[tuple[str, str | None]]]:
 
 
 def legend(content: str) -> dict[str, str]:
-    """nome → cor: o parágrafo centralizado com mais trechos coloridos, antes do primeiro bloco"""
+    """nome → cor: o parágrafo centralizado com mais trechos coloridos, antes do primeiro bloco (20/11/2026: nos posts
+    antigos do site, a legenda é uma célula centralizada da tabela do alto, e não um parágrafo: ITZY "WANNABE", de 2020,
+    ficava sem membros, e a música sem You & Me)"""
     first_block = content.find("has-very-light-gray-color")
     head = content if first_block < 0 else content[:first_block]
     best = {}
-    for para in re.findall(r'<p[^>]*(?:text-align:\s*center|has-text-align-center)[^>]*>(.*?)</p>', head, flags=re.S | re.I):
+    for _, para in re.findall(r'<(p|td)[^>]*(?:text-align:\s*center|has-text-align-center)[^>]*>(.*?)</\1>', head, flags=re.S | re.I):
         names = {}
         for line in colored_lines(para):
             for t, c in line:

@@ -489,6 +489,11 @@ def prepare(p: dict) -> tuple[str, str | None]:
             stop.set(); _awake(False)
             _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "esperando", "motivo": f"letra colada: {e}", "tentar_em_s": 120})
             return "esperando", str(e)
+    # 20/11/2026: um pedido de música nova: o vídeo espera o "Pronto" dela na tela Montar o vídeo (escolhas.esperar_o_pronto)
+    if p.get("tipo") in ("musica", "colar", None):
+        os.environ["VP_PEDIDO"] = str(p["id"])
+    else:
+        os.environ.pop("VP_PEDIDO", None)
     try:
         rep = run_isolated(f"{p['artista']} {p['titulo']}", p["itunes_id"], video=True,
                            on_line=lambda line: _linha_do_pipeline(p, line), **extra)
@@ -570,9 +575,13 @@ def _post_until_sent(path: str, body: dict) -> dict:
 def trazer_audio(p: dict) -> bool:
     """20/11/2026, na nuvem: o áudio que o PC baixou (pedidos/<id>/audio/) vai para a pasta da música. True se a pasta
     tem o áudio e a escolha (o pipeline reaproveita); False se a música precisa que o PC baixe"""
-    slug = p.get("slug")
-    if not slug:
+    if not p.get("slug"):
         return False
+    # a pasta pela mesma regra do pipeline (outra música de mesmo nome já na nuvem: <slug>-<id do iTunes>)
+    from . import official
+    from .identity import pasta_da_musica
+    meta = official.itunes_track(int(p["itunes_id"])) if p.get("itunes_id") else None
+    slug = pasta_da_musica(config.SONGS, meta) if meta else p["slug"]
     pasta = config.SONGS / slug
     for nome in baixador.ARQUIVOS:
         try:
@@ -625,6 +634,21 @@ def ciclo_da_nuvem() -> int:
         if not once():
             return feitos
         feitos += 1
+
+
+def ciclos_ate_acabar(estado) -> int:
+    """20/11/2026: a fila da nuvem roda o ciclo até acabar, e confere, já marcada como parada, se um acordar chegou no
+    fim (o acordar que a via "já rodando" marca "de_novo"): antes, o áudio que chegava bem quando a fila saía esperava o
+    cron (de 5 a 10 min). `estado` é o Dict do Modal (aqui, qualquer dicionário)"""
+    import time as _t
+    feitos = 0
+    while True:
+        estado.pop("de_novo", None)
+        feitos += ciclo_da_nuvem()
+        estado.pop("fila", None)
+        if not estado.get("de_novo"):
+            return feitos
+        estado["fila"] = _t.time()
 
 
 def once() -> dict | None:
@@ -741,7 +765,7 @@ def loop_so_baixar(stop: threading.Event) -> None:
             if text := ytdlp.daily():
                 print(text, flush=True)
             if not baixar_pendentes():
-                stop.wait(IDLE_S)
+                stop.wait(baixador.ESPERA_S)   # (20/11/2026: a música nova começa a baixar em até 5 s, e não 30)
         except requests.RequestException as e:
             print(f"nuvem fora de alcance: {e}", flush=True)
             stop.wait(IDLE_S)

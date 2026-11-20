@@ -8,14 +8,11 @@ import subprocess
 import time
 
 from . import config, net
-from .identity import clean_title, is_other_version, key, same_artist, same_title, scripts
-
-# a mesma gravação tem a mesma duração; a folga é a dos metadados (segundos arredondados, silêncio nas pontas)
-SAME_RECORDING_S = 3
+from .identity import SAME_RECORDING_S, clean_title, is_other_version, key, same_artist, same_title, scripts
 
 
 def fingerprint(audio_path) -> tuple[int, str]:
-    out = subprocess.run(["fpcalc", "-json", str(audio_path)], capture_output=True, text=True, check=True)
+    out = subprocess.run(["fpcalc", "-json", str(audio_path)], capture_output=True, text=True, check=True, creationflags=config.sem_janela())
     d = json.loads(out.stdout)
     return int(d["duration"]), d["fingerprint"]
 

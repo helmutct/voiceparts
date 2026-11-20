@@ -20,7 +20,9 @@ ARQUIVOS = ("audio.m4a", "escolha.json", "capa.jpg")
 # 1.54: com 5 min entre as que pedem algo ao YouTube, ele não pede "não sou um robô"; num pedido, a fila espera 30 min
 YOUTUBE_GAP_S = 5 * 60
 BLOCK_WAIT_S = 30 * 60
-ESPERA_S = 20
+# quem baixa confere a cada tanto se há música nova (20/11/2026: 5 s, e não 20 ou 30: ela pede e já vê "Baixando"; uma
+# conferência é uma consulta pequena ao Worker, ~17 mil por dia por computador ligado, dentro do grátis)
+ESPERA_S = 5
 ESPERA = {"ate": 0.0}
 
 

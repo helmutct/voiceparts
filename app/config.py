@@ -54,6 +54,13 @@ if _SCRIPTS.exists() and str(_SCRIPTS) not in os.environ.get("PATH", "").split(o
     os.environ["PATH"] = f"{_SCRIPTS}{os.pathsep}{os.environ.get('PATH', '')}"
 
 
+def sem_janela() -> int:
+    """as opções de um programa de console chamado daqui: sem janela no Windows. A bandeja roda com pythonw (sem
+    console), e cada yt-dlp ou fpcalc chamado sem isso abria uma janela preta (20/11/2026, ao baixar para a nuvem)"""
+    import subprocess
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
+
+
 def preparo() -> str:
     """onde o preparo roda: "pc" (este computador, com o banco grande da LRCLIB) ou "nuvem" (servidor sem o banco,
     que busca as letras na API da LRCLIB). Lido a cada chamada, depois do .env, para os testes poderem trocar"""

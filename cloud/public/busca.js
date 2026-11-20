@@ -62,12 +62,30 @@ function score(f, q, canal = "") {
 // ela pedir, em vez de ela esperar 20 minutos e receber um "não dá". Só um aviso: ela pode pedir assim mesmo
 export function risco(titulo, album = "") {
   // (13/11/2026: os mesmos padrões que o computador recusa, app/identity.py OTHER_VERSION, e o porquê)
-  const t = `${titulo} ${album}`, porque = "eu preciso da gravação oficial do álbum";
-  if (/[\u3040-\u30ff]/.test(titulo) || /\b(japanese|japan|jp)\b/i.test(t)) return `Parece a versão em japonês, e ${porque}`;
-  if (/\b(english|chinese|eng)\b\s*(ver|version)?/i.test(t) || /\bver\.|\bversion\b|versi[oó]n|vers[aã]o/i.test(titulo)) return `Parece outra versão da música, e ${porque}`;
-  if (/\b(live|ao vivo|en vivo|concert)\b/i.test(t)) return `Parece uma versão ao vivo, e ${porque}`;
-  if (/\b(remix(es)?|sped up|slowed|acoustic|ac[uú]stico|instrumental|inst|karaoke|cover|playback|mr)\b/i.test(t)) return `Parece outra gravação (remix, instrumental, karaokê ou cover), e ${porque}`;
+  // 20/11/2026: o computador olha só o nome da faixa; o do álbum só conta para o japonês (um single japonês tem as faixas
+  // sem marca, e a voz em japonês o computador recusa). Antes, "God's Menu" do álbum "GO LIVE" (Stray Kids, de estúdio)
+  // aparecia como "versão ao vivo"
+  const porque = "eu preciso da gravação oficial do álbum";
+  if (/[぀-ヿ]/.test(titulo) || /\b(japanese|japan|jp)\b/i.test(`${titulo} ${album}`)) return `Parece a versão em japonês, e ${porque}`;
+  if (/\b(english|chinese|eng)\b\s*(ver|version)?/i.test(titulo) || /\bver\.|\bversion\b|versi[oó]n|vers[aã]o/i.test(titulo)) return `Parece outra versão da música, e ${porque}`;
+  if (/\b(live|ao vivo|en vivo|concert)\b/i.test(titulo)) return `Parece uma versão ao vivo, e ${porque}`;
+  if (/\b(remix(es)?|sped up|slowed|acoustic|ac[uú]stico|instrumental|inst|karaoke|cover|playback|mr)\b/i.test(titulo)) return `Parece outra gravação (remix, instrumental, karaokê ou cover), e ${porque}`;
   return null;
+}
+
+// 20/11/2026: o app se vira sozinho: a mesma música do mesmo artista em outra versão (japonês, remix, ao vivo) não fica
+// na frente da original quando a original está na lista; ela desce para logo depois da original. Sem a original, a
+// versão fica onde estava (com o aviso)
+const semVersao = (t) => norm(t.replace(/\s*[([][^)\]]*[)\]]\s*/g, " ").replace(/\s+-\s+.*$/, ""));
+export function preferirOriginal(resultados) {
+  const out = [...resultados];
+  for (let i = 0; i < out.length; i++) {
+    if (!out[i].aviso) continue;
+    const k = `${semVersao(out[i].titulo)}|${norm(out[i].artista)}`;
+    const j = out.findIndex((x, n) => n > i && !x.aviso && `${semVersao(x.titulo)}|${norm(x.artista)}` === k);
+    if (j > i) out.splice(i, 0, out.splice(j, 1)[0]);
+  }
+  return out;
 }
 
 // a lista de músicas de um artista, filtrada pelo título que o pedido tem
@@ -119,13 +137,13 @@ export async function buscar(pedido) {
   const soArtista = !link ? found.find((f) => f.artistName && norm(f.artistName) === q)?.artistName ?? null : null;
   return {
     via, link, artista: soArtista,
-    resultados: ranked.map(({ f }) => ({
+    resultados: preferirOriginal(ranked.map(({ f }) => ({
       itunes_id: f.trackId, titulo: f.trackName, artista: f.artistName, album: f.collectionName ?? null,
       ano: f.releaseDate ? Number(f.releaseDate.slice(0, 4)) : null,
       capa: f.artworkUrl100 ? f.artworkUrl100.replace(/100x100bb/, "600x600bb") : null,
       aviso: risco(f.trackName, f.collectionName ?? ""),
       // 13/11/2026: a duração separa versões de mesmo nome (o single, o álbum, a versão estendida)
       duracao: f.trackTimeMillis ? Math.round(f.trackTimeMillis / 1000) : null,
-    })),
+    }))),
   };
 }

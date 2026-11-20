@@ -102,7 +102,21 @@ export function ligarFolha(scrim, { aoFechar } = {}) {
 // "fica pronto quando?": o computador ligado faz em instantes (ou em uns N minutos); desligado, quando ele ligar. Antes
 // as telas diziam sempre "em instantes", mesmo com o computador desligado
 export async function pcLigado() {
-  try { return !!(await (await fetch("/api/musicas", { cache: "no-store" })).json()).pc?.ligado; } catch { return true; }
+  try { const d = await (await fetch("/api/musicas", { cache: "no-store" })).json(); lembrarPreparo(d.preparo); return !!d.pc?.ligado; } catch { return true; }
+}
+// 20/11/2026: onde as músicas são preparadas ("pc" ou "nuvem"), que muda o tempo de cada uma (o /api/musicas diz)
+let PREPARO = null;
+export const lembrarPreparo = (p) => { if (p) PREPARO = p; };
+// o tempo de ponta a ponta, medido (`tipo`: "musica", "refazer" (ou "ajuste") e "dueto"). No PC (09/11 e 17/11/2026):
+// música nova ~18 min, refazer ~10, You & Me ~5. Na nuvem (19 e 20/11/2026, os pedidos 94 a 99): música nova ~4 min
+// (3,8 min a EVAN "Ride or Die", do pedido ao pronto), ajuste ~3, You & Me ~1 (arredondado para 2)
+export function minutosDe(tipo) {
+  const t = tipo === "ajuste" ? "refazer" : String(tipo || "").startsWith("dueto") ? "dueto" : tipo === "refazer" ? "refazer" : "musica";
+  return (PREPARO === "nuvem" ? { musica: 4, refazer: 3, dueto: 2 } : { musica: 18, refazer: 10, dueto: 5 })[t];
+}
+export async function tempoDe(tipo) {
+  if (!PREPARO) await pcLigado();
+  return minutosDe(tipo);
 }
 // (13/11/2026: sem número, vale o tempo medido de um ajuste refeito, ~10 min; antes dizia "em instantes", que não é verdade)
 export const quando = (ligado, minutos = 10) => (ligado ? `em uns ${minutos} minutos` : "quando o computador ligar 💻");
@@ -181,7 +195,7 @@ export const NAO_DA = {
 // 2.6: o tempo que falta, pela fração da etapa e pelo total medido de cada tipo (09/11/2026, neste PC): música nova ~18 min,
 // refazer uma já baixada ~10; You & Me ~5 (4,5 min de ponta a ponta, 17/11/2026)
 const ehDueto = (p) => String(p.tipo || "").startsWith("dueto:");
-const total = (p) => (ehDueto(p) ? 5 : ["ajuste", "refazer"].includes(p.tipo) ? 10 : 18);
+const total = (p) => minutosDe(ehDueto(p) ? "dueto" : ["ajuste", "refazer"].includes(p.tipo) ? "refazer" : "musica");
 const falta = (p) => `${ehDueto(p) ? "Ficando pronto" : "Ficando pronta"}… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
 // 18/11/2026: um You & Me que não deu certo não é uma música que não deu: não tem "outra versão" nem letra para colar
 export const NAO_DEU_DUETO = ["O vídeo do You & Me não saiu 😢", "Deu um problema no computador do papai; ele vai ver. Dá pra tentar de novo."];
@@ -219,6 +233,7 @@ export function faixaDeEstado({ depois } = {}) {
   async function olhar() {
     if (document.hidden) return;
     let d; try { d = await (await fetch("/api/musicas", { cache: "no-store" })).json(); } catch { return; }
+    lembrarPreparo(d.preparo);
     const abertos = d.pedidos.filter((p) => ABERTOS.includes(p.estado));
     if (abertos.length) {
       const p = abertos[0], mais = abertos.length > 1 ? ` (e mais ${abertos.length - 1})` : "";

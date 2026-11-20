@@ -18,7 +18,7 @@ from rapidfuzz import fuzz
 from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, net, official, palco, tema, resources, separate, separation_check, sync, traducao
 from . import align, escolhas, placa, render
 from .align import Aligner, load_voice
-from .identity import HANGUL, KANA, clean_artist, clean_title, folder_name, key, primary_artist, slugify  # noqa: F401
+from .identity import HANGUL, KANA, clean_artist, clean_title, folder_name, key, pasta_da_musica, primary_artist, same_song_in_folder, slugify  # noqa: F401
 from .song import save as save_song
 
 
@@ -52,18 +52,6 @@ def case_rules(letter: dict, identity: str | None, moved: float, ended_early: bo
     if translated:
         used.append("titulo_em_outra_lingua")
     return used
-
-
-def same_song_in_folder(folder, meta: dict) -> bool:
-    """a pasta guarda esta música? O mesmo artista e título podem ser músicas diferentes ("Intro" de dois
-    álbuns): com outro id do iTunes e outra duração, é outra"""
-    f = folder / "relatorio.json"
-    if not f.exists():
-        return True
-    old = json.loads(f.read_text(encoding="utf-8")).get("musica") or {}
-    if not old.get("itunes_id") or not meta.get("itunes_id") or old["itunes_id"] == meta["itunes_id"]:
-        return True
-    return abs(float(old.get("duration") or 0) - float(meta.get("duration") or 0)) <= fingerprint.SAME_RECORDING_S
 
 
 def render_key(pub, audio: str, theme: str = "classico") -> dict:
@@ -159,9 +147,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     if not meta:
         gate("Áudio", False, "não achei a música no iTunes")
     artist = primary_artist(meta["artist"]); title = clean_title(meta["title"])
-    slug = folder_name(artist, title)
-    if not same_song_in_folder(config.SONGS / slug, meta):
-        slug = f"{slug}-{meta['itunes_id']}"
+    slug = pasta_da_musica(config.SONGS, meta)
     folder = config.SONGS / slug
     folder.mkdir(parents=True, exist_ok=True); box["folder"] = folder; rep["slug"] = slug
     # refazer: as mesmas fontes da última vez (1.23)

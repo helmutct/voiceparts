@@ -20,9 +20,8 @@ def _log(text: str) -> None:
 
 def _run(step: str, args: list[str] | str, cwd=None, **kw) -> str:
     """um passo; falhou, para tudo (o que já estava instalado continua valendo)"""
-    flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     p = subprocess.run(args, cwd=cwd or config.ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       shell=isinstance(args, str), creationflags=flags, **kw)
+                       shell=isinstance(args, str), creationflags=config.sem_janela(), **kw)
     if p.returncode:
         _log(f"FALHOU {step}: {(p.stderr or p.stdout).strip()[-600:]}")
         raise RuntimeError(step)
