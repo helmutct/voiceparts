@@ -4,7 +4,17 @@ import numpy as np
 import soundfile as sf
 
 from app import cover
-from tests.test_mv import SR, _music
+
+SR = 11025
+
+
+def _music(seconds: float, seed: int) -> np.ndarray:
+    """uma "música" sem repetição: notas aleatórias de 0,25 s com harmônicos"""
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(SR * 0.25)) / SR
+    notes = [sum(np.sin(2 * np.pi * f * k * t) / k for k in (1, 2, 3)) * np.hanning(len(t))
+             for f in 110 * 2 ** (rng.integers(0, 36, int(seconds / 0.25)) / 12)]
+    return (np.concatenate(notes) * 0.2).astype(np.float32)
 
 
 def test_recording_shifted_on_purpose_is_found(tmp_path):

@@ -15,8 +15,8 @@ import time
 
 from rapidfuzz import fuzz
 
-from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, mv, net, official, palco, tema, resources, separate, separation_check, sync, traducao
-from . import escolhas
+from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, net, official, palco, tema, resources, separate, separation_check, sync, traducao
+from . import align, escolhas, placa, render
 from .align import Aligner, load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, key
 from .song import save as save_song
@@ -86,8 +86,6 @@ def render_key(pub, audio: str, theme: str = "classico") -> dict:
     h = lambda data: hashlib.sha1(data).hexdigest()
     code = b"".join(f.read_bytes() for f in sorted((config.VIDEO / "src").rglob("*")) if f.is_file())
     key = {"song": h((pub / "song.json").read_bytes()), "audio": h((pub / f"{audio}.m4a").read_bytes()), "code": h(code), "tema": theme}
-    if (pub / "fundo.mp4").exists():   # 5.1: o MV de fundo também define o vídeo
-        key["fundo"] = h((pub / "fundo.mp4").read_bytes())
     fotos_ = sorted(pub.glob("membro-*.png"))   # 3.7: as fotos da escalação
     if fotos_:
         key["fotos"] = h(b"".join(f.name.encode() + f.read_bytes() for f in fotos_))
@@ -203,7 +201,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             saved.write_text(json.dumps(chosen, ensure_ascii=False), encoding="utf-8")
             # áudio trocado: o que foi feito a partir do antigo não vale mais
             if old_id and old_id != chosen["id"]:
-                for f in ("audio.wav", "vocals.flac", "instrumental.flac", "whisper.json", "song.json", "separacao.json"):
+                for f in ("audio.wav", "vocals.flac", "instrumental.flac", "whisper.json", "song.json", "separacao.json", "alinhador.npz"):
                     (folder / f).unlink(missing_ok=True)
                 log.append(f"áudio trocado ({old_id} → {chosen['id']}): separação e Whisper refeitos")
     rep["musica"] = {**meta, "audio": chosen, "candidatos": log}
@@ -319,6 +317,15 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
 
     # 3) voz isolada
     t = time.time()
+    # 20/11/2026: o tempo de cada passo, no relatório (para saber onde a música demora)
+    passos, ultimo = rep.setdefault("passos_s", {}), [time.time()]
+
+    def passo(nome):
+        agora = time.time(); passos[nome] = round(agora - ultimo[0], 1); ultimo[0] = agora
+    lang = "korean" if any(HANGUL.search(x) for x in texts) else "japanese" if any(KANA.search(x) for x in texts) else None
+    # na nuvem, tudo o que precisa de placa (separar, o vazamento, o Whisper, o alinhador) numa chamada só
+    if placa.remoto() and placa.preparar_voz(folder, lang):
+        passo("separação: placa (separar, vazamento, Whisper e alinhador)")
     vocals, inst = separate.separate(folder)
     # contrato da separação (1.19): voz que vazou no instrumental, guardado por música
     sep_cache = folder / "separacao.json"
@@ -330,23 +337,44 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     # voz que ela ouviria no karaokê, medida contra a voz da própria música. Não impede a música: os
     # juízes que dependem da separação agora comparam, e reprovam sozinhos se ela for ruim (1.42)
     gate("Separação (vazamento)", leak <= -13, f"voz que o separador ainda acha no instrumental: {leak:.1f} dB (limite −13 dB)", blocking=False)
+    passo("separação: resto")
     done("separação", t)
+    # 20/11/2026: os áudios do vídeo só dependem do áudio e da voz separada: começam já, ao mesmo tempo que a sincronia
+    # (eram feitos depois dela, na tela: 31 s esperando à toa)
+    pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
+    made, recipe = pub / "fonte.json", {"audio_id": chosen["id"], "volume": media_check.NORMALIZE_VERSION, "guia": media_check.GUIDE_VOICE}
+    audios = []
+    if not made.exists() or json.loads(made.read_text(encoding="utf-8")) != recipe:
+        from concurrent.futures import ThreadPoolExecutor
+        ex_audios = ThreadPoolExecutor(3)
+        audios = [ex_audios.submit(media_check.normalize, inst, pub / "instrumental.m4a"),
+                  ex_audios.submit(media_check.normalize, folder / "audio.wav", pub / "original.m4a"),
+                  ex_audios.submit(media_check.guide_mix, inst, folder / "vocals.flac", pub / "guia.m4a")]
+        ex_audios.shutdown(wait=False)
 
     # 4) sincronia (frases e palavras) com o Whisper como juiz
     t = time.time()
     voice = load_voice(vocals)
-    lang = "korean" if any(HANGUL.search(x) for x in texts) else "japanese" if any(KANA.search(x) for x in texts) else None
+    passo("sincronia: voz")
     cache = folder / "whisper.json"
     if cache.exists():
         heard = [tuple(x) for x in json.loads(cache.read_text(encoding="utf-8"))]
     else:
         heard = audit.heard_words(voice, lang)
         cache.write_text(json.dumps(heard, ensure_ascii=False), encoding="utf-8")
-    al = Aligner(voice)
+    passo("sincronia: Whisper")
+    # 20/11/2026: o alinhador só depende da voz separada: calculado uma vez por música (um ajuste não carrega o modelo)
+    g = align.guardado(folder)
+    al = Aligner(voice, *(g or (None, None)))
+    if g is None or g[1] is None:
+        align.guardar_logp(folder, al.logp, al.vocab)
+    passo("sincronia: alinhador")
     if cons.get("sem_tempo"):
         cons = sync.plain_consensus(texts, al, cons["ref_id"], duration)
     lines, m = sync.build(cons, voice, duration, rom_words, heard, al)
+    passo("sincronia: frases")
     lk = lyric_check.check(al, lines, heard)
+    passo("sincronia: letra provada")
     # 4.2: a letra mais comum não é a deste áudio: as outras letras candidatas, sozinho (a primeira que o áudio prova)
     if not (lk["posicao"] == 1 or lk["ouvida_posicao"] == 1) and "letra_trocada" not in rep:
         for alt in lrclib.other_texts(ents, cons["ref_id"]):
@@ -394,6 +422,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
 
     # 5) arquivos do vídeo e o teste da tela
     t = time.time()
+    passo("sincronia: resto")
     # o vídeo dura o arquivo de áudio medido, não a duração arredondada do YouTube (que cortava o fim, 1.34)
     song = {"artist": artist, "title": meta["title"], "duration": round(got, 3), "lines": lines, "versao": rep["versao"]["commit"],
             # 4.2: a nota da letra: as provas que ela teve (só humanas e do áudio)
@@ -422,7 +451,9 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     song.pop("members", None)
     pub = config.VIDEO / "public" / "musicas" / slug; pub.mkdir(parents=True, exist_ok=True)
     # 19/11/2026: as fotos que ela escolheu (dos membros, a capa), lidas agora, perto do vídeo (só pelo preparador)
+    passo("tela: letra e ajustes")
     rep["escolhas"] = escolhas.antes_do_video(slug)
+    passo("tela: escolhas dela")
     for f in pub.glob("membro-*.png"):
         f.unlink()
     perfil = grupo.load(artist)
@@ -449,57 +480,37 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
                 item["photo"] = f"membro-{m['id']}.png"
             song["members"].append(item)
     theme = tema.current()   # 5.2: o tema escolhido agora vale para este vídeo
-    # 5.1: o fundo do vídeo é o MV quando ele contém a música inteira no mesmo tempo; senão, a capa. Sem YouTube
-    # agora, fica a capa e a decisão é refeita da próxima vez (não segura a música)
-    try:
-        fundo = mv.prepare(folder, pub, song["artist"], song["title"], song["duration"])
-    except (net.Unavailable, subprocess.CalledProcessError) as e:
-        fundo = {"usa": False, "motivo": str(e)[:120]}
     # 5.5: as pausas longas em que ninguém canta viram "DANCE BREAK" no vídeo
     for l in song["lines"]:
         l.pop("dance_break", None)
+    passo("tela: membros e tradução")
     for i in media_check.dance_breaks(song["lines"], folder / "vocals.flac"):
         song["lines"][i]["dance_break"] = True
+    passo("tela: pausas")
+    # 19/11/2026: o vídeo é branco, sem o MV nem a capa desfocada de fundo (5.1): sai das músicas de antes
     song.pop("fundo", None); song.pop("mv_offset", None)
-    if fundo["usa"]:
-        song["fundo"], song["mv_offset"] = "mv", fundo["offset_s"]
-        why = f"MV ({fundo['titulo']}): {fundo['cobertura']:.0%} da música casa, começa em {fundo['offset_s']} s"
-    elif fundo.get("id"):
-        why = f"capa: o MV casa só {fundo.get('cobertura', 0):.0%} da música num tempo só (partes a mais ou a menos)"
-    else:
-        why = f"capa: {fundo.get('motivo') or 'sem MV oficial'}"
-    gate("Fundo", True, why, blocking=False)
     save_song(folder / "song.json", song)
     shutil.copy(folder / "song.json", pub / "song.json")
     # os áudios do vídeo são refeitos sempre que o áudio escolhido muda; antes, um áudio trocado
     # deixava o vídeo com o áudio velho e os tempos do novo (1.34)
     # a forma de normalizar entra na marca: mudou (1.8, duas passadas), os áudios são refeitos
     # a voz guia (2.9) também: o vídeo "com voz" é o instrumental com ~20% da voz, não a música original
-    made, recipe = pub / "fonte.json", {"audio_id": chosen["id"], "volume": media_check.NORMALIZE_VERSION, "guia": media_check.GUIDE_VOICE}
-    if not made.exists() or json.loads(made.read_text(encoding="utf-8")) != recipe:
-        media_check.normalize(inst, pub / "instrumental.m4a")
-        media_check.normalize(folder / "audio.wav", pub / "original.m4a")
-        media_check.guide_mix(inst, folder / "vocals.flac", pub / "guia.m4a")
-        ffmpeg("-i", str(folder / "capa.jpg"), "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=40,eq=brightness=-0.35:saturation=1.2",
-               "-q:v", "3", str(pub / "fundo.jpg"))
+    if audios:   # (começados depois da separação)
+        for f in audios:
+            f.result()
         made.write_text(json.dumps(recipe), encoding="utf-8")
+    passo("tela: áudios do vídeo")
     # 18/11/2026 (o palco do vídeo): a capa quadrada (o palco das músicas sem membros), as cores dela e os graves por
     # quadro (a luz pulsa com eles)
     escolhas.capa_do_video(folder, pub)   # 19/11/2026: a capa que ela escolheu (a paleta sai da capa do vídeo)
     if palco.preparar(folder, pub, song):
         save_song(folder / "song.json", song)
         shutil.copy(folder / "song.json", pub / "song.json")
-    # 3.8: o quanto o fundo clareia atrás da letra (a capa, ou os quadros do MV, com o véu do tema e o retrato da 3.9):
-    # as cores dos membros são clareadas contra isso. Antes, com o MV valia a referência fixa da 3.5, medida só no Fancy e
-    # sem o retrato: com o retrato por cima, uma cor no limite caía para ~3,5:1 nos MVs (revisão de 09/11/2026)
-    # 19/11/2026: o vídeo é branco (a letra fica sobre o branco, as cores escurecidas para ele): não há fundo a medir
-    letra_bg = None
-    if song.get("fundo_letra") != letra_bg:
-        song.pop("fundo_letra", None)
-        if letra_bg:
-            song["fundo_letra"] = letra_bg
+    # 3.8 (até 19/11/2026): o fundo medido atrás da letra; o vídeo é branco e as cores são escurecidas para ele
+    if song.pop("fundo_letra", None):
         save_song(folder / "song.json", song)
         shutil.copy(folder / "song.json", pub / "song.json")
+    passo("tela: capa e palco")
     ok_o, d_o = media_check.same_audio(pub / "original.m4a", folder / "audio.wav", inst)
     ok_i, d_i = media_check.same_audio(pub / "instrumental.m4a", inst, folder / "audio.wav")
     # a voz guia, medida: quanto da voz separada ela tem para cada parte de instrumental (2.9)
@@ -510,6 +521,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     vol = {n: media_check.loudness(pub / f"{n}.m4a") for n in ("guia", "instrumental")}
     gate("Volume e formato", all(media_check.loudness_ok(*v) for v in vol.values()),
          "; ".join(f"{n} {i:.1f} LUFS, pico {pk:+.1f} dB" for n, (i, pk) in vol.items()), blocking=False)
+    passo("tela: conferência dos áudios")
     # contrato visual (1.21): o componente real, frase por frase: área segura, 2 linhas, fontes.
     # Frase que não cabe em 2 linhas nem com a fonte menor vira duas, e confere de novo (1.45)
     for _ in range(10):
@@ -523,8 +535,10 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
         save_song(folder / "song.json", song)
         shutil.copy(folder / "song.json", pub / "song.json")
     gate("Visual", vis.returncode == 0, " | ".join(vis.stdout.strip().splitlines()[:3]) if vis.stdout else vis.stderr[-200:])
+    passo("tela: visual")
     tela = subprocess.run(["node", str(config.VIDEO / "out" / "tela.cjs"), str(pub / "song.json")], capture_output=True, text=True, encoding="utf-8")
     gate("Tela", tela.returncode == 0, tela.stdout.strip().splitlines()[0] if tela.stdout else tela.stderr[-200:])
+    passo("tela: tela")
     done("tela", t)
 
     # 6) vídeo
@@ -536,10 +550,17 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             mark, wanted = folder / f"{name}.fonte.json", render_key(pub, audio, theme)
             if out.exists() and mark.exists() and json.loads(mark.read_text(encoding="utf-8")) == wanted:
                 continue
-            subprocess.run(["npx", "remotion", "render", "src/index.ts", "KaraokeCelular", str(out), "--codec=h264",
-                            "--hardware-acceleration=if-possible", "--color-space=bt709", f'--props={{"folder":"musicas/{slug}","audio":"{audio}","tema":"{theme}"}}'],
-                           cwd=config.VIDEO, check=True, capture_output=True, shell=True)
+            karaoke = folder / "video-karaoke.mp4"
+            if name == "video-comvoz.mp4" and karaoke.exists():
+                # 20/11/2026: os quadros são os mesmos do karaokê (só o som muda): o vídeo com voz é o do karaokê com o
+                # áudio guia, sem render de novo (segundos, em vez de outro render inteiro)
+                ffmpeg("-i", str(karaoke), "-i", str(pub / f"{audio}.m4a"), "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest",
+                       "-movflags", "+faststart", str(out))
+            else:
+                # (na nuvem, em pedaços ao mesmo tempo: app/render.py)
+                render.remotion(out, {"folder": f"musicas/{slug}", "audio": audio, "tema": theme})
             mark.write_text(json.dumps(wanted), encoding="utf-8")
+        passo("vídeo: render")
         ok, details, form_ok, form = True, [], True, []
         for name, right, wrong, voice in (("video-karaoke.mp4", "instrumental", "original", (-1.0, media_check.NO_VOICE_MAX)),
                                           ("video-comvoz.mp4", "guia", "original", media_check.GUIDE_RANGE)):
@@ -548,22 +569,27 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             starts = [float(x.split(",")[1]) for x in probe]; durs = [float(x.split(",")[2]) for x in probe]
             # o som de dentro do MP4 conferido contra o áudio certo, não só a duração (1.34)
             same, d = media_check.same_audio(folder / name, pub / f"{right}.m4a", pub / f"{wrong}.m4a")
-            # e quanto de voz ele tem: nenhuma no karaokê, ~20% no com voz (2.9)
-            share = media_check.voice_ratio(folder / name, inst, folder / "vocals.flac")
+            # e quanto de voz ele tem: nenhuma no karaokê, ~20% no com voz (2.9). 20/11/2026: o som do com voz é o guia.m4a
+            # copiado, sem recodificar, e a tela já mediu a voz e o volume dele: não mede de novo
+            copia = name == "video-comvoz.mp4"
+            share = g if copia else media_check.voice_ratio(folder / name, inst, folder / "vocals.flac")
             ok &= all(s == 0 for s in starts) and max(durs) - min(durs) < 0.2 and same and voice[0] <= share <= voice[1]
             details.append(f"{name}: {' '.join(probe)}; {d}; voz {share:.2f}")
             # o render recodifica o som (1.8) e define o índice e a cor (1.11): conferidos de novo, sem bloquear
-            i, pk = media_check.loudness(folder / name)
+            i, pk = vol["guia"] if copia else media_check.loudness(folder / name)
             fit, layout = media_check.mp4_ok(folder / name)
             form_ok &= media_check.loudness_ok(i, pk) and fit
             form.append(f"{name}: {i:.1f} LUFS, pico {pk:+.1f} dB; {layout}")
         gate("Arquivo", ok, " | ".join(details))
         gate("Volume e formato do vídeo", form_ok, " | ".join(form), blocking=False)
-        # o vídeo pronto, quadro a quadro, contra a página que o Visual conferiu (1.34)
-        frames = [subprocess.run(["node", "check/visual.mjs", str(pub / "song.json"), "--video", str(folder / name), "--fundo", str(pub / "fundo.jpg"), "--tema", theme],
-                                 cwd=config.VIDEO, capture_output=True, text=True, encoding="utf-8") for name in ("video-karaoke.mp4", "video-comvoz.mp4")]
+        passo("vídeo: conferência do arquivo")
+        # o vídeo pronto, quadro a quadro, contra a página que o Visual conferiu (1.34). 20/11/2026: só o do karaokê; o com voz
+        # tem os mesmos quadros (é o do karaokê com outro áudio, copiado sem recodificar), e o arquivo dele já foi conferido acima
+        frames = [subprocess.run(["node", "check/visual.mjs", str(pub / "song.json"), "--video", str(folder / name), "--tema", theme],
+                                 cwd=config.VIDEO, capture_output=True, text=True, encoding="utf-8") for name in ("video-karaoke.mp4",)]
         gate("Vídeo (quadros)", all(f.returncode == 0 for f in frames),
              " | ".join(" ".join(f.stdout.strip().splitlines()[:2]) if f.stdout else f.stderr[-200:] for f in frames))
+        passo("vídeo: quadros")
         done("vídeo", t)
 
 

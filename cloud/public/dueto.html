@@ -140,7 +140,7 @@
       S.escolhidas = await fetch("/api/dueto/fotos", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       S.ls = recomendada();
       $("escolha").hidden = false;
-      $("quando").textContent = `O computador do papai faz o vídeo ${await quandoFica(MIN)}.`;
+      $("quando").textContent = `O vídeo fica pronto ${await quandoFica(MIN)}.`;
       await atualizar();
     }
     // o que está pronto e o que está sendo feito; enquanto algum está sendo feito, confere de novo a cada 10 s

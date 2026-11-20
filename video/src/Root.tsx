@@ -6,9 +6,7 @@ const FPS = 30;
 // pasta da música em public/ e qual áudio usar ("instrumental" ou "original"); o tema (5.2) vem nas props do render
 type RenderProps = KaraokeProps & { folder: string; audio: string };
 
-const defaults: RenderProps = { folder: "_teste/unforgiven", audio: "instrumental", audioUrl: "", backgroundUrl: "" };
-
-// 5.1: com o MV casando com a música inteira, o fundo é ele (fundo.mp4, já cortado no começo da música)
+const defaults: RenderProps = { folder: "_teste/unforgiven", audio: "instrumental", audioUrl: "" };
 
 const metadata = async ({ props }: { props: RenderProps }) => {
   const song = await fetch(staticFile(`${props.folder}/song.json`)).then((r) => r.json());
@@ -20,9 +18,8 @@ const metadata = async ({ props }: { props: RenderProps }) => {
       ...props,
       song,
       audioUrl: staticFile(`${props.folder}/${props.audio}.m4a`),
-      backgroundUrl: staticFile(`${props.folder}/fundo.jpg`),
+      pasta: staticFile(props.folder),
       capaUrl: temCapa ? staticFile(`${props.folder}/capa.jpg`) : undefined,
-      backgroundVideoUrl: song.fundo === "mv" ? staticFile(`${props.folder}/fundo.mp4`) : undefined,
     },
   };
 };

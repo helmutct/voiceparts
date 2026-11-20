@@ -11,8 +11,6 @@ export function problemas(song: any): string[] {
   for (const k of ["artist", "title"]) if (typeof song[k] !== "string" || !song[k]) out.push(`falta ${k}`);
   if (!num(song.duration) || song.duration <= 0) out.push("duration inválida");
   if ("lyrics_offset" in song && !(num(song.lyrics_offset) && Math.abs(song.lyrics_offset) <= MAX_OFFSET_S)) out.push(`lyrics_offset fora de ±${MAX_OFFSET_S} s`);
-  // 5.1: o fundo do vídeo, o MV ou a capa
-  if (!["mv", "capa"].includes(song.fundo ?? "capa") || ("mv_offset" in song && !num(song.mv_offset))) out.push("fundo deve ser mv ou capa, com mv_offset em segundos");
   const lines = song.lines;
   if (!Array.isArray(lines) || !lines.length) return [...out, "sem frases"];
   let antes = -Infinity;

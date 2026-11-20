@@ -247,12 +247,10 @@ def com_voz(folder: Path, video: Path) -> Path | None:
 def render(folder: Path, voiceparts: str, you: str, ls: dict[str, str]) -> Path:
     """o vídeo do dueto (video-dueto-<voiceparts>_<you>.mp4: os ids têm hífen, não sublinhado), com o instrumental inteiro,
     e a divisão com que ele foi feito ao lado (video-dueto-<voiceparts>_<you>.json: o celular mostra, o cover usa)"""
-    import subprocess
+    from . import render as remotion
 
     out = folder.resolve() / f"video-dueto-{voiceparts}_{you}.mp4"   # o render roda dentro de video/
-    p = json.dumps(props(folder, voiceparts, you, ls))
-    subprocess.run(["npx", "remotion", "render", "src/index.ts", "KaraokeCelular", str(out), "--codec=h264", "--hardware-acceleration=if-possible",
-                    "--color-space=bt709", f"--props={p}"], cwd=config.VIDEO, check=True, capture_output=True, shell=True)   # o npx é um .cmd
+    remotion.remotion(out, props(folder, voiceparts, you, ls))   # 20/11/2026: na nuvem, em pedaços
     out.with_suffix(".json").write_text(json.dumps({"voiceparts": voiceparts, "you": you, "lados": ls}, ensure_ascii=False), encoding="utf-8")
     com_voz(folder, out)
     return out

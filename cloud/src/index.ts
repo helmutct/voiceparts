@@ -10,6 +10,9 @@ interface Env {
   // 2.18: a chave VAPID do aviso "ficou pronta" (segredos do Worker; sem elas, o app só não avisa)
   VAPID_PUBLIC?: string;
   VAPID_PRIVATE_JWK?: string;
+  // 20/11/2026: onde as músicas são preparadas ("nuvem" ou "pc", do .env do papai) e o endereço que acorda a nuvem (Modal)
+  PREPARO?: string;
+  MODAL_URL?: string;
 }
 
 const COOKIE = "aos";
@@ -82,7 +85,9 @@ const PC_OFF_MS = 2 * 60 * 1000;
 // pedido "preparando" sem notícia há mais que isto: o PC desligou no meio e ele volta para a fila
 const STUCK_MS = 20 * 60 * 1000;
 // "esperando" devolve o pedido à fila (bloqueio do YouTube, 2.4)
-const STATES = ["esperando", "preparando", "pronta", "quase pronta", "não dá", "tentar depois", "erro"];
+// "baixar no pc" (20/11/2026): com o preparo na nuvem, o YouTube não deixa a nuvem baixar; a música nova espera o PC baixar o
+// áudio, e a nuvem faz o resto
+const STATES = ["esperando", "preparando", "pronta", "quase pronta", "não dá", "tentar depois", "erro", "baixar no pc"];
 
 async function body(request: Request): Promise<Record<string, unknown> | null> {
   try {
@@ -150,9 +155,62 @@ async function avisarCom(env: Env, aviso: { titulo: string; corpo: string; url: 
   return r;
 }
 
-async function signal(env: Env): Promise<void> {
+// o sinal de vida de quem prepara: o PC (tabela pc) ou a nuvem (que manda o cabeçalho X-Preparo: nuvem; fica no config,
+// em "nuvem_sinal")
+const daNuvem = (request?: Request) => request?.headers.get("X-Preparo") === "nuvem";
+async function signal(env: Env, request?: Request): Promise<void> {
+  if (daNuvem(request)) {
+    await env.DB.prepare("insert into config (chave, valor, atualizado) values ('nuvem_sinal', ?, ?) on conflict(chave) do update set valor = excluded.valor, atualizado = excluded.atualizado")
+      .bind(now(), now()).run();
+    return;
+  }
   await env.DB.prepare("insert into pc (id, ultimo_sinal) values (1, ?) on conflict(id) do update set ultimo_sinal = excluded.ultimo_sinal")
     .bind(now()).run();
+}
+async function sinalDaNuvem(env: Env): Promise<number> {
+  const r = await env.DB.prepare("select valor from config where chave = 'nuvem_sinal'").first<{ valor: string }>();
+  return r ? Date.parse(r.valor) : 0;
+}
+
+// 20/11/2026: o preparo na nuvem (Modal). Nada fica ligado lá: a cada pedido (e a cada 5 min, se ficou trabalho parado),
+// o Worker chama o endereço que acorda a fila, e ela sai quando a fila esvazia
+const naNuvem = (env: Env) => env.PREPARO === "nuvem" && !!env.MODAL_URL;
+// sem notícia da nuvem há mais que isto, com trabalho esperando: o Worker acorda de novo
+const NUVEM_QUIETA_MS = 5 * 60 * 1000;
+// acordar não deu certo e o trabalho espera há mais que isto: provavelmente o limite do mês (spend limit) acabou
+const NUVEM_PARADA_MS = 15 * 60 * 1000;
+const MOTIVO_NUVEM = "A nuvem não respondeu (o limite do mês pode ter acabado). Tento de novo sozinho.";
+async function trabalhoDaNuvem(env: Env): Promise<{ desde: number } | null> {
+  const p = await env.DB.prepare("select min(atualizado) as desde from pedidos where estado = 'esperando' and (tentar_em is null or tentar_em <= ?)")
+    .bind(now()).first<{ desde: string | null }>();
+  const g = await env.DB.prepare("select min(criado) as desde from gravacoes where montada is null").first<{ desde: string | null }>().catch(() => null);
+  const f = await env.DB.prepare(`select min(atualizado) as desde from pedidos where estado in ('esperando', 'baixar no pc') and fotos is null
+    and tipo in ('musica', 'colar')`).first<{ desde: string | null }>().catch(() => null);
+  const ds = [p?.desde, g?.desde, f?.desde].filter((x): x is string => !!x).map((x) => Date.parse(x));
+  return ds.length ? { desde: Math.min(...ds) } : null;
+}
+async function acordarNuvem(env: Env, forcar = false): Promise<boolean> {
+  if (!naNuvem(env)) return false;
+  if (!forcar && !(await trabalhoDaNuvem(env))) return false;
+  try {
+    const r = await fetch(env.MODAL_URL!, { method: "POST", headers: { Authorization: `Bearer ${env.APP_UPLOAD_SECRET}` }, signal: AbortSignal.timeout(20000) });
+    if (!r.ok) console.error("nuvem: acordar respondeu", r.status, (await r.text()).slice(0, 300));
+    return r.ok;
+  } catch (e) {
+    console.error("nuvem: acordar falhou", e instanceof Error ? e.message : String(e));
+    return false;
+  }
+}
+// a cada 5 min (cron): trabalho esperando e a nuvem quieta, acorda; se nem assim ela responde há 15 min, o pedido mostra o
+// motivo (e continua na fila: volta sozinho quando a nuvem responder)
+async function vigiarNuvem(env: Env, agora = Date.now()): Promise<void> {
+  if (!naNuvem(env)) return;
+  const t = await trabalhoDaNuvem(env);
+  if (!t || agora - (await sinalDaNuvem(env)) < NUVEM_QUIETA_MS) return;
+  const ok = await acordarNuvem(env, true);
+  if (!ok && agora - t.desde > NUVEM_PARADA_MS) {
+    await env.DB.prepare("update pedidos set motivo = ? where estado = 'esperando' and motivo is null").bind(MOTIVO_NUVEM).run();
+  }
 }
 
 // rotas do PC: só com o segredo de envio
@@ -256,12 +314,12 @@ async function temaAtual(env: Env): Promise<string> {
 
 async function pcApi(request: Request, env: Env, path: string): Promise<Response> {
   if (path === "/api/pc/sinal" && request.method === "POST") {
-    await signal(env);
+    await signal(env, request);
     return Response.json({ ok: true });
   }
   // o PC acabou de ligar: o que ele estava preparando quando desligou volta para a fila na hora (2.4)
   if (path === "/api/pc/retomar" && request.method === "POST") {
-    await signal(env);
+    await signal(env, request);
     const r = await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null, progresso = null where estado = 'preparando'").run();
     return Response.json({ retomados: r.meta.changes });
   }
@@ -298,7 +356,7 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
   }
   // 8.1: a limpeza semanal da nuvem: os vídeos das músicas salvas na galeria, enviados há mais de `dias` (30) e salvos
-  // depois de enviados, saem do R2; ficam o song.json, os áudios e o fundo. A música continua na lista, como "limpa"
+  // depois de enviados, saem do R2; ficam o song.json, os áudios e a capa. A música continua na lista, como "limpa"
   if (path === "/api/pc/limpar" && request.method === "POST") {
     const dias = Number((await body(request))?.dias ?? LIMPAR_DIAS);
     const { results } = await env.DB.prepare("select slug, salva from musicas where salva is not null and limpa is null").all<{ slug: string; salva: string }>();
@@ -361,7 +419,7 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
   // 19/11/2026: a pré-análise: os pedidos de música nova sem as fotos do vídeo ainda (o PC acha o grupo, as fotos, ou a
   // capa, em ~1 min, à parte da música); e o que ele achou, ou que ele já leu as escolhas dela (perto do vídeo)
   if (path === "/api/pc/pre-analise" && request.method === "GET") {
-    const { results } = await env.DB.prepare(`select id, itunes_id, titulo, artista, tipo, estado from pedidos where estado in ('esperando', 'preparando', 'tentar depois')
+    const { results } = await env.DB.prepare(`select id, itunes_id, titulo, artista, tipo, estado from pedidos where estado in ('esperando', 'preparando', 'tentar depois', 'baixar no pc')
       and fotos is null and tipo in ('musica', 'colar') order by id limit 10`).all();
     return Response.json({ pedidos: results });
   }
@@ -395,13 +453,34 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
   }
   // dá sinal de vida e pega o pedido mais antigo da fila
   if (path === "/api/pc/proximo" && request.method === "POST") {
-    await signal(env);
+    await signal(env, request);
+    // com o preparo na nuvem, o PC só baixa o áudio das músicas novas (/api/pc/baixar)
+    if (naNuvem(env) && !daNuvem(request)) return Response.json({ pedido: null });
+    // a nuvem respondeu: o aviso de "não respondeu" sai dos pedidos
+    if (daNuvem(request)) await env.DB.prepare("update pedidos set motivo = null where motivo = ?").bind(MOTIVO_NUVEM).run();
     const stuck = new Date(Date.now() - STUCK_MS).toISOString();
     await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null where estado = 'preparando' and atualizado < ?").bind(stuck).run();
     const p = await env.DB.prepare(`update pedidos set estado = 'preparando', atualizado = ?
       where id = (select id from pedidos where estado = 'esperando' and (tentar_em is null or tentar_em <= ?) order by id limit 1)
       returning *`).bind(now(), now()).first();
     return Response.json({ pedido: p ?? null });
+  }
+  // 20/11/2026: as músicas novas que esperam o PC baixar o áudio (com o preparo na nuvem)
+  if (path === "/api/pc/baixar" && request.method === "GET") {
+    await signal(env, request);
+    const { results } = await env.DB.prepare("select id, itunes_id, titulo, artista, tipo from pedidos where estado = 'baixar no pc' order by id limit 5").all();
+    return Response.json({ pedidos: results });
+  }
+  // o áudio que o PC baixou já está em pedidos/<id>/audio/: o pedido volta para a fila, e a nuvem acorda
+  const audioPronto = path.match(/^\/api\/pc\/pedido\/(\d+)\/audio$/);
+  if (audioPronto && request.method === "POST") {
+    const id = Number(audioPronto[1]);
+    if (!(await env.FILES.head(`pedidos/${id}/audio/audio.m4a`))) return bad("falta o áudio");
+    const slug = text((await body(request))?.slug, 120);
+    const r = await env.DB.prepare("update pedidos set estado = 'esperando', etapa = null, progresso = null, slug = coalesce(?, slug), atualizado = ? where id = ? and estado = 'baixar no pc'")
+      .bind(slug, now(), id).run();
+    if (r.meta.changes) await acordarNuvem(env);
+    return r.meta.changes ? Response.json({ ok: true }) : notFound();
   }
   const m = path.match(/^\/api\/pc\/pedido\/(\d+)$/);
   if (m && request.method === "POST") {
@@ -420,7 +499,7 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
       await env.DB.prepare("update pedidos set tentativas = tentativas + 1, tentar_em = ? where id = ?")
         .bind(new Date(Date.now() + b.tentar_em_s * 1000).toISOString(), Number(m[1])).run();
     }
-    await signal(env);
+    await signal(env, request);
     // o You & Me ficou pronto, ou um pedido não deu certo: avisa os celulares
     if (r.meta.changes && ["pronta", "não dá", "erro"].includes(estado)) {
       const p = await env.DB.prepare("select tipo, titulo, artista, slug from pedidos where id = ?").bind(Number(m[1]))
@@ -477,10 +556,12 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa, tocada, limpa from musicas order by coalesce(tocada, atualizada) desc").all();
     // (19/11/2026: com as fotos do vídeo de cada pedido; sem a coluna ainda, migração 0017 não aplicada, a lista sai sem elas)
     const consulta = (fotos: string) => env.DB.prepare(
-      `select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo${fotos} from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro') order by id desc limit 30`).all();
+      `select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo${fotos} from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro', 'baixar no pc') order by id desc limit 30`).all();
     const { results: pedidos } = await consulta(", fotos").catch(() => consulta(""));
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
-    const ligado = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
+    const computador = !!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS;
+    // 20/11/2026: com o preparo na nuvem, quem prepara está sempre disponível (o computador só baixa o áudio das novas)
+    const nuvem = naNuvem(env), ligado = nuvem || computador;
     // os You & Me prontos de cada música (pelos arquivos), para o Início mostrar e abrir. Numa listagem só da pasta das
     // músicas (mil arquivos por consulta), em vez de uma consulta por música a cada atualização da tela (18/11/2026: com
     // a biblioteca crescendo, passaria do limite grátis do R2)
@@ -496,7 +577,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
       cursor = l.cursor;
     }
     for (const m of musicas) m.duetos_prontos = duetos.get(m.slug as string) ?? [];
-    return Response.json({ musicas, pedidos, pc: { ligado, ultimo_sinal: pc?.ultimo_sinal ?? null } });
+    return Response.json({ musicas, pedidos, preparo: nuvem ? "nuvem" : "pc", pc: { ligado, computador, ultimo_sinal: pc?.ultimo_sinal ?? null } });
   }
   // 2.18: o aviso "ficou pronta": a chave pública para a inscrição, guardar a inscrição, e qual música ficou pronta
   if (path === "/api/avisos/chave" && request.method === "GET") return Response.json({ chave: env.VAPID_PUBLIC ?? null });
@@ -914,12 +995,13 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     // já tem ou já pediu: não pede de novo
     const tem = await env.DB.prepare("select slug from musicas where itunes_id = ?").bind(b.itunes_id).first();
     if (tem) return Response.json({ ja_tem: tem.slug });
-    const aberto = await env.DB.prepare("select id from pedidos where itunes_id = ? and estado in ('esperando', 'preparando')").bind(b.itunes_id).first();
+    const aberto = await env.DB.prepare("select id from pedidos where itunes_id = ? and estado in ('esperando', 'preparando', 'baixar no pc')").bind(b.itunes_id).first();
     if (aberto) return Response.json({ id: aberto.id });
     // a capa só do servidor de imagens da Apple (vem da busca do iTunes)
     const capa = text(b.capa, 300);
-    const r = await env.DB.prepare("insert into pedidos (itunes_id, titulo, artista, capa, criado, atualizado) values (?, ?, ?, ?, ?, ?) returning id")
-      .bind(b.itunes_id, titulo, artista, capa && /^https:\/\/is\d+-ssl\.mzstatic\.com\//.test(capa) ? capa : null, now(), now()).first();
+    // 20/11/2026: com o preparo na nuvem, a música nova começa esperando o PC baixar o áudio
+    const r = await env.DB.prepare("insert into pedidos (itunes_id, titulo, artista, capa, estado, criado, atualizado) values (?, ?, ?, ?, ?, ?, ?) returning id")
+      .bind(b.itunes_id, titulo, artista, capa && /^https:\/\/is\d+-ssl\.mzstatic\.com\//.test(capa) ? capa : null, naNuvem(env) ? "baixar no pc" : "esperando", now(), now()).first();
     // 19/11/2026: um grupo que o app já conhece: as fotos do vídeo dá para escolher na hora, sem esperar o computador
     const g = grupoSlug(artistaPrincipal(artista));
     if (r?.id && (await env.FILES.head(`grupos/${g}.json`))) {
@@ -941,7 +1023,11 @@ async function guarded(path: string, run: () => Promise<Response>): Promise<Resp
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  // 20/11/2026: a cada 5 min, a nuvem com trabalho parado é acordada de novo
+  async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(vigiarNuvem(env));
+  },
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith("/api/upload/") && request.method === "PUT") {
@@ -983,7 +1069,13 @@ export default {
         icons: [{ src: "/icone-192.png", sizes: "192x192", type: "image/png" }, { src: "/icone-512.png", sizes: "512x512", type: "image/png" }],
       }), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "private, no-store" } });
     }
-    if (url.pathname.startsWith("/api/")) return guarded(url.pathname, () => appApi(request, env, url.pathname));
+    if (url.pathname.startsWith("/api/")) {
+      // um pedido, um dueto, um ajuste ou uma gravação dela: com o preparo na nuvem, acorda a nuvem (se houver trabalho)
+      // (depois da resposta: o pedido já está gravado quando a nuvem procura trabalho)
+      const resposta = await guarded(url.pathname, () => appApi(request, env, url.pathname));
+      if (request.method !== "GET" && naNuvem(env)) ctx.waitUntil(acordarNuvem(env).catch(() => false));
+      return resposta;
+    }
 
     if (url.pathname.startsWith("/files/") && (request.method === "GET" || request.method === "HEAD")) {
       const key = fileKey(url.pathname, "/files/");

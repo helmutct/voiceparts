@@ -103,16 +103,26 @@ def normalize(src, dst) -> None:
     _encode(src, dst, chain(CEILINGS_DB[0]))
     if loudness(dst)[1] <= aim:
         return
-    tried = []
-    for c in CEILINGS_DB[1:]:
-        _encode(src, dst, chain(c))
-        i, peak = loudness(dst)
-        tried.append((peak <= aim, i, c))
+    # 20/11/2026: os outros tetos codificados e medidos ao mesmo tempo, cada um no seu arquivo (eram até 18 codificações e
+    # 18 medidas, uma depois da outra: 136 s na nuvem), e o escolhido fica sem codificar de novo. A escolha é a mesma
+    from concurrent.futures import ThreadPoolExecutor
+    from . import config
+
+    def tentar(c):
+        f = dst.with_name(f"{dst.stem}.teto{c:+.2f}{dst.suffix}")
+        _encode(src, f, chain(c))
+        i, peak = loudness(f)
+        return peak <= aim, i, c, f
+    with ThreadPoolExecutor(max(1, min(len(CEILINGS_DB) - 1, config.cpus()))) as ex:
+        tried = list(ex.map(tentar, CEILINGS_DB[1:]))
     ok = [t for t in tried if t[0]]
     # a mais alta entre as que seguram o pico; nenhuma segurou: a de pico mais baixo, e "Volume e formato" registra
     best = max(ok, key=lambda t: t[1])[2] if ok else CEILINGS_DB[-1]
-    if best != CEILINGS_DB[-1]:
-        _encode(src, dst, chain(best))
+    for _, _, c, f in tried:
+        if c == best:
+            f.replace(dst)
+        else:
+            f.unlink(missing_ok=True)
 
 
 # 2.9: a voz guia é o instrumental com ~20% da voz original (−14 dB): dá para seguir a melodia, e ela continua
@@ -217,52 +227,3 @@ def same_audio(got, right, wrong) -> tuple[bool, str]:
     first = beats_shifted(g, r)
     ok = first and c > cw and abs(lag) <= MAX_LAG_S and dur <= 0.2
     return ok, f"correlação {c:.2f} (com a outra faixa {cw:.2f}; {'vence' if first else 'não vence'} o áudio deslocado), atraso {lag * 1000:+.0f} ms, duração ±{dur:.2f}s"
-
-
-# 3.8: a área atrás da letra no vídeo (18/11/2026, o palco: a frase de antes em ~700, a atual em 880 com até duas linhas,
-# o Hangul e o ad-lib; x 70–910, y 680–1300 de 1080×1920)
-LETRA_BOX = (70, 680, 910, 1300)
-# 3.9: o retrato grande atrás da letra (RETRATO_ALFA e RETRATO_BRILHO do Karaoke.tsx; tests/test_media_check.py confere)
-RETRATO_ALFA, RETRATO_BRILHO = 0.18, 0.45
-
-
-def _lyric_lum(img, veil_rgb, alpha: float, retrato: bool) -> float:
-    """a luminância do ponto 95% mais claro atrás da letra, numa imagem de 1080×1920 (ou proporcional)"""
-    import numpy as np
-
-    k = img.width / 1080
-    px = np.asarray(img.convert("RGB").crop(tuple(round(v * k) for v in LETRA_BOX)), dtype=float) / 255
-    px = alpha * np.array(veil_rgb) / 255 + (1 - alpha) * px
-    if retrato:
-        px = (1 - RETRATO_ALFA) * px + RETRATO_ALFA * RETRATO_BRILHO
-    lin = np.where(px <= 0.03928, px / 12.92, ((px + 0.055) / 1.055) ** 2.4)
-    return float(np.percentile(lin @ np.array([0.2126, 0.7152, 0.0722]), 95))
-
-
-def _hex_gray(y: float) -> str:
-    v = 12.92 * y if y <= 0.0031308 else 1.055 * y ** (1 / 2.4) - 0.055
-    return "#" + f"{round(v * 255):02x}" * 3
-
-
-def lyric_background_mv(fundo_mp4, veil_rgb, alpha: float, retrato: bool = False) -> str:
-    """o mesmo, com o MV de fundo: um quadro a cada 3 s, e o quadro 95% mais claro (um clarão de um quadro não decide)"""
-    import tempfile
-    from pathlib import Path
-
-    import numpy as np
-    from PIL import Image
-
-    from . import config
-    with tempfile.TemporaryDirectory(dir=config.TMP) as d:
-        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(fundo_mp4), "-vf", "fps=1/3,scale=540:960", f"{d}/q%04d.png"], check=True)
-        lums = [_lyric_lum(Image.open(f), veil_rgb, alpha, retrato) for f in sorted(Path(d).glob("*.png"))]
-    return _hex_gray(float(np.percentile(lums, 95)))
-
-
-def lyric_background(fundo_jpg, veil_rgb, alpha: float, retrato: bool = False) -> str:
-    """o fundo atrás da letra, como fica no vídeo (a capa desfocada com o véu do tema por cima): o ponto 95% mais claro,
-    em #rrggbb, para as cores dos membros serem clareadas contra ele (3.5, 3.8). Com o retrato grande (3.9), o pior
-    caso: um retrato branco por cima, com a opacidade e o brilho dele"""
-    from PIL import Image
-
-    return _hex_gray(_lyric_lum(Image.open(fundo_jpg), veil_rgb, alpha, retrato))

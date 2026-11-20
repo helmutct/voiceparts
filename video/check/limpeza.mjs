@@ -38,8 +38,8 @@ check((await salvou).status() === 200, "salvar na galeria avisou a nuvem (/api/s
 // 2) a limpeza da nuvem (prazo zerado só nesta conferência) e o WAV do PC
 const limpas = JSON.parse(await py(`import json; from app import preparador; print(json.dumps(preparador._post('/api/pc/limpar', {'dias': 0})))`)).limpas;
 check(limpas.includes(SLUG), `a nuvem limpou: ${limpas.join(", ")}`);
-const st = Object.fromEntries(await Promise.all(["video-karaoke.mp4", "video-comvoz.mp4", "song.json", "original.m4a", "fundo.jpg"].map(async (f) => [f, await status(f)])));
-check(st["video-karaoke.mp4"] === 404 && st["video-comvoz.mp4"] === 404 && ["song.json", "original.m4a", "fundo.jpg"].every((f) => st[f] === 200),
+const st = Object.fromEntries(await Promise.all(["video-karaoke.mp4", "video-comvoz.mp4", "song.json", "original.m4a"].map(async (f) => [f, await status(f)])));
+check(st["video-karaoke.mp4"] === 404 && st["video-comvoz.mp4"] === 404 && ["song.json", "original.m4a"].every((f) => st[f] === 200),
   `os vídeos saíram e o resto ficou (${Object.entries(st).map(([f, s]) => `${f} ${s}`).join(", ")})`);
 await py(`from pathlib import Path; Path("data/songs/${SLUG}/audio.wav").unlink()`);
 check(!existsSync(WAV), "o WAV do PC saiu (o original fica)");

@@ -11,6 +11,8 @@
   },
   // 2.12: os registros do Worker (erros da API e da tela) ficam guardados no painel da Cloudflare
   "observability": { "enabled": true },
+  // 20/11/2026: a cada 5 min, com o preparo na nuvem, acorda a nuvem se ficou trabalho parado (vigiarNuvem)
+  "triggers": { "crons": ["*/5 * * * *"] },
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "voiceparts-on-stage" }],
   // pedidos, biblioteca e o último sinal do PC (2.2)
   "d1_databases": [

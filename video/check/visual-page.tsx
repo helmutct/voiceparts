@@ -11,7 +11,6 @@ declare global {
     __SONG: Song;
     __measure: (frame: number) => Promise<Record<string, { top: number; bottom: number; left: number; right: number; height: number; fontSize: number; rows: number }>>;
     __glyphs: (text: string, fonts: string[]) => string[];
-    __BG?: string;
     __TEMA?: string;
     __CAPA?: string;
     __DUETO?: { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you">; fotos?: { voiceparts?: string; you?: string } };
@@ -22,14 +21,13 @@ declare global {
 
 const FPS = 30;
 const ref = createRef<PlayerRef>();
-const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 
 createRoot(document.getElementById("app")!).render(
   <Player
     ref={ref}
     component={Karaoke}
-    inputProps={{ song: window.__SONG, audioUrl: SILENCE, backgroundUrl: window.__BG ?? PIXEL, tema: window.__TEMA, capaUrl: window.__CAPA, dueto: window.__DUETO }}
+    inputProps={{ song: window.__SONG, audioUrl: SILENCE, tema: window.__TEMA, capaUrl: window.__CAPA, dueto: window.__DUETO }}
     durationInFrames={Math.ceil(window.__SONG.duration * FPS)}
     fps={FPS}
     compositionWidth={1080}

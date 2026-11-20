@@ -24,13 +24,14 @@ class Blocked(Unavailable):
     """o serviço está recusando este computador ("confirme que não é um robô"): insistir só piora (1.54)"""
 
 
-def get_json(service: str, url: str, params: dict | None = None, tries: int = 4, timeout: int = 60, method: str = "GET", data=None):
-    """resposta JSON de um serviço, ou `Unavailable(service)`. Devolve (json, headers)."""
+def get_json(service: str, url: str, params: dict | None = None, tries: int = 4, timeout: int = 60, method: str = "GET", data=None, session=None):
+    """resposta JSON de um serviço, ou `Unavailable(service)`. Devolve (json, headers). Com `session`, os pedidos
+    reaproveitam a mesma conexão (muitos pedidos seguidos ao mesmo serviço)."""
     last = None
     for attempt in range(tries):
         calls[service] += 1
         try:
-            r = requests.request(method, url, params=params, data=data, headers={"User-Agent": config.USER_AGENT}, timeout=timeout)
+            r = (session or requests).request(method, url, params=params, data=data, headers={"User-Agent": config.USER_AGENT}, timeout=timeout)
             if r.status_code == 200:
                 body = r.json()
                 if isinstance(body, (list, dict)):

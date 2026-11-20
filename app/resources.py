@@ -8,6 +8,7 @@ tamanho medido dos passos.
 import ctypes
 import ctypes.wintypes as wt
 import shutil
+import sys
 
 from . import config, net
 
@@ -22,13 +23,27 @@ class _Perf(ctypes.Structure):
                 ("PageSize", ctypes.c_size_t), ("HandleCount", wt.DWORD), ("ProcessCount", wt.DWORD), ("ThreadCount", wt.DWORD)]
 
 
+def _meminfo() -> dict[str, float]:
+    """20/11/2026, na nuvem (Linux): a memória vem do /proc/meminfo, em GB"""
+    out = {}
+    for linha in open("/proc/meminfo", encoding="utf-8"):
+        nome, valor = linha.split(":", 1)
+        out[nome] = int(valor.split()[0]) / 2**20
+    return out
+
+
 def commit_free_gb() -> float:
+    if sys.platform != "win32":
+        return _meminfo().get("MemAvailable", 0.0)
     p = _Perf(); p.cb = ctypes.sizeof(_Perf)
     ctypes.WinDLL("psapi").GetPerformanceInfo(ctypes.byref(p), p.cb)
     return (p.CommitLimit - p.CommitTotal) * p.PageSize / 2**30
 
 
 def commit_used_gb() -> float:
+    if sys.platform != "win32":
+        m = _meminfo()
+        return m.get("MemTotal", 0.0) - m.get("MemAvailable", 0.0)
     p = _Perf(); p.cb = ctypes.sizeof(_Perf)
     ctypes.WinDLL("psapi").GetPerformanceInfo(ctypes.byref(p), p.cb)
     return p.CommitTotal * p.PageSize / 2**30
@@ -51,7 +66,7 @@ def problems(commit_gb: float, project_gb: float, system_gb: float) -> list[str]
 
 def check() -> None:
     """sem folga, a música fica para depois, com o motivo: nada foi decidido sobre ela"""
-    system = disk_free_gb("C:\\")
+    system = disk_free_gb("C:\\" if sys.platform == "win32" else "/")
     # o Windows aumenta o arquivo de paginação sozinho, enquanto houver espaço no C: (medido: 19 → 21 GB)
     commit = commit_free_gb() + max(0.0, system - DISK_NEEDED_GB["sistema"])
     bad = problems(commit, disk_free_gb(config.ROOT), system)

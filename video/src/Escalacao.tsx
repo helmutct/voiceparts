@@ -15,7 +15,7 @@ export const TROCA_S = 0.18;
 export const FAIXA = { altura: 720, largura: 1080 };
 
 // a cor de cada membro como aparece no vídeo branco: o texto e as etiquetas com 4,5:1 sobre o branco
-export const corDe = (membros: Membro[], _fundo?: string) => Object.fromEntries(membros.map((m) => [m.id, escuro(m.color)]));
+export const corDe = (membros: Membro[]) => Object.fromEntries(membros.map((m) => [m.id, escuro(m.color)]));
 // o texto em cima de uma etiqueta da cor `c`: escuro nas cores claras, branco nas escuras
 export const tintaSobre = (c: string) => (luminancia(c) > 0.35 ? BRANCO.tinta : "#ffffff");
 
@@ -61,7 +61,7 @@ export const Coluna = ({ m, largura, a, cor, borda, nome, mostraNome, pasta, T }
   </div>
 );
 
-export const Escalacao = ({ membros, lines, t, pasta, T }: { membros: Membro[]; lines: Line[]; t: number; pasta: string; T: Tema; fundo?: string }) => {
+export const Escalacao = ({ membros, lines, t, pasta, T }: { membros: Membro[]; lines: Line[]; t: number; pasta: string; T: Tema }) => {
   const acesa = luz(lines, membros, t);
   const ws = larguras(membros.length, membros.map((m) => acesa[m.id]));
   const todos = membros.length > 1 && membros.every((m) => acesa[m.id] > 0.5);

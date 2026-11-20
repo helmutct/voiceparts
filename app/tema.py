@@ -27,13 +27,3 @@ def save(theme: str) -> bool:
         return False
     FILE.write_text(json.dumps({"tema": theme}), encoding="utf-8")
     return True
-
-
-def veil(theme: str, mv: bool = False) -> tuple[tuple[int, int, int], float]:
-    """a cor do véu do tema e quanto ele cobre o fundo atrás da letra (o meio do degradê, `temas.ts`): sobre a capa ou,
-    com `mv`, sobre o MV"""
-    src = (config.VIDEO / "src" / "temas.ts").read_text(encoding="utf-8")
-    m = re.search(rf"^  {re.escape(theme)}: \{{.*?veu: \{{ cor: \"(\d+),(\d+),(\d+)\", capa: \[[\d.]+, ([\d.]+), [\d.]+\], mv: \[[\d.]+, ([\d.]+)", src, re.M | re.S)
-    if not m:
-        raise ValueError(f"tema sem véu: {theme}")
-    return (int(m[1]), int(m[2]), int(m[3])), float(m[5] if mv else m[4])

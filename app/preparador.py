@@ -16,7 +16,7 @@ from pathlib import Path
 
 import requests
 
-from . import config, grupo, history, limpeza, lrclib_diario, motivo, tema, ytdlp
+from . import baixar, config, grupo, history, limpeza, lrclib_diario, motivo, net, tema, ytdlp
 from . import escolhas
 from .holdout import python_exe, run_isolated
 from .song import load as load_song
@@ -24,10 +24,9 @@ from .song import load as load_song
 BASE = "https://app.voiceparts.workers.dev"
 # o que o celular precisa para cantar; a voz guia é o vídeo com voz
 FILES = ("song.json", "video-karaoke.mp4", "video-comvoz.mp4")
-# o que mais vai para a nuvem, se existir: o fundo desfocado, para a prévia dos ajustes (2.20); o som original, para
-# "Ajustar uma frase" (2.26), que toca a frase com a voz do cantor
-EXTRA = {"fundo.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "fundo.jpg",
-         "original.m4a": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "original.m4a",
+# o que mais vai para a nuvem, se existir: o som original, para a prévia dos ajustes (2.20) e o "Ajustar uma frase"
+# (2.26), que toca a frase com a voz do cantor
+EXTRA = {"original.m4a": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "original.m4a",
          # 18/11/2026: a capa quadrada, o palco das músicas sem membros na prévia dos ajustes
          "capa.jpg": lambda folder: config.VIDEO / "public" / "musicas" / folder.name / "capa.jpg",
          # 19/11/2026: a capa do álbum à parte (a capa.jpg pode ser a que ela escolheu): o "Voltar à padrão" das fotos
@@ -57,8 +56,15 @@ DAILY = {"proxima": 0.0}
 RETRY_MIN = (2, 5, 15, 30, 60, 60, 60, 60)
 
 
+def na_nuvem() -> bool:
+    """20/11/2026: este processo é a fila da nuvem (o contêiner do Modal liga VP_NUVEM), e não o PC"""
+    return bool(os.environ.get("VP_NUVEM"))
+
+
 def _headers(**extra) -> dict:
-    return {"Authorization": f"Bearer {os.environ['APP_UPLOAD_SECRET']}", "User-Agent": config.USER_AGENT, **extra}
+    # a nuvem se identifica: o Worker separa o sinal dela do sinal do PC, e com o preparo na nuvem só ela pega pedidos
+    quem = {"X-Preparo": "nuvem"} if na_nuvem() else {}
+    return {"Authorization": f"Bearer {os.environ['APP_UPLOAD_SECRET']}", "User-Agent": config.USER_AGENT, **quem, **extra}
 
 
 def _post(path: str, body: dict | None = None) -> dict:
@@ -237,22 +243,24 @@ def send(folder) -> dict:
     cloud = _cloud_adjusted(folder.name)
     if cloud is not False and cloud != song.get("ajustada_em"):
         raise Superseded(f"{folder.name}: a nuvem tem outra versão ({cloud or 'sem ajuste'}); o PC fez {song.get('ajustada_em') or 'sem ajuste'}")
-    for f in files_to_send(folder):
-        path = f"musicas/{folder.name}/{f.name}"
+    # 20/11/2026: os arquivos vão ao mesmo tempo (eram um depois do outro); o tamanho de cada um conferido no ar
+    from concurrent.futures import ThreadPoolExecutor
+
+    def enviar(f: Path, path: str, conferir: bool) -> None:
         with open(f, "rb") as fh:
             _put(path, fh)
-        if _size_online(path) != f.stat().st_size:
+        if conferir and _size_online(path) != f.stat().st_size:
             raise IOError(f"{path}: o tamanho no ar não confere")
-    for name, where in EXTRA.items():
-        if where(folder).exists():
-            with open(where(folder), "rb") as fh:
-                _put(f"musicas/{folder.name}/{name}", fh)
-    # 3.10: o perfil do grupo, para a tela do grupo (só na primeira vez)
+    envios = [(f, f"musicas/{folder.name}/{f.name}", True) for f in files_to_send(folder)]
+    envios += [(where(folder), f"musicas/{folder.name}/{name}", False) for name, where in EXTRA.items() if where(folder).exists()]
+    envios += [(f, f"musicas/{folder.name}/{f.name}", False) for f in sorted((config.VIDEO / "public" / "musicas" / folder.name).glob("membro-*.png"))]
+    t0 = time.time()
+    with ThreadPoolExecutor(6) as ex:
+        for r in [ex.submit(enviar, *e) for e in envios]:
+            r.result()
+    print(f"enviado para a nuvem: {len(envios)} arquivo(s), {sum(e[0].stat().st_size for e in envios) / 2**20:.0f} MB em {time.time() - t0:.1f} s", flush=True)
+    # 3.10: o perfil do grupo, para a tela do grupo (só na primeira vez); as fotos da escalação (3.7) já foram acima
     send_group(song["artist"])
-    # 3.7: as fotos da escalação, para a prévia dos ajustes (2.20)
-    for f in sorted((config.VIDEO / "public" / "musicas" / folder.name).glob("membro-*.png")):
-        with open(f, "rb") as fh:
-            _put(f"musicas/{folder.name}/{f.name}", fh)
     m = rep["musica"]
     _post("/api/pc/musica", {"slug": folder.name, "titulo": m["title"], "artista": m["artist"],
                              "itunes_id": m.get("itunes_id"), "situacao": rep["situacao"]})
@@ -408,24 +416,32 @@ PRE_DE_NOVO_S = 10 * 60
 PRE_TENTAR = {}
 
 
-def pre_analises(stop: threading.Event) -> None:
+def pre_analises_uma_vez(stop: threading.Event | None = None) -> int:
+    """uma passada pelos pedidos sem as fotos ainda (no PC, a cada PRE_S; na nuvem, uma vez a cada acordar). Quantos achou"""
     from . import pre_analise
+    feitos = 0
+    pedidos = requests.get(f"{BASE}/api/pc/pre-analise", headers=_headers(), timeout=60)
+    pedidos = pedidos.json().get("pedidos", []) if pedidos.status_code == 200 else []
+    for p in pedidos:
+        if time.time() < PRE_TENTAR.get(p["id"], 0) or (stop and stop.is_set()):
+            continue
+        t = time.time()
+        try:
+            achou = pre_analise.analisar(p)
+        except Exception as e:   # (iTunes ou o site de letras fora do ar: de novo daqui a pouco)
+            PRE_TENTAR[p["id"]] = time.time() + PRE_DE_NOVO_S
+            print(f"pré-análise {p['id']} ({p['artista']} — {p['titulo']}): {type(e).__name__}: {e}"[:300], flush=True)
+            continue
+        _post(f"/api/pc/pedido/{p['id']}/fotos", achou)
+        print(f"pré-análise {p['id']} ({p['artista']} — {p['titulo']}): {achou} em {time.time() - t:.0f} s", flush=True)
+        feitos += 1
+    return feitos
+
+
+def pre_analises(stop: threading.Event) -> None:
     while not stop.is_set():
         try:
-            pedidos = requests.get(f"{BASE}/api/pc/pre-analise", headers=_headers(), timeout=60)
-            pedidos = pedidos.json().get("pedidos", []) if pedidos.status_code == 200 else []
-            for p in pedidos:
-                if time.time() < PRE_TENTAR.get(p["id"], 0) or stop.is_set():
-                    continue
-                t = time.time()
-                try:
-                    achou = pre_analise.analisar(p)
-                except Exception as e:   # (iTunes ou o site de letras fora do ar: de novo daqui a pouco)
-                    PRE_TENTAR[p["id"]] = time.time() + PRE_DE_NOVO_S
-                    print(f"pré-análise {p['id']} ({p['artista']} — {p['titulo']}): {type(e).__name__}: {e}"[:300], flush=True)
-                    continue
-                _post(f"/api/pc/pedido/{p['id']}/fotos", achou)
-                print(f"pré-análise {p['id']} ({p['artista']} — {p['titulo']}): {achou} em {time.time() - t:.0f} s", flush=True)
+            pre_analises_uma_vez(stop)
         except requests.RequestException as e:
             print(f"pré-análise: nuvem fora de alcance ({type(e).__name__})", flush=True)
         stop.wait(PRE_S)
@@ -448,6 +464,9 @@ def prepare(p: dict) -> tuple[str, str | None]:
             _avisar_papai(p, motivo)
         _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": estado, "slug": p["slug"], "motivo": motivo})
         return estado, motivo
+    if na_nuvem() and not trazer_audio(p):
+        _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "baixar no pc", "slug": p.get("slug")})
+        return "baixar no pc", None
     stop = threading.Event()
     threading.Thread(target=_keep_signaling, args=(stop,), daemon=True).start()
     _awake(True)
@@ -546,6 +565,70 @@ def _post_until_sent(path: str, body: dict) -> dict:
         except requests.RequestException as e:
             print(f"sem rede para avisar a nuvem ({type(e).__name__}); tento de novo em {IDLE_S} s", flush=True)
             time.sleep(IDLE_S)
+
+
+def trazer_audio(p: dict) -> bool:
+    """20/11/2026, na nuvem: o áudio que o PC baixou (pedidos/<id>/audio/) vai para a pasta da música. True se a pasta
+    tem o áudio e a escolha (o pipeline reaproveita); False se a música precisa que o PC baixe"""
+    slug = p.get("slug")
+    if not slug:
+        return False
+    pasta = config.SONGS / slug
+    for nome in baixar.ARQUIVOS:
+        try:
+            r = _get_file(f"pedidos/{p['id']}/audio/{nome}")
+        except requests.HTTPError:
+            continue
+        pasta.mkdir(parents=True, exist_ok=True)
+        (pasta / nome).write_bytes(r.content)
+    return (pasta / "audio.m4a").exists() and (pasta / "escolha.json").exists()
+
+
+def baixar_pendentes() -> int:
+    """20/11/2026 (PREPARO=nuvem): o PC só baixa o áudio das músicas novas (o YouTube não deixa a nuvem baixar) e manda
+    para pedidos/<id>/audio/; a nuvem faz o resto. Quantos baixou"""
+    r = requests.get(f"{BASE}/api/pc/baixar", headers=_headers(), timeout=60)
+    r.raise_for_status()
+    feitos = 0
+    for p in r.json().get("pedidos") or []:
+        if time.time() < WAIT["ate"]:
+            break
+        print(f"baixar para a nuvem: pedido {p['id']}: {p['artista']} — {p['titulo']}", flush=True)
+        _post(f"/api/pc/pedido/{p['id']}", {"estado": "baixar no pc", "etapa": "Baixando a música…", "progresso": 0.0})
+        try:
+            slug, pasta = baixar.audio(int(p["itunes_id"]))
+        except net.Unavailable as e:
+            # YouTube fora do ar ou pedindo "não sou um robô": o pedido continua esperando o PC, e a fila espera
+            WAIT["ate"] = time.time() + (BLOCK_WAIT_S if blocked(str(e)) else YOUTUBE_GAP_S)
+            print(f"  não deu agora: {e}", flush=True)
+            break
+        WAIT["ate"] = time.time() + YOUTUBE_GAP_S
+        if not slug:
+            _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "não dá", "motivo": pasta, "codigo": "sem_oficial"})
+            continue
+        for nome in baixar.ARQUIVOS:
+            if (pasta / nome).exists():
+                with open(pasta / nome, "rb") as f:
+                    _put(f"pedidos/{p['id']}/audio/{nome}", f)
+        _post(f"/api/pc/pedido/{p['id']}/audio", {"slug": slug})
+        print(f"  enviado para a nuvem: {slug}", flush=True)
+        feitos += 1
+    return feitos
+
+
+def ciclo_da_nuvem() -> int:
+    """20/11/2026: a fila na nuvem (o Modal chama quando o Worker acorda): o mesmo ciclo do PC, até não haver mais nada;
+    depois o contêiner sai (nada fica ligado). Quantos pedidos preparou"""
+    feitos = 0
+    bring_marks()
+    bring_events()
+    bring_theme()
+    while True:
+        bring_groups()
+        make_covers()
+        if not once():
+            return feitos
+        feitos += 1
 
 
 def once() -> dict | None:
@@ -653,7 +736,24 @@ def bring_events() -> int:
     return len(events)
 
 
+def loop_so_baixar(stop: threading.Event) -> None:
+    """20/11/2026, PREPARO=nuvem: a nuvem prepara tudo; o PC, ligado, só baixa o áudio das músicas novas"""
+    print("preparo na nuvem: este computador só baixa o áudio das músicas novas", flush=True)
+    print(ytdlp.daily(force=True), flush=True)
+    while not stop.is_set():
+        try:
+            if text := ytdlp.daily():
+                print(text, flush=True)
+            if not baixar_pendentes():
+                stop.wait(IDLE_S)
+        except requests.RequestException as e:
+            print(f"nuvem fora de alcance: {e}", flush=True)
+            stop.wait(IDLE_S)
+
+
 def loop(stop: threading.Event) -> None:
+    if config.preparo() == "nuvem":
+        return loop_so_baixar(stop)
     # o PC acabou de ligar: o que ficou pela metade volta para a fila na hora (2.4)
     print(f"retomados: {_post('/api/pc/retomar').get('retomados', 0)}", flush=True)
     print(ytdlp.daily(force=True), flush=True)   # 2.14: a cada início, e depois uma vez por dia, entre músicas

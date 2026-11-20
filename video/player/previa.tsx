@@ -1,6 +1,6 @@
 // A prévia dos ajustes (2.20): o mesmo componente do vídeo (Karaoke), desenhado no celular, com a letra mudando
 // na hora. As telas de ajuste (2.8, 2.17, 2.26) montam a prévia num elemento e mandam o song.json novo a cada mudança.
-// Uso: const p = Previa.montar(el, { song, audioUrl, backgroundUrl, tema }); p.atualizar(songNovo); p.tema("neon"); p.player()?.seekTo(quadro)
+// Uso: const p = Previa.montar(el, { song, audioUrl, pasta, tema }); p.atualizar(songNovo); p.tema("neon"); p.player()?.seekTo(quadro)
 // 19/11/2026 (as fotos do vídeo): { capaUrl, dueto, loop, mudo, autoPlay, perfil } também; p.perfil(perfil) troca o perfil do
 // grupo, p.fotos({ <membro>: url }) mostra uma foto na hora (a que ela acabou de escolher), p.capa(url) e p.dueto(d)
 // Sem os botões do Remotion (pequenos demais para o dedo): um toque na prévia toca e pausa, e cada tela põe os seus
@@ -27,7 +27,8 @@ export function comGrupo(song: Song, perfil?: Perfil | null): Song {
     return { ...m, color: p.color, photo };
   }) };
 }
-type Opts = { song: Song; audioUrl: string; backgroundUrl: string; tema?: string; capaUrl?: string; dueto?: Dueto; loop?: boolean; mudo?: boolean; autoPlay?: boolean;
+// pasta: o endereço da pasta da música (as fotos dos membros e a capa.jpg ficam nela)
+type Opts = { song: Song; audioUrl: string; pasta?: string; tema?: string; capaUrl?: string; dueto?: Dueto; loop?: boolean; mudo?: boolean; autoPlay?: boolean;
   perfil?: Perfil | null };
 // uma foto por membro, por cima do perfil (a que ela acabou de escolher, antes de a nuvem responder)
 const comFotos = (song: Song, fotos: Record<string, string>): Song =>
@@ -50,12 +51,12 @@ function montar(el: HTMLElement, opts: Opts) {
     // 18/11/2026: a capa do álbum (o palco das músicas sem membros), se a nuvem tiver
     const [capaUrl, setCapa] = useState<string | undefined>(() => capaAtual);
     const [dueto, setDueto] = useState<Dueto | undefined>(() => duetoAtual);
-    useState(() => { const c = opts.backgroundUrl.replace(/fundo\.jpg$/, "capa.jpg"); if (!capaAtual && c !== opts.backgroundUrl) fetch(c, { method: "HEAD" }).then((r) => r.ok && !capaAtual && setCapa(c)).catch(() => {}); return 0; });
+    useState(() => { const c = `${opts.pasta}/capa.jpg`; if (!capaAtual && opts.pasta) fetch(c, { method: "HEAD" }).then((r) => r.ok && !capaAtual && setCapa(c)).catch(() => {}); return 0; });
     trocar = (s) => { ultima = s; setSong(montada(s)); };
     trocarCapa = setCapa; trocarDueto = setDueto;
     trocarTema = setTema;
     return (
-      <Player ref={ref} component={Karaoke} inputProps={{ song, audioUrl: opts.audioUrl, backgroundUrl: opts.backgroundUrl, capaUrl, tema, dueto }}
+      <Player ref={ref} component={Karaoke} inputProps={{ song, audioUrl: opts.audioUrl, pasta: opts.pasta, capaUrl, tema, dueto }}
         durationInFrames={Math.ceil(song.duration * FPS)} fps={FPS} compositionWidth={1080} compositionHeight={1920}
         clickToPlay loop={!!opts.loop} autoPlay={!!opts.autoPlay} initiallyMuted={!!opts.mudo} acknowledgeRemotionLicense style={{ width: "100%", height: "100%" }} />
     );

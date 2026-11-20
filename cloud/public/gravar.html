@@ -33,7 +33,7 @@
 
     <section class="card" id="inicio" style="gap:10px">
       <h3>🎧 Põe o fone e canta junto</h3>
-      <p class="muted" id="explica">O karaokê toca no fone, e eu gravo a sua voz. Depois o computador do papai junta a sua voz com a música, num vídeo seu, que aparece aqui embaixo pra você salvar ou mandar.</p>
+      <p class="muted" id="explica">O karaokê toca no fone, e eu gravo a sua voz. Depois eu junto a sua voz com a música, num vídeo seu, que aparece aqui embaixo pra você salvar ou mandar.</p>
       <button class="btn" id="voz">🎙️ Gravar</button>
     </section>
     <section class="card" id="gravando" hidden style="gap:10px">
@@ -115,7 +115,7 @@
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.erro || r.status);
         G.enviada = d;
-        toast("Chegou! ✨ O computador monta o seu cover");
+        toast("Chegou! ✨ Agora eu monto o seu cover");
         covers();
       } catch (e) {
         toast(String(e.message) === "grande demais" ? "Esse vídeo é grande demais 😢 — tenta um mais curto" : navigator.onLine ? "Não consegui enviar agora 😢 — tenta de novo" : "Sem internet 📶");
@@ -152,7 +152,7 @@
         ? `<div class="cover-item" data-cover="${g.id}">${g.chave.includes("~dueto-") ? `<b>💞 You & Me</b>` : ""}<video controls playsinline preload="metadata" src="/files/${esc(g.cover)}" style="width:100%;border-radius:14px;background:#000"></video>
             <div class="two"><button class="btn soft" data-salvar-cover="${esc(g.cover)}">📲 Salvar ou mandar</button><button class="btn soft" data-apagar-cover="${g.id}">🗑️ Apagar</button></div></div>`
         : g.erro ? `<p class="muted" data-cover="${g.id}">Esse não deu pra montar 😢 Grava de novo aqui em cima.</p>`
-        : `<p class="muted" data-cover="${g.id}">Montando o seu cover… ⏳ O computador monta quando estiver ligado. ${esc(aviso)}</p>`).join("");
+        : `<p class="muted" data-cover="${g.id}">Montando o seu cover… ⏳ ${esc(aviso)}</p>`).join("");
       if (lista.some((g) => !g.cover && !g.erro)) covers.t = setTimeout(covers, 10000);
     }
     covers();

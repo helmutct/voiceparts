@@ -1,0 +1,210 @@
+{
+ "busca": {
+  "artist_name": [
+   {
+    "id": 901,
+    "name": "Musica",
+    "trackName": "Musica",
+    "artistName": "Grupo",
+    "albumName": "Album",
+    "duration": 179.0,
+    "instrumental": false,
+    "plainLyrics": "frase 0 da musica\nfrase 1 da musica\nfrase 2 da musica\nfrase 3 da musica\nfrase 4 da musica\nfrase 5 da musica\nfrase 6 da musica\nfrase 7 da musica\nfrase 8 da musica\nfrase 9 da musica\nfrase 10 da musica\nfrase 11 da musica\nfrase 12 da musica\nfrase 13 da musica\nfrase 14 da musica\nfrase 15 da musica\nfrase 16 da musica\nfrase 17 da musica\nfrase 18 da musica\nfrase 19 da musica\nfrase 20 da musica",
+    "syncedLyrics": "[00:10.00] frase 0 da musica\n[00:18.00] frase 1 da musica\n[00:26.00] frase 2 da musica\n[00:34.00] frase 3 da musica\n[00:42.00] frase 4 da musica\n[00:50.00] frase 5 da musica\n[00:58.00] frase 6 da musica\n[01:06.00] frase 7 da musica\n[01:14.00] frase 8 da musica\n[01:22.00] frase 9 da musica\n[01:30.00] frase 10 da musica\n[01:38.00] frase 11 da musica\n[01:46.00] frase 12 da musica\n[01:54.00] frase 13 da musica\n[02:02.00] frase 14 da musica\n[02:10.00] frase 15 da musica\n[02:18.00] frase 16 da musica\n[02:26.00] frase 17 da musica\n[02:34.00] frase 18 da musica\n[02:42.00] frase 19 da musica\n[02:50.00] frase 20 da musica"
+   },
+   {
+    "id": 902,
+    "name": "Musica",
+    "trackName": "Musica",
+    "artistName": "Outra Banda",
+    "albumName": "Album",
+    "duration": 179.0,
+    "instrumental": false,
+    "plainLyrics": null,
+    "syncedLyrics": "[00:10.00] outra\n[00:18.00] outra\n[00:26.00] outra\n[00:34.00] outra\n[00:42.00] outra\n[00:50.00] outra\n[00:58.00] outra\n[01:06.00] outra\n[01:14.00] outra\n[01:22.00] outra\n[01:30.00] outra\n[01:38.00] outra\n[01:46.00] outra\n[01:54.00] outra\n[02:02.00] outra\n[02:10.00] outra\n[02:18.00] outra\n[02:26.00] outra\n[02:34.00] outra\n[02:42.00] outra\n[02:50.00] outra"
+   }
+  ],
+  "q": [
+   {
+    "id": 901,
+    "name": "Musica",
+    "trackName": "Musica",
+    "artistName": "Grupo",
+    "albumName": "Album",
+    "duration": 179.0,
+    "instrumental": false,
+    "plainLyrics": "frase 0 da musica\nfrase 1 da musica\nfrase 2 da musica\nfrase 3 da musica\nfrase 4 da musica\nfrase 5 da musica\nfrase 6 da musica\nfrase 7 da musica\nfrase 8 da musica\nfrase 9 da musica\nfrase 10 da musica\nfrase 11 da musica\nfrase 12 da musica\nfrase 13 da musica\nfrase 14 da musica\nfrase 15 da musica\nfrase 16 da musica\nfrase 17 da musica\nfrase 18 da musica\nfrase 19 da musica\nfrase 20 da musica",
+    "syncedLyrics": "[00:10.00] frase 0 da musica\n[00:18.00] frase 1 da musica\n[00:26.00] frase 2 da musica\n[00:34.00] frase 3 da musica\n[00:42.00] frase 4 da musica\n[00:50.00] frase 5 da musica\n[00:58.00] frase 6 da musica\n[01:06.00] frase 7 da musica\n[01:14.00] frase 8 da musica\n[01:22.00] frase 9 da musica\n[01:30.00] frase 10 da musica\n[01:38.00] frase 11 da musica\n[01:46.00] frase 12 da musica\n[01:54.00] frase 13 da musica\n[02:02.00] frase 14 da musica\n[02:10.00] frase 15 da musica\n[02:18.00] frase 16 da musica\n[02:26.00] frase 17 da musica\n[02:34.00] frase 18 da musica\n[02:42.00] frase 19 da musica\n[02:50.00] frase 20 da musica"
+   },
+   {
+    "id": 903,
+    "name": "Musica",
+    "trackName": "Musica",
+    "artistName": "Grupo",
+    "albumName": "Album",
+    "duration": 181.0,
+    "instrumental": false,
+    "plainLyrics": "[Refrão]\nsem tempo um\nsem tempo dois",
+    "syncedLyrics": null
+   }
+  ],
+  "track_name": [
+   {
+    "id": 904,
+    "name": "Musica (Remix)",
+    "trackName": "Musica (Remix)",
+    "artistName": "Grupo",
+    "albumName": "Album",
+    "duration": 179.0,
+    "instrumental": false,
+    "plainLyrics": null,
+    "syncedLyrics": "[00:10.00] frase zero da musica\n[00:18.00] frase 1 da musica\n[00:26.00] frase 2 da musica\n[00:34.00] frase 3 da musica\n[00:42.00] frase 4 da musica\n[00:50.00] frase 5 da musica\n[00:58.00] frase 6 da musica\n[01:06.00] frase 7 da musica\n[01:14.00] frase 8 da musica\n[01:22.00] frase 9 da musica\n[01:30.00] frase 10 da musica\n[01:38.00] frase 11 da musica\n[01:46.00] frase 12 da musica\n[01:54.00] frase 13 da musica\n[02:02.00] frase 14 da musica\n[02:10.00] frase 15 da musica\n[02:18.00] frase 16 da musica\n[02:26.00] frase 17 da musica\n[02:34.00] frase 18 da musica\n[02:42.00] frase 19 da musica\n[02:50.00] frase 20 da musica"
+   },
+   {
+    "id": 902,
+    "name": "Musica",
+    "trackName": "Musica",
+    "artistName": "Outra Banda",
+    "albumName": "Album",
+    "duration": 179.0,
+    "instrumental": false,
+    "plainLyrics": null,
+    "syncedLyrics": "[00:10.00] outra\n[00:18.00] outra\n[00:26.00] outra\n[00:34.00] outra\n[00:42.00] outra\n[00:50.00] outra\n[00:58.00] outra\n[01:06.00] outra\n[01:14.00] outra\n[01:22.00] outra\n[01:30.00] outra\n[01:38.00] outra\n[01:46.00] outra\n[01:54.00] outra\n[02:02.00] outra\n[02:10.00] outra\n[02:18.00] outra\n[02:26.00] outra\n[02:34.00] outra\n[02:42.00] outra\n[02:50.00] outra"
+   }
+  ]
+ },
+ "candidata": [
+  "내 노래 0번째 줄",
+  "내 노래 1번째 줄",
+  "내 노래 2번째 줄",
+  "내 노래 3번째 줄",
+  "내 노래 4번째 줄",
+  "내 노래 5번째 줄",
+  "내 노래 6번째 줄",
+  "내 노래 7번째 줄",
+  "내 노래 8번째 줄",
+  "내 노래 9번째 줄",
+  "내 노래 10번째 줄",
+  "내 노래 11번째 줄",
+  "내 노래 12번째 줄",
+  "내 노래 13번째 줄",
+  "내 노래 14번째 줄",
+  "내 노래 15번째 줄",
+  "내 노래 16번째 줄",
+  "내 노래 17번째 줄",
+  "내 노래 18번째 줄",
+  "내 노래 19번째 줄"
+ ],
+ "palavras": [
+  {
+   "id": 950,
+   "name": "노래 원본",
+   "trackName": "노래 원본",
+   "artistName": "가수",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] 내 노래 0번째 줄\n[00:18.00] 내 노래 1번째 줄\n[00:26.00] 내 노래 2번째 줄\n[00:34.00] 내 노래 3번째 줄\n[00:42.00] 내 노래 4번째 줄\n[00:50.00] 내 노래 5번째 줄\n[00:58.00] 내 노래 6번째 줄\n[01:06.00] 내 노래 7번째 줄\n[01:14.00] 내 노래 8번째 줄\n[01:22.00] 내 노래 9번째 줄\n[01:30.00] 내 노래 10번째 줄\n[01:38.00] 내 노래 11번째 줄\n[01:46.00] 내 노래 12번째 줄\n[01:54.00] 내 노래 13번째 줄\n[02:02.00] 내 노래 14번째 줄\n[02:10.00] 내 노래 15번째 줄\n[02:18.00] 내 노래 16번째 줄\n[02:26.00] 내 노래 17번째 줄\n[02:34.00] 내 노래 18번째 줄\n[02:42.00] 내 노래 19번째 줄"
+  },
+  {
+   "id": 960,
+   "name": "노래 0",
+   "trackName": "노래 0",
+   "artistName": "가수 0",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] 다른 노래 0 가사 0\n[00:18.00] 다른 노래 0 가사 1\n[00:26.00] 다른 노래 0 가사 2\n[00:34.00] 다른 노래 0 가사 3\n[00:42.00] 다른 노래 0 가사 4\n[00:50.00] 다른 노래 0 가사 5\n[00:58.00] 다른 노래 0 가사 6\n[01:06.00] 다른 노래 0 가사 7\n[01:14.00] 다른 노래 0 가사 8\n[01:22.00] 다른 노래 0 가사 9\n[01:30.00] 다른 노래 0 가사 10\n[01:38.00] 다른 노래 0 가사 11\n[01:46.00] 다른 노래 0 가사 12\n[01:54.00] 다른 노래 0 가사 13\n[02:02.00] 다른 노래 0 가사 14\n[02:10.00] 다른 노래 0 가사 15"
+  },
+  {
+   "id": 961,
+   "name": "노래 1",
+   "trackName": "노래 1",
+   "artistName": "가수 1",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] 다른 노래 1 가사 0\n[00:18.00] 다른 노래 1 가사 1\n[00:26.00] 다른 노래 1 가사 2\n[00:34.00] 다른 노래 1 가사 3\n[00:42.00] 다른 노래 1 가사 4\n[00:50.00] 다른 노래 1 가사 5\n[00:58.00] 다른 노래 1 가사 6\n[01:06.00] 다른 노래 1 가사 7\n[01:14.00] 다른 노래 1 가사 8\n[01:22.00] 다른 노래 1 가사 9\n[01:30.00] 다른 노래 1 가사 10\n[01:38.00] 다른 노래 1 가사 11\n[01:46.00] 다른 노래 1 가사 12\n[01:54.00] 다른 노래 1 가사 13\n[02:02.00] 다른 노래 1 가사 14\n[02:10.00] 다른 노래 1 가사 15"
+  },
+  {
+   "id": 962,
+   "name": "노래 2",
+   "trackName": "노래 2",
+   "artistName": "가수 2",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] 다른 노래 2 가사 0\n[00:18.00] 다른 노래 2 가사 1\n[00:26.00] 다른 노래 2 가사 2\n[00:34.00] 다른 노래 2 가사 3\n[00:42.00] 다른 노래 2 가사 4\n[00:50.00] 다른 노래 2 가사 5\n[00:58.00] 다른 노래 2 가사 6\n[01:06.00] 다른 노래 2 가사 7\n[01:14.00] 다른 노래 2 가사 8\n[01:22.00] 다른 노래 2 가사 9\n[01:30.00] 다른 노래 2 가사 10\n[01:38.00] 다른 노래 2 가사 11\n[01:46.00] 다른 노래 2 가사 12\n[01:54.00] 다른 노래 2 가사 13\n[02:02.00] 다른 노래 2 가사 14\n[02:10.00] 다른 노래 2 가사 15"
+  },
+  {
+   "id": 963,
+   "name": "노래 3",
+   "trackName": "노래 3",
+   "artistName": "가수 3",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] 다른 노래 3 가사 0\n[00:18.00] 다른 노래 3 가사 1\n[00:26.00] 다른 노래 3 가사 2\n[00:34.00] 다른 노래 3 가사 3\n[00:42.00] 다른 노래 3 가사 4\n[00:50.00] 다른 노래 3 가사 5\n[00:58.00] 다른 노래 3 가사 6\n[01:06.00] 다른 노래 3 가사 7\n[01:14.00] 다른 노래 3 가사 8\n[01:22.00] 다른 노래 3 가사 9\n[01:30.00] 다른 노래 3 가사 10\n[01:38.00] 다른 노래 3 가사 11\n[01:46.00] 다른 노래 3 가사 12\n[01:54.00] 다른 노래 3 가사 13\n[02:02.00] 다른 노래 3 가사 14\n[02:10.00] 다른 노래 3 가사 15"
+  },
+  {
+   "id": 964,
+   "name": "노래 4",
+   "trackName": "노래 4",
+   "artistName": "가수 4",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] 다른 노래 4 가사 0\n[00:18.00] 다른 노래 4 가사 1\n[00:26.00] 다른 노래 4 가사 2\n[00:34.00] 다른 노래 4 가사 3\n[00:42.00] 다른 노래 4 가사 4\n[00:50.00] 다른 노래 4 가사 5\n[00:58.00] 다른 노래 4 가사 6\n[01:06.00] 다른 노래 4 가사 7\n[01:14.00] 다른 노래 4 가사 8\n[01:22.00] 다른 노래 4 가사 9\n[01:30.00] 다른 노래 4 가사 10\n[01:38.00] 다른 노래 4 가사 11\n[01:46.00] 다른 노래 4 가사 12\n[01:54.00] 다른 노래 4 가사 13\n[02:02.00] 다른 노래 4 가사 14\n[02:10.00] 다른 노래 4 가사 15"
+  },
+  {
+   "id": 965,
+   "name": "노래 5",
+   "trackName": "노래 5",
+   "artistName": "가수 5",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] 다른 노래 5 가사 0\n[00:18.00] 다른 노래 5 가사 1\n[00:26.00] 다른 노래 5 가사 2\n[00:34.00] 다른 노래 5 가사 3\n[00:42.00] 다른 노래 5 가사 4\n[00:50.00] 다른 노래 5 가사 5\n[00:58.00] 다른 노래 5 가사 6\n[01:06.00] 다른 노래 5 가사 7\n[01:14.00] 다른 노래 5 가사 8\n[01:22.00] 다른 노래 5 가사 9\n[01:30.00] 다른 노래 5 가사 10\n[01:38.00] 다른 노래 5 가사 11\n[01:46.00] 다른 노래 5 가사 12\n[01:54.00] 다른 노래 5 가사 13\n[02:02.00] 다른 노래 5 가사 14\n[02:10.00] 다른 노래 5 가사 15"
+  },
+  {
+   "id": 970,
+   "name": "Song",
+   "trackName": "Song",
+   "artistName": "Singer",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] latin song line 0\n[00:18.00] latin song line 1\n[00:26.00] latin song line 2\n[00:34.00] latin song line 3\n[00:42.00] latin song line 4\n[00:50.00] latin song line 5\n[00:58.00] latin song line 6\n[01:06.00] latin song line 7\n[01:14.00] latin song line 8\n[01:22.00] latin song line 9\n[01:30.00] latin song line 10\n[01:38.00] latin song line 11\n[01:46.00] latin song line 12\n[01:54.00] latin song line 13\n[02:02.00] latin song line 14\n[02:10.00] latin song line 15\n[02:18.00] latin song line 16\n[02:26.00] latin song line 17\n[02:34.00] latin song line 18\n[02:42.00] latin song line 19"
+  },
+  {
+   "id": 971,
+   "name": "짧아",
+   "trackName": "짧아",
+   "artistName": "짧은",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] 짧은 0\n[00:18.00] 짧은 1\n[00:26.00] 짧은 2\n[00:34.00] 짧은 3\n[00:42.00] 짧은 4\n[00:50.00] 짧은 5\n[00:58.00] 짧은 6\n[01:06.00] 짧은 7\n[01:14.00] 짧은 8\n[01:22.00] 짧은 9"
+  },
+  {
+   "id": 972,
+   "name": "노래 0",
+   "trackName": "노래 0",
+   "artistName": "가수 0",
+   "albumName": "Album",
+   "duration": 179.0,
+   "instrumental": false,
+   "plainLyrics": null,
+   "syncedLyrics": "[00:10.00] 다른 노래 0 가사 0\n[00:18.00] 다른 노래 0 가사 1\n[00:26.00] 다른 노래 0 가사 2\n[00:34.00] 다른 노래 0 가사 3\n[00:42.00] 다른 노래 0 가사 4\n[00:50.00] 다른 노래 0 가사 5\n[00:58.00] 다른 노래 0 가사 6\n[01:06.00] 다른 노래 0 가사 7\n[01:14.00] 다른 노래 0 가사 8\n[01:22.00] 다른 노래 0 가사 9\n[01:30.00] 다른 노래 0 가사 10\n[01:38.00] 다른 노래 0 가사 11\n[01:46.00] 다른 노래 0 가사 12\n[01:54.00] 다른 노래 0 가사 13\n[02:02.00] 다른 노래 0 가사 14\n[02:10.00] 다른 노래 0 가사 15"
+  }
+ ]
+}

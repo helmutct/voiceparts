@@ -4,9 +4,10 @@ import sqlite3
 import unicodedata
 
 import numpy as np
+import requests
 from rapidfuzz import fuzz
 
-from . import config
+from . import config, net
 from .identity import HANGUL, KANA, is_other_version, key, latinize, nfc, same_song_name
 
 
@@ -55,16 +56,76 @@ def searchable(s: str) -> str:
     return " ".join(re.sub(r"\W+", " ", re.sub(r"['’`´]", "", t)).replace("_", " ").split())
 
 
+API = "https://lrclib.net/api/search"
+# na nuvem não há o banco grande: as letras da música vêm da API, de três buscas (grupo e nome, os dois juntos como
+# texto livre, só o nome), e vão para um banco na memória com a mesma estrutura do dump. As consultas são as mesmas
+# nos dois lugares, então o filtro (grupo e nome pela busca de texto) também
+ONLINE_SCHEMA = """create table tracks (id integer primary key, name text, artist_name text, album_name text, duration float);
+create table lyrics (id integer primary key, track_id integer, synced_lyrics text, plain_lyrics text,
+                     has_synced_lyrics integer, has_plain_lyrics integer, duration float);
+create virtual table tracks_fts using fts5(name_lower, album_name_lower, artist_name_lower);"""
+_online: dict = {}   # (grupo, nome) -> respostas da API: uma vez por música em cada processo
+_session = None
+
+
+def session() -> requests.Session:
+    """uma conexão só com a LRCLIB para os pedidos seguidos (um de cada vez, como ela pede)"""
+    global _session
+    if _session is None:
+        _session = requests.Session()
+    return _session
+
+
+def api_search(params: dict) -> list[dict]:
+    """uma busca na API; com a LRCLIB fora, `net.Unavailable` (a música volta para a fila)"""
+    body, _ = net.get_json("lrclib", API, params=params, session=session())
+    return body if isinstance(body, list) else []
+
+
+def online(artist: str, title: str) -> list[dict]:
+    """as respostas das três buscas, sem letra repetida (a mesma letra vem em mais de uma busca)"""
+    k = (artist, title)
+    if k not in _online:
+        got, seen = [], set()
+        for params in ({"artist_name": artist, "track_name": title}, {"q": f"{artist} {title}"}, {"track_name": title}):
+            for r in api_search(params):
+                text = r.get("syncedLyrics") or r.get("plainLyrics")
+                if r.get("id") and text and text not in seen:
+                    seen.add(text); got.append(r)
+        _online[k] = got
+    return _online[k]
+
+
+def _online_db(artist: str, title: str) -> sqlite3.Connection:
+    """o banco na memória com as letras da API desta música; ids negativos, como os da atualização diária (2.13)"""
+    db = sqlite3.connect(":memory:")
+    db.executescript(ONLINE_SCHEMA)
+    for r in online(artist, title):
+        i = -int(r["id"])
+        synced, plain = r.get("syncedLyrics"), r.get("plainLyrics")
+        db.execute("insert or ignore into tracks values (?, ?, ?, ?, ?)", (i, r.get("trackName"), r.get("artistName"), r.get("albumName"), r.get("duration")))
+        db.execute("insert into tracks_fts (rowid, name_lower, album_name_lower, artist_name_lower) values (?, ?, ?, ?)",
+                   (i, searchable(r.get("trackName") or ""), searchable(r.get("albumName") or ""), searchable(r.get("artistName") or "")))
+        db.execute("insert or ignore into lyrics values (?, ?, ?, ?, ?, ?, ?)", (i, i, synced, plain, int(bool(synced)), int(bool(plain)), r.get("duration")))
+    return db
+
+
+def _connections(artist: str, title: str, paths: list) -> list:
+    """os bancos a consultar: na nuvem, o da API; no computador, os arquivos (abertos só para leitura)"""
+    if config.preparo() == "nuvem":
+        return [lambda: _online_db(artist, title)]
+    return [lambda p=p: sqlite3.connect(f"file:{p}?mode=ro", uri=True) for p in paths]
+
+
 def rows(artist: str, title: str) -> list[tuple[int, str, str]]:
     """(id, nome, letra) das letras sincronizadas com este grupo e nome: o banco base e as letras novas da
     atualização diária (2.13). As cópias do banco base ficam como sempre (1.23 guarda os ids); das novas, só
     as que o banco base não tem"""
     fts = f'artist_name_lower:"{searchable(artist)}" AND name_lower:"{searchable(title)}"'
     out = []
-    for path in (config.LRCLIB_DB, config.LRCLIB_DB.with_name("novas.sqlite3")):
-        if not path.exists():
-            continue
-        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    paths = [p for p in (config.LRCLIB_DB, config.LRCLIB_DB.with_name("novas.sqlite3")) if p.exists()]
+    for connect in _connections(artist, title, paths):
+        db = connect()
         try:
             found = db.execute("""select l.id, t.name, l.synced_lyrics from tracks_fts f join tracks t on t.id = f.rowid
                                   join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_synced_lyrics""", (fts,)).fetchall()
@@ -133,7 +194,7 @@ def plain_entries(artist: str, title: str, duration: float) -> list[tuple[int, l
     """4.4: as letras sem tempo da gravação (só quando não há nenhuma sincronizada): (id, frases), da faixa com a
     duração do áudio, sem versões erradas"""
     fts = f'artist_name_lower:"{searchable(artist)}" AND name_lower:"{searchable(title)}"'
-    db = sqlite3.connect(f"file:{config.LRCLIB_DB}?mode=ro", uri=True)
+    db = _connections(artist, title, [config.LRCLIB_DB])[0]()
     try:
         rows = db.execute("""select l.id, t.name, t.duration, l.plain_lyrics from tracks_fts f join tracks t on t.id = f.rowid
                              join lyrics l on l.track_id = t.id where tracks_fts match ? and l.has_plain_lyrics""", (fts,)).fetchall()

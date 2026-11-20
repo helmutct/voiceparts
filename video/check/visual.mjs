@@ -3,10 +3,10 @@
 // 19/11/2026 (o vídeo branco): a letra fica no espaço dela (y de 720 a 1450, x de 70 a 1010), na ordem Hangul > como
 // cantar > inglês, sem uma linha por cima da outra; o Hangul e o inglês do mesmo tamanho, menores que a linha do meio;
 // e nenhum quadro (do começo, das frases e do fim) mostra "VOICEPARTS ON STAGE".
-// Com --video <mp4> --fundo <jpg> (uma música), confere também quadros do vídeo pronto contra a
+// Com --video <mp4> (uma música), confere também quadros do vídeo pronto contra a
 // página: o que ela vê tem que ser o que foi conferido (1.34).
 // Com --tema <id> (5.2), confere no tema em que o vídeo vai sair (as fontes mudam a largura das frases).
-// Uso: node check/visual.mjs <song.json> [<song.json> ...] [--video <mp4> --fundo <jpg>] [--tema <id>]   (depois de `npm run build:check`)
+// Uso: node check/visual.mjs <song.json> [<song.json> ...] [--video <mp4>] [--tema <id>]   (depois de `npm run build:check`)
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -26,8 +26,7 @@ const bundle = readFileSync("out/visual-page.js", "utf-8");
 const fontes = readFileSync("out/visual-page.css", "utf-8");
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : undefined; };
-const video = opt("--video"), fundo = opt("--fundo"), tema = opt("--tema");
-const bg = fundo ? `data:image/jpeg;base64,${readFileSync(fundo).toString("base64")}` : undefined;
+const video = opt("--video"), tema = opt("--tema");
 const FPS = 30;
 
 // o quadro do MP4 no instante do quadro `f` da página, como imagem
@@ -39,7 +38,7 @@ for (const file of args) {
   const song = JSON.parse(readFileSync(file, "utf-8"));
   const page = await browser.newPage();
   await page.setViewport({ width: 1080, height: 1920 });
-  await page.setContent(`<html><head><style>${fontes}</style></head><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__BG=${JSON.stringify(bg)};window.__TEMA=${JSON.stringify(tema)}</script><script>${bundle}</script></body></html>`, { waitUntil: "load" });
+  await page.setContent(`<html><head><style>${fontes}</style></head><body style="margin:0"><div id="app"></div><script>window.__SONG=${JSON.stringify(song)};window.__TEMA=${JSON.stringify(tema)}</script><script>${bundle}</script></body></html>`, { waitUntil: "load" });
   await page.waitForFunction(() => window.__measure, { timeout: 60000 });
   const problems = [];
   // com o atraso da letra (2.8), cada frase aparece no vídeo esse tanto depois

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config, dueto, media_check, mv, separate
+from . import config, dueto, media_check, separate, som
 
 # a voz dela: um pouco acima do instrumental, com um eco curto (as opções da tela)
 VOZ = 1.0
@@ -43,13 +43,13 @@ def coarse(rec: np.ndarray, ref: np.ndarray, lo: int = 0, hi: int | None = None)
     rec = rec[:, :n]
     hi = ref.shape[1] - n if hi is None else min(hi, ref.shape[1] - n)
     lo = max(0, lo)
-    return max(range(lo, hi + 1), key=lambda o: mv._sim(rec, ref[:, o:o + n])) if hi >= lo else lo
+    return max(range(lo, hi + 1), key=lambda o: som.sim(rec, ref[:, o:o + n])) if hi >= lo else lo
 
 
 def offset(rec_audio: Path, ref_audio: Path, guess: float | None = None) -> tuple[float, float]:
     """(onde a gravação começa na música, em s; a correlação do refinamento). `guess` limita a procura grossa"""
-    dt = mv.HOP / mv.SR
-    a, b = mv.features(rec_audio), mv.features(ref_audio)
+    dt = som.HOP / som.SR
+    a, b = som.features(rec_audio), som.features(ref_audio)
     lo, hi = (None, None) if guess is None else (int((guess - GUESS_S) / dt), int((guess + GUESS_S) / dt))
     o = coarse(a, b, lo or 0, hi) * dt
     # o refinamento: o envelope de volume da gravação contra o da música a partir do encontro grosso

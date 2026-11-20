@@ -43,7 +43,7 @@
   <link rel="stylesheet" href="/player/previa.css">
   <script src="/player/previa.js"></script>
   <script type="module">
-    import { PIXEL, capaGrande, demo, silencio, trecho } from "/fotos-demo.js";
+    import { capaGrande, demo, silencio, trecho } from "/fotos-demo.js";
     import { ABERTOS, ajudaDaTela, avisar, faixaDeEstado, fraseDoAviso, pcLigado, quando } from "/ui.js";
 
     const $ = (id) => document.getElementById(id);
@@ -122,7 +122,7 @@
       const song = F.song ? trecho(F.song) : demo({ titulo: F.titulo, artista: F.artista, modo: F.modo, membros: (F.perfil?.members ?? []).map(({ id, name, color }) => ({ id, name, color })) });
       if (!window.Previa) return;
       $("previa").hidden = false;
-      F.previa = Previa.montar($("previa"), { song, audioUrl: silencio(1), backgroundUrl: PIXEL, perfil: F.perfil, loop: true, mudo: true, autoPlay: true,
+      F.previa = Previa.montar($("previa"), { song, audioUrl: silencio(1), perfil: F.perfil, loop: true, mudo: true, autoPlay: true,
         capaUrl: F.modo === "capa" ? capaAgora() : undefined, dueto: F.modo === "dueto" ? duetoDaPrevia() : undefined });
       // (o toque na prévia toca e pausa; sozinha, ela já começa tocando, sem som)
       setTimeout(() => { try { F.previa.player()?.play(); } catch {} }, 600);

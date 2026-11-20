@@ -7,19 +7,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 SONGS = DATA / "songs"
-MODELS = DATA / "models"
+# na nuvem (Modal), os modelos vêm na imagem e os temporários ficam no disco do contêiner, fora do volume dos dados
+MODELS = Path(os.environ["VP_MODELOS"]) if os.environ.get("VP_MODELOS") else DATA / "models"
 HISTORY = DATA / "historico.sqlite3"
 LRCLIB_DB = DATA / "lrclib" / "lrclib-db-dump-20261030T182259Z.sqlite3"
 VIDEO = ROOT / "video"
 
 # nada do projeto escreve no C:, que quase não tem espaço (1.53): temporários (inclusive os quadros do
 # render e os do yt-dlp), modelos. Os programas chamados por aqui herdam estes caminhos.
-TMP = DATA / "tmp"
+TMP = Path(os.environ["VP_TMP"]) if os.environ.get("VP_TMP") else DATA / "tmp"
 TMP.mkdir(parents=True, exist_ok=True)
 for _name in ("TEMP", "TMP", "TMPDIR"):
     os.environ[_name] = str(TMP)
 tempfile.tempdir = str(TMP)  # o Python guarda a pasta temporária da primeira vez que a usa
 os.environ["HF_HOME"] = str(MODELS / "huggingface")
+
+def cpus() -> int:
+    """os núcleos que este processo pode usar (no contêiner da nuvem, VP_CPUS: o os.cpu_count() vê a máquina inteira)"""
+    return int(os.environ.get("VP_CPUS") or os.cpu_count() or 4)
+
 
 USER_AGENT = "voiceparts-on-stage/0.1 (https://github.com/helmutct/voiceparts-on-stage)"
 
@@ -46,3 +52,9 @@ for tool in ("ffmpeg/bin", "deno", "chromaprint"):
 _SCRIPTS = Path(sys.prefix) / ("Scripts" if os.name == "nt" else "bin")
 if _SCRIPTS.exists() and str(_SCRIPTS) not in os.environ.get("PATH", "").split(os.pathsep):
     os.environ["PATH"] = f"{_SCRIPTS}{os.pathsep}{os.environ.get('PATH', '')}"
+
+
+def preparo() -> str:
+    """onde o preparo roda: "pc" (este computador, com o banco grande da LRCLIB) ou "nuvem" (servidor sem o banco,
+    que busca as letras na API da LRCLIB). Lido a cada chamada, depois do .env, para os testes poderem trocar"""
+    return "nuvem" if os.environ.get("PREPARO", "pc").strip().lower() == "nuvem" else "pc"

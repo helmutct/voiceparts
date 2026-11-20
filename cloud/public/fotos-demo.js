@@ -2,8 +2,7 @@
 // Com o song.json da música, o trecho dela em que mais gente canta; sem ele (a música ainda está sendo feita), uma
 // "letra de exemplo" com o título, o artista e os membros do perfil. Sem som (a prévia é para ver as fotos).
 
-// um ponto branco (o fundo, que o vídeo branco não usa) e um silêncio curto (o vídeo pede um áudio)
-export const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+// um silêncio curto (o vídeo pede um áudio)
 export function silencio(segundos = 1) {
   const sr = 8000, n = Math.round(sr * segundos), b = new Uint8Array(44 + n), v = new DataView(b.buffer);
   const txt = (o, s) => [...s].forEach((c, k) => (b[o + k] = c.charCodeAt(0)));
@@ -53,7 +52,6 @@ export function trecho(song, segundos = 24) {
   if (!lines.length) return song;
   const duration = +(Math.max(...lines.map((l) => l.end)) + 1.5).toFixed(2);
   const out = { ...song, lines, duration, lyrics_offset: 0 };
-  delete out.fundo; delete out.mv_offset;
   if (song.energia) out.energia = song.energia.slice(Math.max(0, Math.round(desloca * 30)), Math.max(0, Math.round(desloca * 30)) + Math.ceil(duration * 30));
   return out;
 }

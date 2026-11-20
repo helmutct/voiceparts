@@ -149,7 +149,7 @@
       E.fase = "rever"; som.pause(); montar();
       $("marcar").hidden = true; $("rever").hidden = false;
       // a prévia (2.20) com a voz do cantor, na velocidade normal
-      if (!previa) previa = Previa.montar($("previa"), { song: E.novo, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });
+      if (!previa) previa = Previa.montar($("previa"), { song: E.novo, audioUrl: `${base}/original.m4a`, pasta: base });
       else previa.atualizar(E.novo);
       desenharRever(); ver();
     }

@@ -130,7 +130,7 @@
       }
       semInternet(false);
       await ui;
-      const { musicas, pedidos, pc } = dados;
+      const { musicas, pedidos, pc, preparo } = dados;
       // 2.6: a que ficou pronta desde a última vez que ela viu entra com um brilho (também se o app estava fechado)
       const novas = new Set(musicas.map((m) => m.slug).filter((s) => vistas && !vistas.has(s)));
       vistas = new Set(musicas.map((m) => m.slug));
@@ -147,7 +147,7 @@
         // 19/11/2026: as fotos do vídeo dá para escolher antes de o vídeo sair, assim que o app sabe quais são
         const fotos = (() => { try { const f = JSON.parse(p.fotos || "null"); return f && ["grupo", "capa"].includes(f.modo); } catch { return false; } })();
         return `<div class="pedido-item"><button class="mini" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
-          <b>${esc(UI.nomeDoPedido(p))}</b><span>${esc(UI.linhaDoPedido(p, pc.ligado, UI.antesDe(p, abertos)))}</span>
+          <b>${esc(UI.nomeDoPedido(p))}</b><span>${esc(UI.linhaDoPedido(p, pc.ligado, UI.antesDe(p, abertos), pc.computador))}</span>
           ${p.estado === "preparando" && pc.ligado && p.progresso != null ? `<div class="bar" aria-hidden="true"><div style="width:${Math.max(3, Math.round(p.progresso * 100))}%"></div></div>` : ""}</button>
           ${fotos ? `<a class="btn soft fotos-pedido" data-fotos-pedido="${p.id}" href="/fotos?pedido=${p.id}">📸 Escolher as fotos</a>` : ""}</div>`;
       }).join("");
@@ -160,8 +160,12 @@
           <div class="acoes-nd">${colar ? `<button class="btn" data-nd="colar">📋 Colar a letra</button>` : ""}
           <button class="btn ${colar ? "soft" : ""}" data-nd="procurar">🔍 Procurar outra versão</button><button class="btn soft" data-nd="tirar">Tirar da lista</button></div></div>`;
       }).join("");
-      document.getElementById("pc").textContent = pc.ligado ? "💻 O computador do papai está ligado: uma música nova fica pronta em uns 20 minutos" : "💻 O computador do papai está desligado: as músicas pedidas esperam ele ligar";
-      document.getElementById("preparando-nota").textContent = (pc.ligado ? "O computador do papai está preparando, uma de cada vez. Toca numa pra ver em que parte está." : "O computador do papai está desligado: elas começam quando ele ligar.")
+      // 20/11/2026: com o preparo na nuvem, ela não depende do computador (só as músicas novas esperam ele baixar o áudio)
+      document.getElementById("pc").textContent = preparo === "nuvem"
+        ? (pc.computador ? "☁️ As músicas são preparadas na nuvem: uma nova fica pronta em alguns minutos" : "☁️ As músicas são preparadas na nuvem. As novas começam quando o computador do papai ligar (ele baixa a música)")
+        : pc.ligado ? "💻 O computador do papai está ligado: uma música nova fica pronta em uns 20 minutos" : "💻 O computador do papai está desligado: as músicas pedidas esperam ele ligar";
+      document.getElementById("preparando-nota").textContent = (preparo === "nuvem" ? "Sendo preparadas na nuvem, uma de cada vez. Toca numa pra ver em que parte está."
+        : pc.ligado ? "O computador do papai está preparando, uma de cada vez. Toca numa pra ver em que parte está." : "O computador do papai está desligado: elas começam quando ele ligar.")
         + (musicas.length ? " Enquanto isso, canta uma das suas 👇" : "");
       desenharExtras();
       if (location.hash === "#buscar" && !$("q").value && $("exemplos")) $("resultados").innerHTML = AJUDA();

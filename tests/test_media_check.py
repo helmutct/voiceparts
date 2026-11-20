@@ -1,4 +1,5 @@
 """1.34: o áudio do vídeo é o mesmo que foi medido — mesmo som, sem atraso, não trocado pelo outro."""
+import pathlib
 import wave
 
 import numpy as np
@@ -107,17 +108,17 @@ def test_mixagem_muito_comprimida_tambem_fica_com_folga_no_pico(tmp_path):
 
 def test_pico_que_passa_fica_com_o_teto_mais_alto_que_segura(tmp_path, monkeypatch):
     # o pico depois do AAC não cai em ordem com o teto (EASY: −3,5 dB estourava, −3,75 segurava com −14,2 LUFS, e
-    # −4,0 segurava mas caía para −15,2): fica a versão mais alta entre as que seguram o pico
+    # −4,0 segurava mas caía para −15,2): fica a versão mais alta entre as que seguram o pico. (20/11/2026: os tetos são
+    # codificados ao mesmo tempo, cada um no seu arquivo; o arquivo final tem que ser o do teto escolhido)
     import math
-    chains = []
-    monkeypatch.setattr(media_check, "_encode", lambda src, dst, chain: chains.append(chain))
-    def measured(path):
-        c = round(20 * math.log10(float(chains[-1].split("limit=")[1].split(":")[0])), 2)
-        return {-2.0: (-14.0, 0.7), -3.5: (-14.0, -0.5), -3.75: (-14.2, -1.6), -4.0: (-15.2, -3.1)}.get(c, (-16.0, -3.0))
-    monkeypatch.setattr(media_check, "loudness", measured)
-    media_check.normalize(_loud_wav(tmp_path / "a.wav", _music()), tmp_path / "b.m4a")
-    last = round(20 * math.log10(float(chains[-1].split("limit=")[1].split(":")[0])), 2)
-    assert last == -3.75
+    teto = lambda chain: round(20 * math.log10(float(chain.split("limit=")[1].split(":")[0])), 2)
+    monkeypatch.setattr(media_check, "_encode", lambda src, dst, chain: pathlib.Path(dst).write_text(str(teto(chain))))
+    medidas = {-2.0: (-14.0, 0.7), -3.5: (-14.0, -0.5), -3.75: (-14.2, -1.6), -4.0: (-15.2, -3.1)}
+    monkeypatch.setattr(media_check, "loudness", lambda path: medidas.get(float(pathlib.Path(path).read_text()), (-16.0, -3.0)))
+    out = tmp_path / "b.m4a"
+    media_check.normalize(_loud_wav(tmp_path / "a.wav", _music()), out)
+    assert float(out.read_text()) == -3.75
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["a.wav", "b.m4a"], "os outros tetos não ficam para trás"
 
 
 def test_voz_guia_tem_um_quinto_da_voz_e_o_karaoke_nenhuma(tmp_path):
@@ -145,19 +146,3 @@ def test_dance_break_only_where_nobody_sings(tmp_path):
     lines = [{"start": a, "end": a + 5} for a in (0, 15, 30, 40)]
     assert media_check.dance_breaks(lines, tmp_path / "v.flac") == [0]
     assert media_check.dance_breaks(lines[:1], tmp_path / "v.flac") == []
-
-
-def test_fundo_atras_da_letra_com_mv_usa_os_quadros(tmp_path):
-    """com o MV, o fundo medido é o dos quadros (o 95% mais claro), igual ao de uma imagem do mesmo quadro"""
-    import subprocess
-    from PIL import Image
-    from app import tema
-    mp4, jpg = tmp_path / "f.mp4", tmp_path / "f.png"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x808080:s=540x960:d=7", "-pix_fmt", "yuv420p", str(mp4)], check=True)
-    Image.new("RGB", (1080, 1920), (128, 128, 128)).save(jpg)
-    cor, a = tema.veil("classico", mv=True)
-    assert a == 0.6 and tema.veil("classico")[1] == 0.72
-    mv, img = media_check.lyric_background_mv(mp4, cor, a, retrato=True), media_check.lyric_background(jpg, cor, a, retrato=True)
-    assert abs(int(mv[1:3], 16) - int(img[1:3], 16)) <= 2
-    # o retrato clareia o fundo
-    assert media_check.lyric_background_mv(mp4, cor, a) < mv

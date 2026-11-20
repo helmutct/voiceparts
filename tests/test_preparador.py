@@ -50,7 +50,8 @@ def test_envia_os_arquivos_e_poe_na_biblioteca(monkeypatch):
     monkeypatch.setattr(preparador, "_size_online", lambda path: (config.SONGS / "grupo-musica" / path.split("/")[-1]).stat().st_size)
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append((path, body)) or {})
     preparador.send(_folder())
-    assert sent == [f"musicas/grupo-musica/{n}" for n in preparador.FILES]
+    # (20/11/2026: os envios vão ao mesmo tempo; a ordem não importa, o conjunto sim)
+    assert sorted(sent) == sorted(f"musicas/grupo-musica/{n}" for n in preparador.FILES)
     assert posted == [("/api/pc/musica", {"slug": "grupo-musica", "titulo": "Música", "artista": "Grupo", "itunes_id": 7, "situacao": "pronta"})]
 
 

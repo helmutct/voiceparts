@@ -185,11 +185,14 @@ const total = (p) => (ehDueto(p) ? 5 : ["ajuste", "refazer"].includes(p.tipo) ? 
 const falta = (p) => `${ehDueto(p) ? "Ficando pronto" : "Ficando pronta"}… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
 // 18/11/2026: um You & Me que não deu certo não é uma música que não deu: não tem "outra versão" nem letra para colar
 export const NAO_DEU_DUETO = ["O vídeo do You & Me não saiu 😢", "Deu um problema no computador do papai; ele vai ver. Dá pra tentar de novo."];
-export const ABERTOS = ["esperando", "preparando", "tentar depois"];
+export const ABERTOS = ["esperando", "preparando", "tentar depois", "baixar no pc"];
 // `antes`: quantos pedidos dela estão na frente deste (o computador faz um de cada vez, do mais antigo)
-export function linhaDoPedido(p, ligado, antes = 0) {
+// `computador` (20/11/2026, preparo na nuvem): se o computador do papai, que só baixa o áudio das novas, está ligado
+export function linhaDoPedido(p, ligado, antes = 0, computador = ligado) {
   if (p.estado === "não dá") return (NAO_DA[p.codigo] || NAO_DA.outro)[0];
   if (p.estado === "erro") return NAO_DA.defeito[0];
+  if (p.estado === "baixar no pc") return p.etapa ? "Baixando a música… ⏳" : computador ? "Já vai começar ✨" : "Começa quando o computador do papai ligar 💻";
+  if (p.estado === "esperando" && /^A nuvem não respondeu/.test(p.motivo || "")) return "A nuvem está demorando a responder: tento de novo sozinho ⏳";
   if (!ligado) return OFF;
   if (p.estado === "esperando" && !p.tentativas && antes) return `Esperando a vez: ${antes === 1 ? "tem 1 antes" : `tem ${antes} antes`} ✨`;
   if (p.estado === "esperando" && !p.tentativas) return p.tipo === "ajuste" ? "Seu ajuste: já vai começar ✨" : "Já vai começar ✨";
@@ -219,7 +222,7 @@ export function faixaDeEstado({ depois } = {}) {
     const abertos = d.pedidos.filter((p) => ABERTOS.includes(p.estado));
     if (abertos.length) {
       const p = abertos[0], mais = abertos.length > 1 ? ` (e mais ${abertos.length - 1})` : "";
-      el.textContent = `⏳ ${nomeDoPedido(p)}: ${linhaDoPedido(p, d.pc.ligado, antesDe(p, abertos))}${mais}`;
+      el.textContent = `⏳ ${nomeDoPedido(p)}: ${linhaDoPedido(p, d.pc.ligado, antesDe(p, abertos), d.pc.computador)}${mais}`;
     }
     el.hidden = !abertos.length;
     // o que estava sendo feito e terminou

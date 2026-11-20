@@ -4,7 +4,7 @@ No PC: o `audio.wav` (o maior arquivo de cada música, ~30–50 MB) das músicas
 (`audio.m4a`) fica, e o pipeline refaz o WAV dele quando a música for refeita (`separate.separate`). Nada mais é
 apagado no PC: separação, vídeos e relatórios ficam.
 Na nuvem: os vídeos das músicas salvas na galeria há mais de 30 dias saem do R2 (`/api/pc/limpar`); o song.json, os
-áudios e o fundo ficam, e tocar na música pede ao PC para refazer.
+áudios e a capa ficam, e tocar na música pede ao PC para refazer.
 
 uso: uv run python -m app.limpeza [--ver]   (--ver: só mostra o que sairia do PC)
 """

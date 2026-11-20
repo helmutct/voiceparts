@@ -20,13 +20,14 @@ import { vezEm, vezes, virar, type Dueto } from "./dueto";
 import { currentLine, leadDe, lineEnd, showTime, wordProgress, type Line } from "./timing";
 
 // lyrics_offset (2.8): positivo atrasa a letra; a posição da letra é a do áudio menos ele
-// members (3.7): os membros do grupo na ordem do perfil, com a foto na mesma pasta do fundo
+// members (3.7): os membros do grupo na ordem do perfil, com a foto na pasta da música
 // paleta (18/11/2026, o computador mede): as cores da capa (paleta[0] pinta as laterais da capa, nas músicas sem membros)
-export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number; fundo?: "mv" | "capa"; members?: Membro[];
-  fundo_letra?: string; paleta?: string[]; energia?: number[] };
-// os endereços vêm de fora: no render, arquivos locais; no celular, o R2. capaUrl: a capa do álbum. dueto (You & Me): o
-// membro de cada lado (a foto), o lado de cada membro (app/dueto.py) e as fotos que ela escolheu para ME e YOU
-export type KaraokeProps = { song?: Song; audioUrl: string; backgroundUrl: string; backgroundVideoUrl?: string; capaUrl?: string; tema?: string; dueto?: Dueto };
+export type Song = { artist: string; title: string; duration: number; lines: Line[]; lyrics_offset?: number; members?: Membro[];
+  paleta?: string[]; energia?: number[] };
+// os endereços vêm de fora: no render, arquivos locais; no celular, o R2. pasta: a da música (as fotos dos membros ficam
+// nela). capaUrl: a capa do álbum. dueto (You & Me): o membro de cada lado (a foto), o lado de cada membro
+// (app/dueto.py) e as fotos que ela escolheu para ME e YOU
+export type KaraokeProps = { song?: Song; audioUrl: string; pasta?: string; capaUrl?: string; tema?: string; dueto?: Dueto };
 
 // a fonte da tradução (a Outfit 500, importada em temas.ts, em todos os temas)
 const EN_FONTE = "Outfit", EN_PESO = "500";
@@ -171,7 +172,7 @@ const Frase = ({ l, progress, T, membros, dueto, cor, atual }: { l: Line; progre
   );
 };
 
-export const Karaoke = ({ song: original, audioUrl, backgroundUrl, capaUrl, tema, dueto }: KaraokeProps) => {
+export const Karaoke = ({ song: original, audioUrl, pasta = "", capaUrl, tema, dueto }: KaraokeProps) => {
   const T = acharTema(tema);
   // You & Me: a música vira de duas pessoas, ME e YOU, com as fotos de cada lado
   const song = useMemo(() => (original && dueto && original.members ? virar(original, dueto, T) : original), [original, dueto, T]);
@@ -189,7 +190,6 @@ export const Karaoke = ({ song: original, audioUrl, backgroundUrl, capaUrl, tema
   const { fps } = useVideoConfig();
   if (!song || !ready) return null;
   const membros = song.members ?? [];
-  const pasta = backgroundUrl.slice(0, backgroundUrl.lastIndexOf("/"));
   const L = song.lines;
   const t = frame / fps - (song.lyrics_offset ?? 0);
   const i = currentLine(L, t);

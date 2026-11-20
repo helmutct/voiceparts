@@ -97,7 +97,7 @@
       $("quem").hidden = !A.song.members?.length;
         if (!$("quem-lista").hidden) desenharQuem();
       // a prévia com a voz do cantor, para ver a letra acendendo junto com ela
-      if (!previa) previa = Previa.montar($("previa"), { song: A.song, audioUrl: `${base}/original.m4a`, backgroundUrl: `${base}/fundo.jpg` });
+      if (!previa) previa = Previa.montar($("previa"), { song: A.song, audioUrl: `${base}/original.m4a`, pasta: base });
       else previa.atualizar(A.song);
       A.player = previa.player;
       const pl = previa.player();

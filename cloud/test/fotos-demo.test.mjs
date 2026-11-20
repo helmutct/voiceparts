@@ -23,12 +23,12 @@ test("You & Me: ME, YOU e ME & YOU; sem membros: sem quem canta", () => {
 
 test("o trecho de uma música pronta é o de mais gente cantando, com tudo deslocado junto", () => {
   const l = (start, singers) => ({ start, end: start + 2, sungEnd: start + 1.8, text: "x y", rom: "x y", hasHangul: false, words: [[start, start + 1], null], singers });
-  const song = { artist: "G", title: "T", duration: 200, lyrics_offset: 0.4, fundo: "mv", energia: Array.from({ length: 6000 }, (_, k) => k),
+  const song = { artist: "G", title: "T", duration: 200, lyrics_offset: 0.4, energia: Array.from({ length: 6000 }, (_, k) => k),
     lines: [l(10, ["a"]), l(13, ["a"]), l(60, ["a"]), l(63, ["b"]), l(66, ["c"]), l(69, ["all"]), l(150, ["a"])] };
   const t = trecho(song, 24);
   assert.equal(t.lines.length, 4);
   assert.equal(t.lines[0].start, 3); assert.equal(t.lines[0].sungEnd, 4.8); assert.deepEqual(t.lines[0].words, [[3, 4], null]);
-  assert.equal(t.lyrics_offset, 0); assert.equal(t.fundo, undefined);
+  assert.equal(t.lyrics_offset, 0);
   assert.equal(t.energia[0], 57 * 30); assert.ok(t.duration >= 14 && t.duration < 20);
 });
 
