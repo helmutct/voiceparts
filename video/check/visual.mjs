@@ -8,7 +8,7 @@
 // Com --tema <id> (5.2), confere no tema em que o vídeo vai sair (as fontes mudam a largura das frases).
 // Uso: node check/visual.mjs <song.json> [<song.json> ...] [--video <mp4>] [--tema <id>]   (depois de `npm run build:check`)
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import puppeteer from "puppeteer-core";
 
@@ -32,7 +32,10 @@ const FPS = 30;
 // o quadro do MP4 no instante do quadro `f` da página, como imagem
 const videoFrame = (f) => "data:image/png;base64," + execFileSync("ffmpeg", ["-v", "error", "-ss", ((f + 0.5) / FPS).toFixed(3), "-i", video,
   "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], { maxBuffer: 64 << 20 }).toString("base64");
-const browser = await puppeteer.launch({ executablePath: chrome(), args: ["--no-sandbox"] });
+// 20/11/2026: o Chrome desenha a letra como no render do Remotion (as mesmas opções dele): sem elas, no Linux da nuvem, a
+// letra media ~1 px a mais, e a frase que cabia justa na largura (Mamonas Assassinas, "De quem é esse jegue?", 919 de
+// 920 px) quebrava só na página: o vídeo certo era reprovado em "Vídeo (quadros)"
+const browser = await puppeteer.launch({ executablePath: chrome(), args: ["--no-sandbox", "--font-render-hinting=none", "--force-color-profile=srgb"] });
 let failed = false;
 for (const file of args) {
   const song = JSON.parse(readFileSync(file, "utf-8"));
@@ -83,7 +86,10 @@ for (const file of args) {
     const diffs = [], late = [];
     for (const i of pick) {
       const l = song.lines[i], f = Math.round(((l.start + (l.sungEnd ?? l.end)) / 2 + off) * FPS), g = Math.round(((song.lines.slice(i + 1).concat(song.lines).find((o) => o.text !== l.text && o.rom !== l.rom) ?? l).start + off) * FPS + 9);
-      const v = videoFrame(f), same = await page.evaluate((a, b) => window.__diff(a, b), v, await shot(f));
+      const v = videoFrame(f), pagina = await shot(f), same = await page.evaluate((a, b) => window.__diff(a, b), v, pagina);
+      // (20/11/2026: VP_QUADROS_DIR: os dois quadros de cada frase em PNG, para ver uma diferença que só a conta mostra)
+      if (process.env.VP_QUADROS_DIR) for (const [nome, d] of [[`${i}-video`, v], [`${i}-pagina`, pagina]])
+        writeFileSync(join(process.env.VP_QUADROS_DIR, `${nome}.png`), Buffer.from(d.split(",")[1], "base64"));
       const other = await page.evaluate((a, b) => window.__diff(a, b), v, await shot(g));
       // o tempo: o quadro bate mais com a página no mesmo instante do que 0,5 s antes ou depois
       const near = Math.min(await page.evaluate((a, b) => window.__diff(a, b), v, await shot(f - 15)),

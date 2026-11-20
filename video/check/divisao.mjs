@@ -16,7 +16,8 @@ for (const slug of readdirSync(PUB)) {
   const f = join(PUB, slug, "song.json");
   if (!existsSync(f)) continue;
   const song = JSON.parse(readFileSync(f, "utf-8"));
-  if ((song.members?.length ?? 0) < 2 || !song.lines.some((l) => l.singers)) continue;
+  // (20/11/2026: todas as músicas: as sem membros pelas vozes das partes da letra)
+  if (!song.lines?.length) continue;
   musicas++;
   const py = JSON.parse(execFileSync("uv", ["run", "python", "-m", "app.dueto", join("video", PUB, slug), "--todas"], { cwd: "..", encoding: "utf-8", maxBuffer: 256 << 20 }));
   let iguais = 0, total = 0, juntasRapidas = 0;

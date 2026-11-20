@@ -60,6 +60,9 @@
     /* 20/11/2026: o pedido e, embaixo, o You & Me que ela pediu junto (as escolhas são feitas no começo) */
     .pedido-item { flex: none; display: flex; flex-direction: column; gap: 6px; width: 260px; }
     .pedido-item .duo-depois { font-weight: 800; font-size: 15px; padding-left: 4px; }
+    /* 20/11/2026: a música que espera ela escolher como vai ser o vídeo: escolher agora, ou descartar */
+    .pedido-item .acoes-escolher { display: flex; gap: 8px; }
+    .pedido-item .acoes-escolher .btn { flex: 1; min-height: 44px; padding: 8px 12px; font-size: 16px; text-decoration: none; }
     .link { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 900; font-size: 16px; text-align: left; }
     .aviso-versao { margin: 4px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); font-weight: 800; font-size: 16px; }
     /* o 👀 na capa: um sinal com nome */
@@ -151,7 +154,8 @@
         return `<div class="pedido-item"><button class="mini" data-pedido="${p.id}"><span class="art" aria-hidden="true" style="--c1:hsl(${h} 70% 45%);--c2:hsl(${(h + 60) % 360} 75% 60%)${p.capa ? `;background-image:url('${p.capa.replace(/'/g, "%27")}')` : ""}"></span>
           <b>${esc(UI.nomeDoPedido(p))}</b><span>${esc(UI.linhaDoPedido(p, pc.ligado, UI.antesDe(p, abertos), pc.computador))}</span>
           ${p.estado === "preparando" && pc.ligado && p.progresso != null ? `<div class="bar" aria-hidden="true"><div style="width:${Math.max(3, Math.round(p.progresso * 100))}%"></div></div>` : ""}</button>
-          ${duo ? `<span class="muted duo-depois">💞 You & Me: logo depois do karaokê</span>` : ""}</div>`;
+          ${UI.semAprovar(p) ? `<span class="acoes-escolher"><a class="btn" href="/pedir?pedido=${p.id}">✨ Escolher</a><button class="btn soft" data-descartar="${p.id}">Descartar</button></span>`
+            : duo ? `<span class="muted duo-depois">💞 You & Me: logo depois do karaokê</span>` : ""}</div>`;
       }).join("");
       document.getElementById("nao-deu").hidden = !naoDeu.length;
       document.getElementById("lista-nao-deu").innerHTML = naoDeu.map((p) => {
@@ -208,14 +212,9 @@
       if (b) { FILTRO = b.dataset.grupo; desenharMusicas(); }
     });
     const verGrupo = (g) => `/grupo?nome=${encodeURIComponent(g)}`;
-    const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
-    // as gravações prontas ou sendo montadas; e quais artistas são grupos que eu conheço (o You & Me é só deles)
+    // as gravações prontas ou sendo montadas (20/11/2026: o You & Me é de todas as músicas, e não só dos grupos que eu conheço)
     let COVERS = [];
-    const GRUPOS = new Map();   // artista → tem os membros aqui (o perfil do grupo)
     async function desenharExtras() {
-      const todos = [...new Map(MUSICAS.map((m) => [m.artista, m])).values()];
-      await Promise.all(todos.filter((m) => !GRUPOS.has(m.artista)).map((m) => fetch(`/api/grupos/${grupoSlug(m.artista)}`, { cache: "no-store" })
-        .then((r) => GRUPOS.set(m.artista, r.ok)).catch(() => {})));
       try { COVERS = (await (await fetch("/api/gravacoes", { cache: "no-store" })).json()).gravacoes || []; } catch {}
       const covers = COVERS.filter((g) => !g.erro).slice(0, 12);
       document.getElementById("meus-covers").hidden = !covers.length;
@@ -243,7 +242,7 @@
         : `<div class="folha-topo"><h3>${esc(m.titulo)}</h3><button class="fechar" type="button" data-acao="fechar" aria-label="Fechar">✕</button></div>
            ${m.limpa ? `<button class="opt" data-acao="trazer"><i aria-hidden="true">💤</i><span><b>Trazer de volta</b><small>O vídeo foi guardado pra economizar espaço. Fica pronta ${UI.quando(PC)}.</small></span></button>`
              : `<a class="opt" href="/video?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">▶</i><span><b>Cantar</b><small>Abre o karaokê dessa música.</small></span></a>`}
-           ${GRUPOS.get(m.artista) && !m.limpa ? `<a class="opt" href="/pedir?musica=${encodeURIComponent(slug)}&modo=dueto"><i aria-hidden="true">💞</i><span><b>You & Me</b><small>A música vira um dueto: as suas partes aparecem como ME, e as da sua dupla como YOU.</small></span></a>` : ""}
+           ${!m.limpa ? `<a class="opt" href="/pedir?musica=${encodeURIComponent(slug)}&modo=dueto"><i aria-hidden="true">💞</i><span><b>You & Me</b><small>A música vira um dueto: as suas partes aparecem como ME, e as da sua dupla como YOU.</small></span></a>` : ""}
            <button class="opt" data-acao="salvar" data-salvar><i aria-hidden="true">📲</i><span><b>Salvar no celular</b><small>Baixa o vídeo para a galeria, para ver ou mandar depois.</small></span></button>
            <a class="opt" href="/ajustes?musica=${encodeURIComponent(slug)}"><i aria-hidden="true">🛠️</i><span><b>Ajustes da música</b><small>A letra adiantada ou atrasada, uma frase fora do tempo, ou as palavras erradas.</small></span></a>
            <button class="opt danger" data-acao="apagar"><i aria-hidden="true">🗑️</i><span><b>Apagar</b><small>Ela sai das suas músicas. Dá pra pedir de novo depois.</small></span></button>`;
@@ -369,16 +368,33 @@
     try { const v = JSON.parse(localStorage.getItem("vistas")); if (Array.isArray(v)) vistas = new Set(v); } catch {}
     const primeiraCarga = carregar();
     setInterval(carregar, 20000);
-    // 20/11/2026: de volta do "Pronto ✨" da tela Montar o vídeo: o pedido já está em Preparando
-    if (new URLSearchParams(location.search).has("feito")) {
+    // 20/11/2026: de volta da tela Montar o vídeo: "🎬 Fazer o vídeo", "Guardar pra depois" ou "Descartar"
+    const volta = new URLSearchParams(location.search);
+    if (["feito", "guardada", "descartada"].some((k) => volta.has(k))) {
       history.replaceState(null, "", "/");
       primeiraCarga.then(async () => {
-        toast(`Pedido feito! 🎤 Fica pronta ${UI.quando(PC, UI.minutosDe("musica"))}. Ela está aqui em Preparando.`);
-        perguntarAviso().catch((err) => console.warn("aviso:", err));
+        if (volta.has("feito")) {
+          toast(`Fazendo o vídeo 🎬 Fica pronto ${UI.quando(PC, UI.minutosDe("refazer"))}${volta.has("dueto") ? ", e o You & Me logo depois" : ""}. Ele está aqui em Preparando.`);
+          perguntarAviso().catch((err) => console.warn("aviso:", err));
+        } else toast(volta.has("guardada") ? "Guardada ✨ Ela espera aqui em Preparando: toca em Escolher quando quiser." : "Música descartada 🗑️");
       });
     }
     // 2.6: tocando na capinha, a etapa em linguagem dela
     document.getElementById("lista-pedidos").addEventListener("click", (e) => {
+      // 20/11/2026: descartar a música que espera ela escolher (pergunta antes: os dados dela são apagados)
+      const d = e.target.closest("[data-descartar]");
+      if (d) {
+        const alvo = PEDIDOS.get(d.dataset.descartar);
+        UI.avisar(`Descartar ${alvo?.titulo ?? "a música"}? O que já foi preparado é apagado.`, { ms: 10000, acoes: [
+          { texto: "🗑️ Descartar", principal: true, fn: async () => {
+            const r = await fetch(`/api/pedidos/${d.dataset.descartar}/descartar`, { method: "POST" }).catch(() => null);
+            toast(r?.ok ? "Música descartada 🗑️" : "Não consegui agora 😢 — tenta de novo");
+            carregar();
+          } },
+          { texto: "Não", fn: () => {} },
+        ] });
+        return;
+      }
       const p = PEDIDOS.get(e.target.closest("[data-pedido]")?.dataset.pedido);
       if (!p) return;
       // (os "não deu certo" estão nos cartões, com as saídas à vista; aqui só o que está sendo feito)

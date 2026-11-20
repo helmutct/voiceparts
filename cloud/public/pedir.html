@@ -11,28 +11,26 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
   <link rel="stylesheet" href="/estilo.css">
   <style>
-    /* 20/11/2026: Montar o vídeo. Uma tela só para tudo que ela escolhe num vídeo, ANTES de ele sair: o pedido de uma
-       música nova (o tipo, Karaokê ou Karaokê + You & Me, e as fotos), o You & Me de uma música pronta (a divisão e as
-       fotos do ME e do YOU) e o "Refazer o vídeo" dos Ajustes (as fotos). Juntou a tela das fotos e a do You & Me: antes,
-       a escolha das fotos aparecia no cartão da música já sendo feita, e o You & Me só depois, no player.
-       Numa música nova, o pedido sai no toque em "Pedir" (esta tela abre na hora e o faz): o áudio, a separação e a letra
-       andam enquanto ela escolhe; o vídeo espera o "Pronto ✨" dela (até 5 min) */
+    /* Montar o vídeo (20/11/2026): tudo o que ela escolhe num vídeo, antes de ele sair, em passos, e um botão só que diz o
+       que faz ("🎬 Fazer o vídeo"). Numa música nova, a música já é preparada enquanto ela escolhe; o vídeo só sai com o
+       botão. Saindo sem ele: guardar para depois (a música espera em Preparando) ou descartar (apaga). O script é o
+       pedir.js */
     :root { --voiceparts: #ff5fa8; --you: #43d6ff; }
-    .passo { font: 900 18px Nunito, sans-serif; margin: 0; }
-    .comecei { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; }
-    .comecei .art { width: 64px; height: 64px; border-radius: 14px; background: var(--surface-2) center / cover no-repeat; }
-    .comecei b { display: block; font-size: 18px; }
+    .passo { display: flex; align-items: center; gap: 10px; font: 900 18px Nunito, sans-serif; margin: 0; }
+    .passo i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #120c1c; display: grid; place-items: center; font: 900 16px Nunito, sans-serif; font-style: normal; }
+    .agora { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: center; }
+    .agora .art { width: 64px; height: 64px; border-radius: 14px; background: var(--surface-2) center / cover no-repeat; }
+    .agora b { display: block; font-size: 18px; }
     .opcoes { display: grid; gap: 10px; }
     .opcao { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 56px; padding: 12px 16px; border-radius: 16px;
       border: 2px solid var(--line); background: var(--surface-2); color: var(--text); font: 900 18px Nunito, sans-serif; cursor: pointer; }
     .opcao small { font: 800 15px Nunito, sans-serif; color: var(--muted); }
     .opcao[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
-    .opcao:disabled { opacity: .55; cursor: default; }
     /* You & Me */
     .avatares { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; gap: 8px; }
     .avatar { display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .avatar i { width: 84px; height: 84px; border-radius: 50%; border: 4px solid var(--c); background: var(--c) center / cover no-repeat;
-      display: grid; place-items: center; font: 900 30px Nunito, sans-serif; color: #fff; font-style: normal; box-shadow: 0 0 18px var(--c); }
+      display: grid; place-items: center; font: 900 24px Nunito, sans-serif; color: #fff; font-style: normal; box-shadow: 0 0 18px var(--c); }
     .selo { padding: 4px 16px; border-radius: 999px; background: var(--c); color: #120c1c; font: 900 18px Nunito, sans-serif; letter-spacing: 1px; }
     .barra { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--surface-2); }
     .barra i { display: block; height: 100%; }
@@ -46,7 +44,7 @@
     .par { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; }
     .par .duo-fotos { display: flex; }
     .par .duo-fotos i { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--c); background: var(--c) center / cover no-repeat; display: grid; place-items: center;
-      font: 900 16px Nunito, sans-serif; color: #fff; font-style: normal; }
+      font: 900 14px Nunito, sans-serif; color: #fff; font-style: normal; }
     .par .duo-fotos i + i { margin-left: -10px; }
     .par .acoes, .par [data-fazendo] { grid-column: 1 / -1; display: flex; gap: 8px; }
     .par .btn { flex: 1; padding: 10px 14px; min-height: 44px; font-size: 16px; white-space: nowrap; }
@@ -55,7 +53,7 @@
     .fotos { display: flex; flex-direction: column; gap: 12px; }
     .linha-foto { display: grid; grid-template-columns: 72px 1fr; grid-template-areas: "foto nome" "foto acoes"; column-gap: 14px; row-gap: 6px; align-items: center; }
     .linha-foto .foto { grid-area: foto; width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--c, var(--accent)); background: var(--c, var(--surface-2)) center / cover no-repeat;
-      display: grid; place-items: center; font: 900 28px Nunito, sans-serif; color: #fff; }
+      display: grid; place-items: center; font: 900 22px Nunito, sans-serif; color: #fff; }
     .linha-foto .foto.quadrada { border-radius: 14px; }
     .linha-foto .nome { grid-area: nome; font-weight: 900; font-size: 18px; overflow-wrap: break-word; min-width: 0; }
     .linha-foto .nome small { display: block; font-weight: 800; font-size: 14px; color: var(--muted); }
@@ -67,6 +65,8 @@
     @keyframes gira { to { transform: rotate(1turn); } }
     @media (prefers-reduced-motion: reduce) { .procurando::before { animation: none; } }
     .rodape { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, var(--ink) 30%); display: flex; flex-direction: column; gap: 6px; }
+    .rodape .btn:disabled { opacity: .55; }
+    .sair .btn { width: 100%; }
   </style>
 </head>
 <body>
@@ -74,30 +74,38 @@
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <div style="min-width:0"><div class="brand" id="marca">🎬 Montar o vídeo</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
 
-    <section class="card comecei" id="comecei" hidden aria-live="polite"><span class="art" id="comecei-capa" aria-hidden="true"></span>
-      <div><b id="comecei-texto">Já comecei a preparar 🎶</b><span class="muted" id="comecei-sub">Enquanto isso, escolhe como vai ser o vídeo.</span></div></section>
+    <!-- música nova: o que está acontecendo agora (sem tempo: o vídeo só sai com o botão) -->
+    <section class="card agora" id="agora" hidden aria-live="polite"><span class="art" id="agora-capa" aria-hidden="true"></span>
+      <div><b id="agora-texto">Preparando a música enquanto você escolhe 🎶</b><span class="muted" id="agora-sub">O vídeo só é feito quando você tocar em 🎬 Fazer o vídeo.</span></div></section>
 
-    <!-- música nova: o tipo -->
+    <!-- 1. como vai ser (música nova) -->
     <section class="card" id="tipo" hidden style="gap:12px">
-      <p class="passo">Como vai ser?</p>
+      <p class="passo"><i>1</i>Como vai ser?</p>
       <div class="opcoes">
         <button class="opcao" data-tipo="karaoke" aria-pressed="true">🎤 Karaokê<small>Você canta a música inteira</small></button>
-        <button class="opcao" data-tipo="dueto" aria-pressed="false" hidden>🎤 Karaokê + 💞 You & Me<small>E também um dueto: as suas partes (ME) e as da sua dupla (YOU)</small></button>
+        <button class="opcao" data-tipo="dueto" aria-pressed="false">🎤 Karaokê + 💞 You & Me<small>E também um dueto: as suas partes (ME) e as da sua dupla (YOU)</small></button>
       </div>
-      <p class="muted procurando" id="tipo-espera" hidden>Estou vendo se é de um grupo…</p>
     </section>
 
-    <!-- música nova com You & Me: quem é o ME e quem é o YOU -->
+    <!-- 2. quem é quem (música nova com You & Me) -->
     <section class="card" id="dupla" hidden style="gap:12px">
-      <p class="passo">Quem é quem no You & Me?</p>
-      <div class="lado" id="esc-me"></div>
-      <div class="lado" id="esc-you"></div>
-      <p class="muted" style="margin:0">As outras partes eu divido pra cada um cantar mais ou menos o mesmo tanto. O You & Me fica pronto logo depois do karaokê.</p>
+      <p class="passo"><i>2</i>Quem é quem no You & Me?</p>
+      <div id="dupla-membros" style="display:flex;flex-direction:column;gap:12px">
+        <div class="lado" id="esc-me"></div>
+        <div class="lado" id="esc-you"></div>
+      </div>
+      <div id="dupla-partes" hidden style="display:flex;flex-direction:column;gap:10px">
+        <p style="margin:0">Você canta as partes <b style="color:var(--voiceparts)">ME</b>, e a sua dupla as partes <b style="color:var(--you)">YOU</b>. O refrão vocês cantam juntos.</p>
+        <button class="btn soft" id="trocar-comeco">⇄ Trocar quem começa</button>
+        <p class="muted" id="comeca" style="margin:0"></p>
+      </div>
+      <p class="muted" id="dupla-nota" style="margin:0">Eu divido as partes pra cada um cantar mais ou menos o mesmo tanto, sem trocar rápido demais. O You & Me fica pronto logo depois do karaokê.</p>
     </section>
 
     <!-- You & Me de uma música pronta: a divisão -->
-    <p class="muted" id="ajuda-dueto" hidden>A música vira um dueto pra duas pessoas. No vídeo, as suas partes aparecem como ME, as da sua dupla como YOU, e as que vocês cantam juntos como ME & YOU. Eu já dividi o grupo pra cada um cantar mais ou menos o mesmo tanto; toca num membro pra ele trocar de lado.</p>
+    <p class="muted" id="ajuda-dueto" hidden>A música vira um dueto pra duas pessoas. No vídeo, as suas partes aparecem como ME, as da sua dupla como YOU, e as que vocês cantam juntos como ME & YOU.</p>
     <section class="card" id="divisao" hidden style="gap:12px">
+      <p class="passo"><i>1</i>A divisão</p>
       <div class="avatares" id="avatares" aria-hidden="true"></div>
       <div class="barra" id="barra" aria-hidden="true"></div>
       <div class="porcentos" id="porcentos" aria-live="polite"></div>
@@ -106,16 +114,12 @@
       <button class="btn soft" id="inverter">⇄ Trocar ME e YOU</button>
       <button class="btn soft" id="equilibrar" hidden>↩️ Voltar pra divisão recomendada</button>
     </section>
-    <section class="card" id="sem-dueto" hidden>
-      <p style="margin:0">O You & Me funciona em música de grupo, quando eu sei quem canta cada parte. Nesta, ainda não sei: canta no karaokê 🎤</p>
-      <a class="btn" id="ir-karaoke" href="/">🎤 Cantar no karaokê</a>
-    </section>
 
     <!-- as fotos -->
-    <div id="previa" hidden aria-label="Prévia do vídeo"></div>
-    <section class="card" id="esperando" hidden><p class="procurando">Estou achando as fotos do vídeo… 📸</p></section>
     <section class="card" id="lista" hidden style="gap:12px">
-      <p class="passo">As fotos</p>
+      <p class="passo"><i id="passo-fotos">3</i>As fotos</p>
+      <div id="previa" hidden aria-label="Prévia do vídeo"></div>
+      <p class="muted procurando" id="esperando" hidden>Estou achando as fotos do vídeo… 📸</p>
       <p class="muted" id="vale" style="margin:0"></p><div class="fotos" id="fotos"></div>
       <p class="muted" id="vale-dueto" style="margin:0" hidden>As fotos do ME e do YOU valem em todos os seus You & Me.</p><div class="fotos" id="fotos-dueto" hidden></div>
     </section>
@@ -124,385 +128,23 @@
     <a class="btn soft" id="ir-grupo" href="#" hidden>👥 Fotos e bias do grupo</a>
 
     <div class="rodape" id="rodape" hidden>
-      <button class="btn" id="continuar">Pronto ✨</button>
+      <button class="btn" id="fazer" disabled>🎬 Fazer o vídeo</button>
       <p class="muted" id="quando" style="margin:0;text-align:center"></p>
     </div>
   </main>
+
+  <!-- saindo sem fazer o vídeo -->
+  <div class="scrim" id="folha-sair" hidden><div class="sheet sair" role="dialog" aria-labelledby="sair-titulo" style="display:flex;flex-direction:column;gap:12px">
+    <div class="folha-topo"><h3 id="sair-titulo" style="margin:0">Sair sem fazer o vídeo?</h3><button class="fechar" type="button" aria-label="Continuar escolhendo">✕</button></div>
+    <p class="muted" id="sair-texto" style="margin:0">A música continua sendo preparada. Você pode guardar e decidir depois, ou desistir dela (o que já foi preparado é apagado).</p>
+    <button class="btn" id="guardar">Guardar pra depois</button>
+    <button class="btn soft" id="descartar">🗑️ Descartar a música</button>
+    <button class="btn soft fechar" type="button">Continuar escolhendo</button>
+  </div></div>
+
   <div id="toast" class="toast" role="status" hidden></div>
   <link rel="stylesheet" href="/player/previa.css">
   <script src="/player/previa.js"></script>
-  <script type="module">
-    import { capaGrande, demo, silencio, trecho } from "/fotos-demo.js";
-    import { ajudaDaTela, avisar, faixaDeEstado, fraseDoAviso, pcLigado, quando, tempoDe } from "/ui.js";
-
-    const $ = (id) => document.getElementById(id);
-    const q = new URLSearchParams(location.search);
-    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    const grupoSlug = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
-    const json = (u, o) => fetch(u, { cache: "no-store", ...o }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    const post = (u, b) => fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b ?? {}) });
-    const erroDaFoto = (r) => (r?.status === 413 ? "Essa foto é grande demais 😅" : navigator.onLine ? "Não consegui mandar a foto 😢 — tenta de novo" : "Sem internet 📶");
-    const NOMES = { me: "ME · Minji", you: "YOU · Y/N" };   // (os nomes do vídeo do You & Me são fixos)
-
-    // o que esta tela faz: "novo" (uma música nova: ?novo=1&itunes=&titulo=&artista=&capa=, ou ?pedido= depois de
-    // pedida), "dueto" (o You & Me de uma música pronta: ?musica=&modo=dueto) ou "refazer" (?musica=&depois=refazer)
-    const MODO = q.get("modo") === "dueto" ? "dueto" : q.get("musica") ? "refazer" : "novo";
-    const F = (window.pedir = { modo: null, slug: q.get("musica"), pedido: q.get("pedido"), song: null, perfil: null, dueto: null, capa: null,
-      escolhida: {}, previa: null, titulo: "", artista: "", capaPedido: null, querDueto: false, par: null, ls: null, D: null, bias: null,
-      prontos: [], fazendo: [], doVideo: {}, enviado: false, pronta: null });
-    const base = () => `/files/musicas/${encodeURIComponent(F.slug)}`;
-
-    // ---------- os membros, as fotos e a prévia ----------
-    const membros = () => (F.song?.members?.length ? F.song.members : F.perfil?.members ?? []).map((m) => F.perfil?.members.find((x) => x.id === m.id) ?? m);
-    const fotoDoPerfil = (m) => m?.foto_nova ? `/files/${m.foto_nova}` : m?.photo ? `/files/grupos/${m.photo}?v=${encodeURIComponent(F.perfil?.editado ?? "")}` : "";
-    const trocada = (m) => !!m.foto_nova || m.photo_padrao !== undefined;
-    const bg = (u) => (u ? `background-image:url('${esc(u)}')` : "");
-    // o par do You & Me (quem é o ME e quem é o YOU) e a divisão; numa música nova, só o par (a divisão sai com a música)
-    function lados() {
-      if (MODO === "dueto" && F.D && F.ls) { const f = F.D.fotosDe(F.song, F.ls, F.bias); return { voiceparts: f.voiceparts, you: f.you, lados: F.ls }; }
-      return { voiceparts: F.par?.voiceparts, you: F.par?.you, lados: {} };
-    }
-    const membroDe = (id) => membros().find((m) => m.id === id);
-    const fotoDoLado = (lado) => F.escolhida[lado] || F.dueto?.[lado]?.url || fotoDoPerfil(membroDe(lados()[lado === "me" ? "voiceparts" : "you"]));
-    const capaAgora = () => F.escolhida.capa || F.capa?.nova?.url || F.capa?.padrao || F.capaPedido || undefined;
-    function duetoDaPrevia() {
-      const d = lados(), fotos = {};
-      if (F.escolhida.me || F.dueto?.me) fotos.voiceparts = F.escolhida.me || F.dueto.me.url;
-      if (F.escolhida.you || F.dueto?.you) fotos.you = F.escolhida.you || F.dueto.you.url;
-      return { ...d, ...(Object.keys(fotos).length ? { fotos } : {}) };
-    }
-    function montarPrevia() {
-      if (!window.Previa || !F.modo || F.modo === "nenhum") return;
-      const song = F.song ? trecho(F.song) : demo({ titulo: F.titulo, artista: F.artista, modo: F.modo, membros: (F.perfil?.members ?? []).map(({ id, name, color }) => ({ id, name, color })) });
-      $("previa").hidden = false; $("previa").innerHTML = "";
-      F.previa = Previa.montar($("previa"), { song, audioUrl: silencio(1), perfil: F.perfil, loop: true, mudo: true, autoPlay: true,
-        capaUrl: F.modo === "capa" ? capaAgora() : undefined, dueto: F.modo === "dueto" ? duetoDaPrevia() : undefined });
-      setTimeout(() => { try { F.previa.player()?.play(); } catch {} }, 600);
-    }
-    function atualizarPrevia() {
-      if (!F.previa) return;
-      if (F.modo === "grupo") { F.previa.perfil(F.perfil); F.previa.fotos(Object.fromEntries(Object.entries(F.escolhida).filter(([k]) => k.startsWith("m:")).map(([k, v]) => [k.slice(2), v]))); }
-      if (F.modo === "dueto") F.previa.dueto(duetoDaPrevia());
-      if (F.modo === "capa") F.previa.capa(capaAgora());
-    }
-    const linha = ({ chave, foto, nome, sub, cor, voltar, quadrada, inicial }) => `
-      <div class="linha-foto" data-foto="${esc(chave)}" style="--c:${esc(cor || "var(--accent)")}">
-        <span class="foto${quadrada ? " quadrada" : ""}" role="img" aria-label="Foto de ${esc(nome)}" style="background-image:${foto ? `url('${esc(foto)}')` : "none"}">${foto ? "" : esc(inicial ?? "")}</span>
-        <span class="nome">${esc(nome)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
-        <span class="acoes"><label class="btn soft" data-trocar>📷 Trocar foto<input type="file" accept="image/*" data-arquivo="${esc(chave)}" aria-label="Trocar a foto de ${esc(nome)}"></label>
-          ${voltar ? `<button class="btn soft" data-voltar="${esc(chave)}">↩️ Voltar à padrão</button>` : ""}</span>
-      </div>`;
-    const linhasDoDueto = () => ["me", "you"].map((l) => linha({ chave: l, foto: fotoDoLado(l), nome: NOMES[l], sub: l === "me" ? "você" : "a sua dupla",
-      cor: l === "me" ? "#d6247a" : "#087aa3", voltar: !!(F.escolhida[l] || F.dueto?.[l]) })).join("");
-    function desenharFotos() {
-      if (!F.modo || F.modo === "nenhum") { $("lista").hidden = true; return; }
-      $("lista").hidden = false;
-      if (F.modo === "grupo") {
-        $("vale").textContent = "Uma foto trocada vale em todas as músicas do grupo.";
-        $("fotos").innerHTML = membros().map((m) => linha({ chave: `m:${m.id}`, foto: F.escolhida[`m:${m.id}`] || fotoDoPerfil(m), nome: m.name, cor: m.color,
-          voltar: !!F.escolhida[`m:${m.id}`] || trocada(m), inicial: m.name[0] })).join("");
-      } else if (F.modo === "dueto") {
-        $("vale").textContent = "As fotos do ME e do YOU valem em todos os seus You & Me.";
-        $("fotos").innerHTML = linhasDoDueto();
-      } else {
-        $("vale").textContent = "A capa vale só nesta música.";
-        $("fotos").innerHTML = linha({ chave: "capa", foto: capaAgora(), nome: "A capa", sub: F.artista, quadrada: true, voltar: !!(F.escolhida.capa || F.capa?.nova) });
-      }
-      // música nova com You & Me: as fotos do ME e do YOU também
-      const tambem = MODO === "novo" && F.querDueto && F.par;
-      $("vale-dueto").hidden = $("fotos-dueto").hidden = !tambem;
-      $("fotos-dueto").innerHTML = tambem ? linhasDoDueto() : "";
-    }
-
-    // ---------- trocar uma foto ----------
-    function miniatura(arquivo) {
-      return new Promise((ok) => {
-        const url = URL.createObjectURL(arquivo), img = new Image();
-        img.onload = () => {
-          const k = Math.min(1, 720 / Math.max(img.width, img.height)), c = document.createElement("canvas");
-          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-          ok(c.toDataURL("image/jpeg", 0.88));
-        };
-        img.onerror = () => { URL.revokeObjectURL(url); ok(null); };
-        img.src = url;
-      });
-    }
-    const rota = (chave) => chave.startsWith("m:") ? `/api/grupos/${F.grupo}/membros/${encodeURIComponent(chave.slice(2))}/foto`
-      : chave === "capa" ? `/api/musicas/${encodeURIComponent(F.slug)}/capa` : `/api/dueto/foto/${chave}`;
-    function guardar(chave, resposta) { if (chave.startsWith("m:")) F.perfil = resposta; else if (chave === "capa") F.capa = resposta; else F.dueto = resposta; }
-    const redesenhar = () => { desenharFotos(); atualizarPrevia(); if (MODO === "dueto" && F.ls) desenharDivisao(); };
-    async function trocar(chave, arquivo) {
-      const antes = F.escolhida[chave], mini = await miniatura(arquivo);
-      if (mini) { F.escolhida[chave] = mini; redesenhar(); }
-      try {
-        const r = await fetch(rota(chave), { method: "POST", headers: { "Content-Type": arquivo.type || "image/jpeg" }, body: arquivo });
-        if (!r.ok) { if (antes) F.escolhida[chave] = antes; else delete F.escolhida[chave]; redesenhar(); avisar(erroDaFoto(r)); return; }
-        guardar(chave, await r.json());
-        avisar("Foto trocada 📸 — o vídeo sai assim");
-      } catch { delete F.escolhida[chave]; redesenhar(); avisar(erroDaFoto()); }
-    }
-    async function voltar(chave) {
-      try {
-        const r = await fetch(rota(chave), { method: "DELETE" });
-        if (!r.ok) throw new Error(r.status);
-        delete F.escolhida[chave]; guardar(chave, await r.json());
-        redesenhar(); avisar("Voltou a foto de antes ↩️");
-      } catch { avisar(navigator.onLine ? "Não consegui agora 😢 — tenta de novo" : "Sem internet 📶"); }
-    }
-
-    // ---------- música nova: o pedido, o tipo e o par do You & Me ----------
-    const temDueto = () => F.modo === "grupo" && (F.perfil?.members?.length ?? 0) >= 2;
-    function desenharTipo() {
-      $("tipo").hidden = false;
-      const op = document.querySelector('[data-tipo="dueto"]');
-      op.hidden = !temDueto();
-      $("tipo-espera").hidden = !!F.modo;   // (a pré-análise ainda não disse se é de um grupo)
-      if (!temDueto()) F.querDueto = false;
-      for (const b of document.querySelectorAll("[data-tipo]")) b.setAttribute("aria-pressed", String((b.dataset.tipo === "dueto") === F.querDueto));
-      $("dupla").hidden = !F.querDueto;
-      if (F.querDueto) desenharDupla();
-    }
-    function parPadrao() {
-      const ms = F.perfil.members, bias = ms.find((m) => m.id === F.perfil.bias) ?? ms[0];
-      return { voiceparts: bias.id, you: (ms.find((m) => m.id !== bias.id) ?? ms[1]).id };
-    }
-    function desenharDupla() {
-      const chips = (lado) => `<b style="color:var(--${lado === "voiceparts" ? "voiceparts" : "you"})">${lado === "voiceparts" ? "ME · você é" : "YOU · a sua dupla é"}</b>`
-        + F.perfil.members.map((m) => `<button class="chip-m" data-par="${lado}" data-id="${esc(m.id)}" aria-pressed="${F.par[lado] === m.id}" style="--c:${esc(m.color)}">
-          <i style="${bg(fotoDoPerfil(m))}">${fotoDoPerfil(m) ? "" : esc(m.name[0] ?? "")}</i>${esc(m.name)}${m.id === F.perfil.bias ? " ★" : ""}</button>`).join("");
-      $("esc-me").innerHTML = chips("voiceparts"); $("esc-you").innerHTML = chips("you");
-    }
-    async function lerPedido() {
-      const d = await json("/api/musicas");
-      const p = d?.pedidos.find((x) => String(x.id) === F.pedido);
-      if (!d) return { p: null, f: null, falhou: true };
-      if (!p) return { p: null, f: null };
-      F.titulo = p.titulo; F.artista = p.artista; F.capaPedido = capaGrande(p.capa);
-      const f = p.fotos ? JSON.parse(p.fotos) : null;
-      return { p, f };
-    }
-    // a pré-análise acha o grupo e as fotos em segundos; até lá, ela já escolhe o tipo
-    async function carregarPedido() {
-      const { p, f, falhou } = await lerPedido();
-      if (falhou) { setTimeout(carregarPedido, 3000); return; }
-      if (!p) { location.replace("/"); return; }
-      mostrarComeco();
-      if (f?.dueto && !F.par) { F.querDueto = true; F.par = f.dueto; }
-      if (!f?.modo) { desenharTipo(); setTimeout(carregarPedido, 3000); return; }
-      if (F.modo) return;   // (já montada)
-      F.modo = f.modo; F.slug = f.slug || p.slug || null; F.grupo = f.grupo;
-      if (F.modo === "grupo") F.perfil = await json(`/api/grupos/${F.grupo}`);
-      if (F.modo === "grupo" && !F.perfil) F.modo = F.slug ? "capa" : "nenhum";
-      if (F.modo === "capa" && F.slug) F.capa = await json(`/api/musicas/${encodeURIComponent(F.slug)}/capa`);
-      F.dueto = await json("/api/dueto/fotos");
-      if (F.querDueto && !F.par && temDueto()) F.par = parPadrao();
-      $("esperando").hidden = true;
-      desenharTipo(); montarPrevia(); desenharFotos();
-      F.pronta?.();
-    }
-    function mostrarComeco() {
-      $("titulo").textContent = `${F.titulo} · ${F.artista}`;
-      $("comecei").hidden = false;
-      if (F.capaPedido) $("comecei-capa").style.backgroundImage = `url('${F.capaPedido.replace(/'/g, "%27")}')`;
-      $("rodape").hidden = false;
-    }
-    // o pedido sai na hora; a tela já está aberta, com o nome e a capa
-    async function pedirAgora() {
-      F.titulo = q.get("titulo") || ""; F.artista = q.get("artista") || ""; F.capaPedido = capaGrande(q.get("capa"));
-      mostrarComeco(); desenharTipo(); $("esperando").hidden = false;
-      $("comecei-texto").textContent = "Pedindo… 🎶";
-      for (let tentativa = 0; tentativa < 3; tentativa++) {
-        try {
-          const r = await post("/api/pedidos", { itunes_id: Number(q.get("itunes")), titulo: F.titulo, artista: F.artista, capa: q.get("capa") || null });
-          const d = await r.json();
-          if (!r.ok) throw new Error(d.erro || r.status);
-          if (d.ja_tem) { location.replace(`/video?musica=${encodeURIComponent(d.ja_tem)}`); return; }
-          F.pedido = String(d.id);
-          history.replaceState(null, "", `/pedir?pedido=${d.id}`);
-          $("comecei-texto").textContent = "Já comecei a preparar 🎶";
-          return carregarPedido();
-        } catch (e) { console.warn("pedido não foi:", e); await new Promise((ok) => setTimeout(ok, 1500)); }
-      }
-      $("comecei-texto").textContent = navigator.onLine ? "Não consegui pedir agora 😢" : "Sem internet 📶";
-      $("comecei-sub").textContent = "Volta e tenta de novo daqui a pouquinho.";
-      $("rodape").hidden = true; $("tipo").hidden = true; $("esperando").hidden = true;
-    }
-    // o "Pronto ✨": as escolhas vão para a nuvem (o vídeo espera por elas). Sair da tela sem tocar também vale
-    const escolhas = () => ({ dueto: F.querDueto && F.par ? { voiceparts: F.par.voiceparts, you: F.par.you } : null });
-    // (só ao sair da tela: esconder a aba, como ao abrir a galeria para trocar uma foto, não confirma nada)
-    function enviarAoSair() {
-      if (MODO !== "novo" || !F.pedido || F.enviado) return;
-      F.enviado = true;
-      navigator.sendBeacon?.(`/api/pedidos/${F.pedido}/escolhas`, new Blob([JSON.stringify(escolhas())], { type: "application/json" }));
-    }
-
-    // ---------- You & Me de uma música pronta: a divisão (a mesma conta do vídeo, divisao.js) ----------
-    const igual = (x, y) => !!x && !!y && Object.keys(x).length === Object.keys(y).length && Object.keys(x).every((k) => x[k] === y[k]);
-    const fotoDaMusica = (m) => (m?.photo ? `${base()}/${m.photo}` : "");
-    const chaveDe = (ls) => { const f = F.D.fotosDe(F.song, ls, F.bias); return `${f.voiceparts}_${f.you}`; };
-    const porcentos = (ls) => { const sg = F.D.segundosLados(F.song, ls), t = sg.voiceparts + sg.you + sg.juntas || 1; return { eu: (100 * sg.voiceparts) / t, nos: (100 * sg.juntas) / t, voce: (100 * sg.you) / t }; };
-    const recomendada = () => F.D.divisaoPadrao(F.song, F.bias).lados;
-    function desenharDivisao() {
-      const ls = F.ls, f = F.D.fotosDe(F.song, ls, F.bias), k = chaveDe(ls), p = porcentos(ls), sm = (id) => F.song.members.find((m) => m.id === id);
-      const doLado = (lado, m) => bg(F.escolhida[lado] || F.dueto?.[lado]?.url || fotoDaMusica(m));
-      $("avatares").innerHTML = `
-        <div class="avatar" style="--c:var(--voiceparts)"><i style="${doLado("me", sm(f.voiceparts))}"></i><span class="selo">ME</span></div>
-        <div style="font-size:32px">💞</div>
-        <div class="avatar" style="--c:var(--you)"><i style="${doLado("you", sm(f.you))}"></i><span class="selo">YOU</span></div>`;
-      $("barra").innerHTML = `<i style="width:${p.eu}%;background:var(--voiceparts)"></i><i style="width:${p.nos}%;background:var(--gold)"></i><i style="width:${p.voce}%;background:var(--you)"></i>`;
-      $("porcentos").innerHTML = `<span style="color:var(--voiceparts)">ME ${Math.round(p.eu)}%</span><span style="color:var(--gold)">ME & YOU ${Math.round(p.nos)}%</span><span style="color:var(--you)">YOU ${Math.round(p.voce)}%</span>`;
-      for (const lado of ["voiceparts", "you"]) {
-        const ms = F.song.members.filter((m) => ls[m.id] === lado);
-        $(`lado-${lado}`).innerHTML = `<b style="color:var(--${lado})">${lado === "voiceparts" ? "ME · as suas partes" : "YOU · as da sua dupla"}</b>`
-          + ms.map((m) => `<button class="chip-m" data-mover="${esc(m.id)}" style="--c:${esc(m.color)}" aria-label="Trocar ${esc(m.name)} de lado"><i style="${bg(fotoDaMusica(m))}">${m.photo ? "" : esc(m.name[0] ?? "")}</i>${esc(m.name)}${m.id === F.bias ? " ★" : ""}</button>`).join("");
-      }
-      $("equilibrar").hidden = igual(ls, recomendada());
-      const pronto = F.prontos.includes(k), fazendo = F.fazendo.includes(k), mesma = pronto && igual(ls, F.doVideo[k]);
-      $("continuar").disabled = fazendo;
-      $("continuar").textContent = fazendo ? "Fazendo o vídeo… ✨" : mesma ? "▶ Cantar esse You & Me" : pronto ? "🔄 Fazer de novo com essa divisão" : "Fazer o vídeo 💞";
-      $("continuar").dataset.pronto = mesma ? "1" : "";
-      const pares = [...new Set([...F.prontos, ...F.fazendo])], enc = encodeURIComponent(F.slug);
-      $("prontos").hidden = !pares.length;
-      $("lista-prontos").innerHTML = pares.map((par) => {
-        const [a, y] = par.split("_"), v = `dueto-${par}`, dele = F.doVideo[par], pp = dele ? porcentos(dele) : null;
-        return `<div class="par"><span class="duo-fotos"><i style="--c:var(--voiceparts);${bg(fotoDaMusica(sm(a)))}"></i><i style="--c:var(--you);${bg(fotoDaMusica(sm(y)))}"></i></span>
-          <span>${pp ? `<b style="color:var(--voiceparts)">ME ${Math.round(pp.eu)}%</b> · <b style="color:var(--you)">YOU ${Math.round(pp.voce)}%</b>` : "💞 You & Me"}</span>
-          ${F.prontos.includes(par) ? `<span class="acoes"><a class="btn" href="/video?musica=${enc}&v=${encodeURIComponent(v)}">▶ Cantar</a><a class="btn soft" href="/gravar?musica=${enc}&v=${encodeURIComponent(v)}">🎙️ Gravar</a></span>`
-            : `<span class="muted" data-fazendo>Fazendo… ✨</span>`}</div>`;
-      }).join("");
-    }
-    async function divisaoDoVideo(k, deNovo = false) {
-      if (k in F.doVideo && !deNovo) return;
-      F.doVideo[k] = await json(`${base()}/video-dueto-${encodeURIComponent(k)}.json`).then((j) => j?.lados ?? null);
-    }
-    async function atualizarDuetos() {
-      const lista = await json("/api/musicas");
-      clearTimeout(atualizarDuetos.t);
-      if (!lista?.musicas) { atualizarDuetos.t = setTimeout(atualizarDuetos, 10000); return; }
-      const antes = new Set(F.fazendo);
-      F.fazendo = (lista.pedidos ?? []).filter((p) => p.tipo?.startsWith("dueto:") && p.slug === F.slug && ["esperando", "preparando", "tentar depois"].includes(p.estado))
-        .map((p) => p.tipo.split(":").slice(1, 3).join("_"));
-      F.prontos = ((lista.musicas ?? []).find((m) => m.slug === F.slug)?.duetos_prontos ?? []).map((d) => `${d.voiceparts}_${d.you}`);
-      await Promise.all(F.prontos.map((k) => divisaoDoVideo(k, antes.has(k))));
-      for (const k of antes) if (!F.fazendo.includes(k)) avisar(F.prontos.includes(k) ? "💞 O seu You & Me ficou pronto! Toca em ▶ Cantar" : "O You & Me não deu certo 😢 Tenta de novo");
-      desenharDivisao();
-      if (F.fazendo.length) atualizarDuetos.t = setTimeout(atualizarDuetos, 10000);
-    }
-
-    // ---------- uma música pronta: o You & Me ou o Refazer ----------
-    async function carregarMusica() {
-      F.song = await json(`${base()}/song.json`);
-      if (!F.song) { location.replace("/"); return; }
-      F.titulo = F.song.title; F.artista = F.song.artist; F.grupo = grupoSlug(F.song.artist);
-      $("titulo").textContent = `${F.titulo} · ${F.artista}`;
-      $("rodape").hidden = false;
-      if (MODO === "dueto") {
-        $("marca").textContent = "💞 You & Me";
-        $("voltar").href = $("ir-karaoke").href = `/video?musica=${encodeURIComponent(F.slug)}`;
-        F.D = await import("/divisao.js").catch(() => null);
-        F.perfil = await json(`/api/grupos/${F.grupo}`);
-        if (!F.D || !F.perfil || (F.song.members?.length ?? 0) < 2) { $("sem-dueto").hidden = false; $("rodape").hidden = true; return; }
-        $("ir-grupo").href = `/grupo?nome=${encodeURIComponent(F.song.artist)}`; $("ir-grupo").hidden = false;
-        F.bias = F.song.members.some((m) => m.id === F.perfil.bias) ? F.perfil.bias : null;
-        F.dueto = await json("/api/dueto/fotos");
-        // (o link do aviso "tentar de novo" traz o par que ela tinha escolhido)
-        F.ls = recomendada();
-        if (q.get("voiceparts") && q.get("you")) {
-          const com = (q.get("com") || "").split(",");
-          F.ls = Object.fromEntries(F.song.members.map((m) => [m.id, m.id === q.get("voiceparts") || com.includes(m.id) ? "voiceparts" : "you"]));
-        }
-        F.modo = "dueto";
-        $("ajuda-dueto").hidden = $("divisao").hidden = false;
-        montarPrevia(); desenharFotos(); await atualizarDuetos();
-      } else {
-        $("marca").textContent = "📸 Fotos do vídeo";
-        $("voltar").href = `/ajustes?musica=${encodeURIComponent(F.slug)}`;
-        F.modo = F.song.members?.length ? "grupo" : "capa";
-        if (F.modo === "grupo") F.perfil = await json(`/api/grupos/${F.grupo}`);
-        if (F.modo === "grupo" && !F.perfil) F.modo = "capa";
-        if (F.modo === "capa") F.capa = await json(`/api/musicas/${encodeURIComponent(F.slug)}/capa`);
-        $("continuar").textContent = "🔄 Refazer o vídeo";
-        montarPrevia(); desenharFotos();
-      }
-      $("quando").textContent = `O vídeo fica pronto ${quando(await pcLigado(), await tempoDe(MODO === "dueto" ? "dueto" : "refazer"))}.`;
-      F.pronta?.();
-    }
-
-    // ---------- o botão principal ----------
-    async function continuar() {
-      const b = $("continuar");
-      if (b.disabled) return;
-      try {
-        if (MODO === "novo") {
-          if (!F.pedido) return;
-          b.disabled = true;
-          const r = await post(`/api/pedidos/${F.pedido}/escolhas`, escolhas());
-          if (!r.ok && r.status !== 404) throw new Error(r.status);
-          F.enviado = true;
-          location.href = `/?feito=${F.pedido}`;
-          return;
-        }
-        if (MODO === "dueto") {
-          if (b.dataset.pronto) { location.href = `/video?musica=${encodeURIComponent(F.slug)}&v=dueto-${encodeURIComponent(chaveDe(F.ls))}`; return; }
-          const d = lados(), com = Object.keys(F.ls).filter((m) => F.ls[m] === "voiceparts" && m !== d.voiceparts);
-          b.disabled = true;
-          const r = await post(`/api/musicas/${encodeURIComponent(F.slug)}/dueto`, { voiceparts: d.voiceparts, you: d.you, comVoiceparts: com });
-          if (!r.ok) throw new Error(r.status);
-          avisar(`Pedido feito! 💞 Fica pronto ${quando(await pcLigado(), await tempoDe("dueto"))}. ${await fraseDoAviso()}`, { ms: 5000 });
-          await atualizarDuetos();
-          return;
-        }
-        b.disabled = true;
-        const r = await post(`/api/musicas/${encodeURIComponent(F.slug)}/refazer`);
-        if (!r.ok) throw new Error(r.status);
-        avisar(`Vou fazer o vídeo de novo ✨ Fica pronto ${quando(await pcLigado(), await tempoDe("refazer"))}. ${await fraseDoAviso()}`, { ms: 5000 });
-        setTimeout(() => (location.href = $("voltar").href), 2500);
-      } catch {
-        b.disabled = false;
-        avisar(navigator.onLine ? "Não consegui agora 😢 — tenta de novo" : "Sem internet 📶");
-      }
-    }
-
-    // ---------- os toques ----------
-    document.addEventListener("change", (e) => { const f = e.target.closest("[data-arquivo]"); if (f?.files[0]) trocar(f.dataset.arquivo, f.files[0]); if (f) f.value = ""; });
-    document.addEventListener("click", (e) => {
-      const v = e.target.closest("[data-voltar]"); if (v) return voltar(v.dataset.voltar);
-      const t = e.target.closest("[data-tipo]");
-      if (t) { F.querDueto = t.dataset.tipo === "dueto"; if (F.querDueto && !F.par) F.par = parPadrao(); desenharTipo(); desenharFotos(); return; }
-      const c = e.target.closest("[data-par]");
-      if (c) {
-        const lado = c.dataset.par, outro = lado === "voiceparts" ? "you" : "voiceparts", id = c.dataset.id;
-        if (F.par[outro] === id) F.par[outro] = F.par[lado];   // (o mesmo membro dos dois lados: os dois trocam)
-        F.par[lado] = id; desenharDupla(); desenharFotos(); return;
-      }
-      const mv = e.target.closest("[data-mover]");
-      if (mv) {
-        const id = mv.dataset.mover, lado = F.ls[id];
-        if (Object.values(F.ls).filter((x) => x === lado).length === 1) return avisar("Cada lado precisa de pelo menos um membro 🙂");
-        F.ls = { ...F.ls, [id]: lado === "voiceparts" ? "you" : "voiceparts" }; desenharDivisao(); atualizarPrevia(); desenharFotos(); return;
-      }
-      if (e.target.closest("#equilibrar")) { F.ls = recomendada(); desenharDivisao(); atualizarPrevia(); desenharFotos(); return; }
-      if (e.target.closest("#inverter")) { F.ls = Object.fromEntries(Object.entries(F.ls).map(([m, l]) => [m, l === "voiceparts" ? "you" : "voiceparts"])); desenharDivisao(); atualizarPrevia(); desenharFotos(); return; }
-      if (e.target.closest("#continuar")) continuar();
-    });
-    addEventListener("pagehide", enviarAoSair);
-    faixaDeEstado();
-
-    if (MODO === "novo") {
-      tempoDe("musica").then(async (min) => {
-        const ligado = await pcLigado();
-        $("comecei-sub").textContent = `Fica pronta ${quando(ligado, min)}. Enquanto isso, escolhe como vai ser o vídeo.`;
-        $("quando").textContent = "O vídeo espera o seu Pronto. Se você sair, vale o que estiver escolhido.";
-      });
-    }
-    const tour = ajudaDaTela({ chave: "tourPedir", abrirAgora: false, passos: () => [
-      { id: "tipo", alvo: document.querySelector("#tipo:not([hidden])") || document.querySelector("#divisao:not([hidden])"), texto: MODO === "dueto" ? "Eu já dividi o grupo entre vocês. Toca num membro pra ele trocar de lado." : "Aqui você escolhe: só o karaokê, ou o karaokê e um You & Me (um dueto com a sua dupla)." },
-      { id: "previa", alvo: $("previa"), texto: "Aqui é a prévia: o vídeo vai ficar assim. Cada foto acende quando é a vez dela." },
-      { id: "trocar", alvo: document.querySelector("[data-trocar]"), texto: "📷 Trocar foto: escolhe outra foto do seu celular. Eu ajusto a foto em volta do rosto." },
-      { id: "continuar", alvo: $("continuar"), texto: "Quando estiver do seu jeito, toca aqui." },
-    ] });
-    F.carregada = (MODO === "novo" ? (F.pedido ? carregarPedido() : pedirAgora()) : carregarMusica()).then(() => setTimeout(() => tour.abrir(), 1500));
-  </script>
+  <script type="module" src="/pedir.js"></script>
 </body>
 </html>

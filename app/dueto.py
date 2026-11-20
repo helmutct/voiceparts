@@ -7,6 +7,16 @@ lados, ou de "todos", é JUNTAS.
 18/11/2026: um pedacinho de um lado (menos de CURTA_S) no meio do outro lado, colado dos dois lados, também vira JUNTAS:
 a troca rápida de vez, às vezes no meio da frase, não dava para duas pessoas acompanharem.
 
+20/11/2026: o You & Me de qualquer música (cantor solo, banda, dupla, grupo) e uma divisão que duas pessoas conseguem
+cantar, também numa música rápida:
+- `vozes`: uma música sem os membros (solo, banda, ou sem o post do colorcodedlyrics) ganha duas "vozes" pelas partes da
+  letra: o refrão (as frases que se repetem) é cantado junto, e as estrofes (os blocos entre as pausas) se alternam,
+  cada uma com pelo menos VEZ_MINIMA_S e no máximo ESTROFE_MAXIMA_S. O song.json do karaokê não muda: as vozes só existem
+  aqui, no vídeo do You & Me e no cover;
+- a vez mínima, para todas: uma vez de um lado mais curta que VEZ_MINIMA_S, colada nas vizinhas (menos de VIZINHO_S
+  antes e depois), não é uma vez: fica com o lado das vizinhas, quando elas são do mesmo lado, ou vira JUNTAS. Antes só
+  os pedacinhos de menos de 1,5 s viravam JUNTAS, e a aespa "Supernova" tinha 15 vezes de menos de 4 s.
+
 A mesma conta existe em video/src/divisao.ts (o celular mostra a divisão antes de pedir, e o vídeo a desenha);
 video/check/divisao.mjs confere que as duas dão o mesmo em todas as músicas.
 
@@ -17,7 +27,9 @@ uso: uv run python -m app.dueto <pasta da música> <membro VOICEPARTS> <membro Y
 """
 import itertools
 import json
+import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -26,8 +38,12 @@ from . import config
 
 VOICEPARTS, YOU, JUNTAS = "voiceparts", "you", "juntas"
 JUNTA_S = 0.3          # palavras do mesmo lado separadas por menos que isso viram uma parte só
-CURTA_S = 1.5          # um pedaço de um lado mais curto que isso, no meio do outro lado, vira JUNTAS
-VIZINHO_S = 1.0        # ... quando está colado (menos que isso) ao outro lado, antes e depois
+VEZ_MINIMA_S = 4.0     # uma vez de um lado mais curta que isso, colada nas vizinhas, não dá para duas pessoas trocarem
+VIZINHO_S = 1.0        # ... "colada": menos que isso de pausa antes e depois
+ESTROFE_S = 2.0        # vozes: uma pausa assim (ou mais) entre duas frases separa as estrofes
+ESTROFE_MAXIMA_S = 24.0  # vozes: uma estrofe mais longa (música sem pausa) é dividida em partes
+REFRAO_MAXIMO = 0.6    # vozes: se a música quase toda se repete, não há refrão junto (só as estrofes alternadas)
+VOZES = ("parte-a", "parte-b")
 FADE_S = 0.02
 
 
@@ -47,8 +63,69 @@ def _fim(l: dict) -> float:
     return l.get("sungEnd") or l["end"]
 
 
+def _chave(texto: str) -> str:
+    return " ".join(re.sub(r"[^\w]+", " ", texto.lower()).split())
+
+
+def tem_membros(song: dict) -> bool:
+    return len(song.get("members") or []) >= 2 and any(l.get("singers") or l.get("wordSingers") for l in song["lines"])
+
+
+def vozes(song: dict) -> dict:
+    """a música com duas vozes pelas partes da letra, quando ela não tem os membros (ou tem um só); com os membros, a
+    mesma música. As frases repetidas (o refrão) são de todos; as estrofes se alternam entre parte-a e parte-b"""
+    if tem_membros(song):
+        return song
+    lines = song["lines"]
+    dur = [_fim(l) - l["start"] for l in lines]
+    chaves = [_chave(l["text"]) for l in lines]
+    conta = Counter(c for c in chaves if len(c.split()) >= 2)
+    refrao = [conta[c] >= 2 for c in chaves]
+    if sum(d for d, r in zip(dur, refrao) if r) > REFRAO_MAXIMO * (sum(dur) or 1):
+        refrao = [False] * len(lines)
+    # as estrofes: frases seguidas (sem refrão no meio) com pausas menores que ESTROFE_S
+    blocos: list[list[int]] = []
+    for i, l in enumerate(lines):
+        if refrao[i]:
+            continue
+        if blocos and blocos[-1][-1] == i - 1 and l["start"] - _fim(lines[i - 1]) < ESTROFE_S:
+            blocos[-1].append(i)
+        else:
+            blocos.append([i])
+    # a estrofe longa demais (música sem pausa) vira partes de ~ESTROFE_MAXIMA_S, pelas frases
+    partes_: list[list[int]] = []
+    for b in blocos:
+        atual: list[int] = []
+        for i in b:
+            if atual and _fim(lines[i]) - lines[atual[0]]["start"] > ESTROFE_MAXIMA_S:
+                partes_.append(atual)
+                atual = []
+            atual.append(i)
+        partes_.append(atual)
+    # cada parte para o lado que cantou menos até ali (no empate, o outro: alternando), sem trocar antes de a vez ter
+    # VEZ_MINIMA_S; a parte curta fica com o lado da anterior
+    voz, cantado, total = 0, 0.0, [0.0, 0.0]
+    quem: dict[int, list[str]] = {i: ["all"] for i, r in enumerate(refrao) if r}
+    for k, parte in enumerate(partes_):
+        d = _fim(lines[parte[-1]]) - lines[parte[0]]["start"]
+        if k and cantado >= VEZ_MINIMA_S and d >= VEZ_MINIMA_S and total[1 - voz] <= total[voz]:
+            voz, cantado = 1 - voz, 0.0
+        cantado += d
+        total[voz] += d
+        for i in parte:
+            quem[i] = [VOZES[voz]]
+    novas = []
+    for i, l in enumerate(lines):
+        n = {k: v for k, v in l.items() if k != "wordSingers"}
+        n["singers"] = quem.get(i, [VOZES[0]])
+        novas.append(n)
+    return {**song, "lines": novas, "members": [{"id": VOZES[0], "name": "Parte A", "color": "#ff5fa8"},
+                                                  {"id": VOZES[1], "name": "Parte B", "color": "#43d6ff"}]}
+
+
 def segundos(song: dict) -> dict[str, float]:
     """os segundos que cada membro canta sozinho (palavra com tempo; sem tempo, a frase inteira dividida pelas palavras)"""
+    song = vozes(song)
     out: dict[str, float] = {m["id"]: 0.0 for m in song.get("members") or []}
     for l in song["lines"]:
         quem, tempos = _quem(l), _tempos(l)
@@ -61,6 +138,7 @@ def segundos(song: dict) -> dict[str, float]:
 def lados(song: dict, voiceparts: str, you: str, com_voiceparts: list[str] | None = None) -> dict[str, str]:
     """cada membro da música para um lado: os dois escolhidos, e os outros na divisão mais equilibrada (ou, com
     `com_voiceparts`, os que ela escolheu do lado dela, e o resto do lado da YOU)"""
+    song = vozes(song)
     ids = [m["id"] for m in song.get("members") or []]
     if voiceparts not in ids or you not in ids or voiceparts == you:
         raise ValueError(f"precisa de dois membros diferentes da música: {voiceparts!r}, {you!r}")
@@ -88,6 +166,7 @@ def divisao_padrao(song: dict, preferida: str | None = None) -> tuple[str, str, 
     """a divisão que a tela recomenda (18/11/2026): a bias (`preferida`) ou quem mais canta do lado dela, e todos os outros
     membros na divisão mais equilibrada; as fotos de cada lado (o pedido traz quais) são quem mais canta em cada lado.
     Devolve (a foto do lado dela, a foto do outro lado, o lado de cada membro)"""
+    song = vozes(song)
     ids = [m["id"] for m in song.get("members") or []]
     if len(ids) < 2:
         raise ValueError("precisa de pelo menos dois membros")
@@ -118,7 +197,8 @@ def lado_de(quem: list[str], ls: dict[str, str]) -> str | None:
 
 
 def palavras(song: dict, ls: dict[str, str]) -> list[list[str | None]]:
-    """o lado de cada palavra de cada frase, já com as trocas rápidas viradas em JUNTAS"""
+    """o lado de cada palavra de cada frase, já sem as vezes curtas demais para duas pessoas trocarem"""
+    song = vozes(song)
     base = [[lado_de(q, ls) for q in _quem(l)] for l in song["lines"]]
     # as unidades no tempo: cada palavra com tempo; a frase sem tempo por palavra, inteira (se for de um lado só)
     unidades = []
@@ -129,25 +209,39 @@ def palavras(song: dict, ls: dict[str, str]) -> list[list[str | None]]:
         elif tempos and len(set(base[i])) == 1:
             unidades.append((l["start"], _fim(l), base[i][0], [(i, k) for k in range(len(tempos))]))
     unidades.sort(key=lambda u: u[0])
+    # as vezes: o mesmo lado seguido, com pausas de menos de VIZINHO_S (quem canta não muda numa respiração)
     vezes: list[list] = []   # [começo, fim, lado, palavras]
     for a, b, lado, ps in unidades:
-        if vezes and vezes[-1][2] == lado and a - vezes[-1][1] < JUNTA_S:
+        if vezes and vezes[-1][2] == lado and a - vezes[-1][1] < VIZINHO_S:
             vezes[-1][1] = max(vezes[-1][1], b); vezes[-1][3] += ps
         else:
             vezes.append([a, b, lado, list(ps)])
     out = [list(x) for x in base]
-    for j in range(1, len(vezes) - 1):
+    # a vez curta e colada nas duas vizinhas: fica com o lado delas (se é o mesmo) ou vira JUNTAS; da esquerda para a
+    # direita, juntando com a vizinha quando fica do mesmo lado
+    j = 1
+    while j < len(vezes) - 1:
         a, b, lado, ps = vezes[j]
         antes, depois = vezes[j - 1], vezes[j + 1]
-        if (lado in (VOICEPARTS, YOU) and b - a < CURTA_S and antes[2] == depois[2] and antes[2] in (VOICEPARTS, YOU) and antes[2] != lado
-                and a - antes[1] < VIZINHO_S and depois[0] - b < VIZINHO_S):
+        if lado in (VOICEPARTS, YOU) and b - a < VEZ_MINIMA_S and a - antes[1] < VIZINHO_S and depois[0] - b < VIZINHO_S:
+            novo = antes[2] if antes[2] == depois[2] and antes[2] is not None else JUNTAS
             for i, k in ps:
-                out[i][k] = JUNTAS
+                out[i][k] = novo
+            vezes[j][2] = novo
+            if antes[2] == novo:
+                antes[1] = max(antes[1], b); antes[3] += ps
+                del vezes[j]
+                if j < len(vezes) and vezes[j][2] == novo and vezes[j][0] - antes[1] < VIZINHO_S:
+                    antes[1] = max(antes[1], vezes[j][1]); antes[3] += vezes[j][3]
+                    del vezes[j]
+                continue
+        j += 1
     return out
 
 
 def segundos_lados(song: dict, ls: dict[str, str]) -> dict[str, float]:
     """quanto cada lado canta (as palavras de cada um, e as juntas), em segundos"""
+    song = vozes(song)
     out = {VOICEPARTS: 0.0, YOU: 0.0, JUNTAS: 0.0}
     for l, pl in zip(song["lines"], palavras(song, ls)):
         for w, lado in zip(_tempos(l), pl):
@@ -158,6 +252,7 @@ def segundos_lados(song: dict, ls: dict[str, str]) -> dict[str, float]:
 
 def partes(song: dict, ls: dict[str, str], lado: str) -> list[tuple[float, float]]:
     """os trechos (no tempo do áudio) em que só aquele lado canta, juntos quando seguidos"""
+    song = vozes(song)
     off = song.get("lyrics_offset", 0) or 0
     out = []
     for l, pl in zip(song["lines"], palavras(song, ls)):
@@ -261,7 +356,7 @@ def main():
     folder = Path(sys.argv[1])
     song = json.loads((folder / "song.json").read_text(encoding="utf-8"))
     if "--todas" in sys.argv:
-        ids = [m["id"] for m in song.get("members") or []]
+        ids = [m["id"] for m in vozes(song).get("members") or []]
         todas = {}
         for a, y in itertools.permutations(ids, 2):
             ls = lados(song, a, y)

@@ -204,8 +204,8 @@
       // (esperado: o tour da primeira vez aponta o You & Me quando ele existe)
       // 18/11/2026: o seletor "Karaokê | You & Me" no alto; no karaokê, o You & Me abre o vídeo pronto (se só tem um) ou a
       // tela de fazer um
-      if ((s.members?.length ?? 0) >= 2) await fetch(`/api/grupos/${grupoSlug(s.artist)}`, { cache: "no-store" }).then(async (r) => {
-        if (!r.ok) return;
+      // 20/11/2026: em todas as músicas (sem os membros, as partes da letra se alternam entre ME e YOU)
+      await Promise.resolve().then(async () => {
         $("modos").hidden = false; document.querySelector(".ptop").classList.add("com-modos"); $("fim-dueto").hidden = !!dueto;
         if (dueto) return;
         const prontos = (await fetch("/api/musicas", { cache: "no-store" }).then((x) => x.json()).catch(() => ({}))).musicas?.find((m) => m.slug === slug)?.duetos_prontos ?? [];

@@ -199,12 +199,16 @@ const total = (p) => minutosDe(ehDueto(p) ? "dueto" : ["ajuste", "refazer"].incl
 const falta = (p) => `${ehDueto(p) ? "Ficando pronto" : "Ficando pronta"}… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
 // 18/11/2026: um You & Me que não deu certo não é uma música que não deu: não tem "outra versão" nem letra para colar
 export const NAO_DEU_DUETO = ["O vídeo do You & Me não saiu 😢", "Deu um problema no computador do papai; ele vai ver. Dá pra tentar de novo."];
-export const ABERTOS = ["esperando", "preparando", "tentar depois", "baixar no pc"];
+export const ABERTOS = ["esperando", "preparando", "tentar depois", "baixar no pc", "escolher"];
+// 20/11/2026: uma música nova cujo vídeo ela ainda não mandou fazer ("🎬 Fazer o vídeo", na tela Montar o vídeo)
+export const semAprovar = (p) => ["musica", "colar", undefined, null].includes(p.tipo) && (() => { try { return !JSON.parse(p.fotos || "null")?.confirmado; } catch { return true; } })();
 // `antes`: quantos pedidos dela estão na frente deste (o computador faz um de cada vez, do mais antigo)
 // `computador` (20/11/2026, preparo na nuvem): se o computador do papai, que só baixa o áudio das novas, está ligado
 export function linhaDoPedido(p, ligado, antes = 0, computador = ligado) {
   if (p.estado === "não dá") return (NAO_DA[p.codigo] || NAO_DA.outro)[0];
   if (p.estado === "erro") return NAO_DA.defeito[0];
+  if (p.estado === "escolher") return "Falta você escolher como vai ser o vídeo ✨";
+  if (semAprovar(p) && p.estado !== "baixar no pc") return "Preparando a música enquanto você escolhe ✨";
   if (p.estado === "baixar no pc") return p.etapa ? "Baixando a música… ⏳" : computador ? "Já vai começar ✨" : "Começa quando o computador do papai ligar 💻";
   if (p.estado === "esperando" && /^A nuvem não respondeu/.test(p.motivo || "")) return "A nuvem está demorando a responder: tento de novo sozinho ⏳";
   if (!ligado) return OFF;

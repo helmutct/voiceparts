@@ -489,7 +489,7 @@ def prepare(p: dict) -> tuple[str, str | None]:
             stop.set(); _awake(False)
             _post_until_sent(f"/api/pc/pedido/{p['id']}", {"estado": "esperando", "motivo": f"letra colada: {e}", "tentar_em_s": 120})
             return "esperando", str(e)
-    # 20/11/2026: um pedido de música nova: o vídeo espera o "Pronto" dela na tela Montar o vídeo (escolhas.esperar_o_pronto)
+    # 20/11/2026: um pedido de música nova: o vídeo só sai com o "Fazer o vídeo" dela (escolhas.confirmar_ou_parar)
     if p.get("tipo") in ("musica", "colar", None):
         os.environ["VP_PEDIDO"] = str(p["id"])
     else:
@@ -621,10 +621,29 @@ def baixar_pendentes() -> int:
     return baixador.atender(NuvemDoPC())
 
 
+def limpar_descartados() -> int:
+    """20/11/2026: as músicas que ela descartou antes do vídeo: a pasta de trabalho e a do vídeo saem deste computador (ou
+    do volume da nuvem), e a nuvem fica sabendo. Só de música fora da biblioteca (o Worker só lista essas)"""
+    import shutil
+    r = requests.get(f"{BASE}/api/pc/descartados", headers=_headers(), timeout=60)
+    feitos = 0
+    for p in (r.json().get("pedidos") or []) if r.status_code == 200 else []:
+        slug = str(p.get("slug") or "")
+        if not slug or "/" in slug or "\\" in slug or slug.startswith("."):
+            continue
+        for pasta in (config.SONGS / slug, config.VIDEO / "public" / "musicas" / slug):
+            shutil.rmtree(pasta, ignore_errors=True)
+        _post(f"/api/pc/descartados/{p['id']}/limpo")
+        print(f"descartada: {slug} apagada", flush=True)
+        feitos += 1
+    return feitos
+
+
 def ciclo_da_nuvem() -> int:
     """20/11/2026: a fila na nuvem (o Modal chama quando o Worker acorda): o mesmo ciclo do PC, até não haver mais nada;
     depois o contêiner sai (nada fica ligado). Quantos pedidos preparou"""
     feitos = 0
+    limpar_descartados()
     bring_marks()
     bring_events()
     bring_theme()
@@ -783,6 +802,7 @@ def loop(stop: threading.Event) -> None:
             if text := ytdlp.daily():
                 print(text, flush=True)
             daily()
+            limpar_descartados()
             bring_marks()
             bring_events()
             bring_theme()

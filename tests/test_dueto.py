@@ -123,19 +123,21 @@ def _palavras_song(*frases):
     return {"members": [{"id": "a"}, {"id": "b"}, {"id": "c"}], "lines": lines}
 
 
-def test_um_pedacinho_do_outro_lado_no_meio_vira_juntas():
+def test_um_pedacinho_do_outro_lado_no_meio_fica_com_o_lado_das_vizinhas():
     ls = {"a": dueto.VOICEPARTS, "b": dueto.YOU, "c": dueto.VOICEPARTS}
-    # a canta, b entra 0,8 s colado, a volta: o pedaço de b vira JUNTAS; o resto fica
+    # a canta, b entra 0,8 s colado, a volta: (20/11/2026: a vez mínima) o pedaço de b fica com quem canta em volta
     song = _palavras_song([(0, 1, "a"), (1.1, 2, "a"), (2.2, 3.0, "b"), (3.2, 4, "c"), (4.1, 5, "a")])
-    assert dueto.palavras(song, ls) == [["voiceparts", "voiceparts", "juntas", "voiceparts", "voiceparts"]]
+    assert dueto.palavras(song, ls) == [["voiceparts"] * 5]
     # e as partes da YOU (o que o cover silencia da voz dela) não têm mais esse pedaço
     assert dueto.partes(song, ls, dueto.YOU) == []
 
 
 def test_troca_longa_ou_solta_fica_como_e():
     ls = {"a": dueto.VOICEPARTS, "b": dueto.YOU, "c": dueto.VOICEPARTS}
-    longa = _palavras_song([(0, 1, "a"), (1.1, 2.0, "b"), (2.1, 3.0, "b"), (3.1, 4, "a")])     # 1,9 s de b: é a vez dela
+    longa = _palavras_song([(0, 1, "a"), (1.1, 3.0, "b"), (3.1, 5.5, "b"), (5.6, 7, "a")])     # 4,4 s de b: é a vez dela
     assert dueto.palavras(longa, ls) == [["voiceparts", "you", "you", "voiceparts"]]
+    curta = _palavras_song([(0, 1, "a"), (1.1, 2.0, "b"), (2.1, 3.0, "b"), (3.1, 4, "a")])     # 1,9 s colada: não dá para trocar
+    assert dueto.palavras(curta, ls) == [["voiceparts"] * 4]
     solta = _palavras_song([(0, 1, "a"), (2.5, 3.0, "b"), (3.1, 4, "a")])                        # b depois de uma pausa
     assert dueto.palavras(solta, ls) == [["voiceparts", "you", "voiceparts"]]
     fim = _palavras_song([(0, 1, "a"), (1.1, 1.6, "b")])                                         # b no fim: nada depois
@@ -154,7 +156,7 @@ def test_a_divisao_que_ela_escolheu():
 def test_segundos_de_cada_lado():
     ls = {"a": dueto.VOICEPARTS, "b": dueto.YOU, "c": dueto.VOICEPARTS}
     song = _palavras_song([(0, 1, "a"), (1.1, 2, "a"), (2.2, 3.0, "b"), (3.2, 4, "c")], [(10, 12, "b")])
-    assert dueto.segundos_lados(song, ls) == {"voiceparts": 2.7, "you": 2.0, "juntas": 0.8}
+    assert dueto.segundos_lados(song, ls) == {"voiceparts": 3.5, "you": 2.0, "juntas": 0.0}   # (os 0,8 s de b colados ficam com a)
 
 
 def test_o_cover_usa_a_divisao_com_que_o_video_foi_feito(tmp_path):

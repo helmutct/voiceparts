@@ -169,3 +169,21 @@ def test_a_fila_confere_se_um_acordar_chegou_no_fim(monkeypatch):
     monkeypatch.setattr(preparador, "ciclo_da_nuvem", ciclo)
     assert preparador.ciclos_ate_acabar(estado) == 2
     assert "fila" not in estado and "de_novo" not in estado
+
+
+def test_a_musica_descartada_sai_do_volume(monkeypatch, segredos, tmp_path):
+    """20/11/2026: o que ela descartou antes do vídeo é apagado (a pasta de trabalho e a do vídeo), e a nuvem fica sabendo"""
+    monkeypatch.setattr(preparador.config, "VIDEO", tmp_path / "video")
+    for pasta in (preparador.config.SONGS / "grupo-descartada", tmp_path / "video" / "public" / "musicas" / "grupo-descartada"):
+        pasta.mkdir(parents=True)
+        (pasta / "audio.m4a").write_bytes(b"a")
+    fica = preparador.config.SONGS / "grupo-outra"
+    fica.mkdir(parents=True)
+    monkeypatch.setattr(preparador.requests, "get", lambda url, **kw: Resp({"pedidos": [{"id": 7, "slug": "grupo-descartada"}, {"id": 8, "slug": "../fora"}]}))
+    avisos = []
+    monkeypatch.setattr(preparador, "_post", lambda path, body=None: avisos.append(path) or {"ok": True})
+    assert preparador.limpar_descartados() == 1
+    assert not (preparador.config.SONGS / "grupo-descartada").exists()
+    assert not (tmp_path / "video" / "public" / "musicas" / "grupo-descartada").exists()
+    assert fica.exists()
+    assert avisos == ["/api/pc/descartados/7/limpo"]

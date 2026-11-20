@@ -89,7 +89,11 @@ const STUCK_MS = 20 * 60 * 1000;
 // "esperando" devolve o pedido à fila (bloqueio do YouTube, 2.4)
 // "baixar no pc" (20/11/2026): com o preparo na nuvem, o YouTube não deixa a nuvem baixar; a música nova espera o PC baixar o
 // áudio, e a nuvem faz o resto
-const STATES = ["esperando", "preparando", "pronta", "quase pronta", "não dá", "tentar depois", "erro", "baixar no pc"];
+// "escolher" (20/11/2026): a música nova está preparada até o vídeo, que espera o "Fazer o vídeo" dela; "descartado": ela
+// desistiu antes do vídeo (os dados são apagados)
+const STATES = ["esperando", "preparando", "pronta", "quase pronta", "não dá", "tentar depois", "erro", "baixar no pc", "escolher"];
+// as vozes do You & Me de uma música sem membros (solo, banda): a divisão por partes da letra (app/dueto.py vozes)
+const VOZES = ["parte-a", "parte-b"];
 
 async function body(request: Request): Promise<Record<string, unknown> | null> {
   try {
@@ -128,7 +132,7 @@ async function duetoDepois(env: Env, id: number): Promise<number | undefined> {
   if (!p?.slug || !f?.dueto || f.dueto_pedido || !["musica", "colar"].includes(p.tipo ?? "")) return undefined;
   const s = await env.FILES.get(`musicas/${p.slug}/song.json`);
   const song = s ? ((await s.json()) as { members?: { id: string }[] }) : null;
-  const canta = (x: string) => !!song?.members?.some((y) => y.id === x);
+  const canta = (x: string) => ((song?.members?.length ?? 0) >= 2 ? !!song?.members?.some((y) => y.id === x) : !!song && VOZES.includes(x));
   let novo: number | undefined;
   if (canta(f.dueto.voiceparts) && canta(f.dueto.you)) novo = await refazer(env, p.slug, p, `dueto:${f.dueto.voiceparts}:${f.dueto.you}`);
   else await avisarCom(env, { titulo: `O You & Me de ${p.titulo} não deu 😢`, corpo: "Quem você escolheu não canta nesta música. Toca pra escolher de novo", url: `/pedir?musica=${encodeURIComponent(p.slug)}&modo=dueto` });
@@ -206,7 +210,10 @@ async function trabalhoDaNuvem(env: Env): Promise<{ desde: number } | null> {
   const g = await env.DB.prepare("select min(criado) as desde from gravacoes where montada is null").first<{ desde: string | null }>().catch(() => null);
   const f = await env.DB.prepare(`select min(atualizado) as desde from pedidos where estado in ('esperando', 'baixar no pc') and fotos is null
     and tipo in ('musica', 'colar')`).first<{ desde: string | null }>().catch(() => null);
-  const ds = [p?.desde, g?.desde, f?.desde].filter((x): x is string => !!x).map((x) => Date.parse(x));
+  // 20/11/2026: uma música descartada com a pasta ainda no volume (a fila apaga)
+  const d = await env.DB.prepare(`select min(atualizado) as desde from pedidos where estado = 'descartado'
+    and coalesce(slug, json_extract(fotos, '$.slug')) is not null`).first<{ desde: string | null }>().catch(() => null);
+  const ds = [p?.desde, g?.desde, f?.desde, d?.desde].filter((x): x is string => !!x).map((x) => Date.parse(x));
   return ds.length ? { desde: Math.min(...ds) } : null;
 }
 async function acordarNuvem(env: Env, forcar = false): Promise<boolean> {
@@ -375,7 +382,7 @@ async function capaDaMusica(env: Env, slug: string) {
 // a música existe (na biblioteca, ou num pedido que o PC já reconheceu: a pré-análise dá o nome da pasta)
 async function musicaOuPedido(env: Env, slug: string): Promise<boolean> {
   if (await env.DB.prepare("select 1 from musicas where slug = ?").bind(slug).first()) return true;
-  return !!(await env.DB.prepare("select 1 from pedidos where json_extract(fotos, '$.slug') = ? and estado in ('esperando', 'preparando', 'tentar depois', 'baixar no pc')")
+  return !!(await env.DB.prepare("select 1 from pedidos where json_extract(fotos, '$.slug') = ? and estado in ('esperando', 'preparando', 'tentar depois', 'baixar no pc', 'escolher')")
     .bind(slug).first().catch(() => null));
 }
 // o artista principal de um crédito, como o PC (pipeline.primary_artist): "LE SSERAFIM & Nile Rodgers" → LE SSERAFIM
@@ -383,6 +390,16 @@ export const artistaPrincipal = (credito: string) => credito.split(/\s*(?:,|&|\b
 // o nome do perfil do grupo, igual ao do PC (grupo.slug)
 export const grupoSlug = (nome: string) => nome.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grupo";
 
+// tudo sob um prefixo do R2 (de 1000 em 1000, o máximo de uma listagem)
+async function apagarPrefixo(env: Env, prefix: string): Promise<number> {
+  let n = 0;
+  for (;;) {
+    const l = await env.FILES.list({ prefix, limit: 1000 });
+    if (!l.objects.length) return n;
+    await env.FILES.delete(l.objects.map((o) => o.key));
+    n += l.objects.length;
+  }
+}
 // You & Me: os vídeos de dueto de uma música (video-dueto-<voiceparts>_<you>.mp4)
 async function apagarDuetos(env: Env, slug: string): Promise<void> {
   // 19/11/2026: e a voz guia de cada um (video-comvoz-dueto-<voiceparts>_<you>.mp4)
@@ -524,8 +541,8 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
   const fotosPedido = path.match(/^\/api\/pc\/pedido\/(\d+)\/fotos$/);
   // 20/11/2026: o pipeline, perto do vídeo, confere se ela já tocou em "Pronto" (as escolhas do começo)
   if (fotosPedido && request.method === "GET") {
-    const r = await env.DB.prepare("select fotos from pedidos where id = ?").bind(Number(fotosPedido[1])).first<{ fotos: string | null }>();
-    return r ? Response.json({ fotos: JSON.parse(r.fotos ?? "null") }) : notFound();
+    const r = await env.DB.prepare("select estado, fotos from pedidos where id = ?").bind(Number(fotosPedido[1])).first<{ estado: string; fotos: string | null }>();
+    return r ? Response.json({ estado: r.estado, fotos: JSON.parse(r.fotos ?? "null") }) : notFound();
   }
   if (fotosPedido && request.method === "POST") {
     const b = await body(request);
@@ -544,6 +561,17 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     if (b.lidas === true) f.lidas = now();
     await env.DB.prepare("update pedidos set fotos = ? where id = ?").bind(JSON.stringify(f), Number(fotosPedido[1])).run();
     return Response.json({ ok: true, fotos: f });
+  }
+  // 20/11/2026: as músicas descartadas, para a fila apagar a pasta (só as que não estão na biblioteca); e o "limpei"
+  if (path === "/api/pc/descartados" && request.method === "GET") {
+    const { results } = await env.DB.prepare(`select id, coalesce(slug, json_extract(fotos, '$.slug')) as slug from pedidos where estado = 'descartado'
+      and coalesce(slug, json_extract(fotos, '$.slug')) is not null and coalesce(slug, json_extract(fotos, '$.slug')) not in (select slug from musicas) order by id limit 50`).all();
+    return Response.json({ pedidos: results });
+  }
+  const limpo = path.match(/^\/api\/pc\/descartados\/(\d+)\/limpo$/);
+  if (limpo && request.method === "POST") {
+    await env.DB.prepare("update pedidos set estado = 'tirado', atualizado = ? where id = ? and estado = 'descartado'").bind(now(), Number(limpo[1])).run();
+    return Response.json({ ok: true });
   }
   if (path === "/api/pc/marcas" && request.method === "GET") {
     const { results } = await env.DB.prepare("select * from marcas where trazida = 0 order by id limit 100").all();
@@ -588,7 +616,7 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     // (18/11/2026: o aviso da etapa vem sem a música; antes ele apagava o slug do pedido de You & Me, e a tela, que
     // procura o pedido pela música, achava que tinha acabado)
     const codigo = ["sem_oficial", "sem_letra", "japones", "letra_errada", "defeito"].includes(String(b.codigo)) ? String(b.codigo) : null;
-    const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, progresso = ?, slug = coalesce(?, slug), motivo = ?, codigo = ?, atualizado = ? where id = ?")
+    const r = await env.DB.prepare("update pedidos set estado = ?, etapa = ?, progresso = ?, slug = coalesce(?, slug), motivo = ?, codigo = ?, atualizado = ? where id = ? and estado != 'descartado'")
       .bind(estado, text(b.etapa), progresso, text(b.slug), text(b.motivo, 500), codigo, now(), Number(m[1])).run();
     // 2.21: serviço fora do ar; o pedido volta para a fila e só é pego de novo depois da espera
     if (r.meta.changes && typeof b.tentar_em_s === "number" && b.tentar_em_s >= 0 && b.tentar_em_s <= 24 * 3600) {
@@ -597,6 +625,11 @@ async function pcApi(request: Request, env: Env, path: string): Promise<Response
     }
     await signal(env, request);
     if (r.meta.changes && ["pronta", "quase pronta"].includes(estado)) await duetoDepois(env, Number(m[1]));
+    // 20/11/2026: a música está preparada e espera ela dizer como vai ser o vídeo
+    if (r.meta.changes && estado === "escolher") {
+      const p = await env.DB.prepare("select titulo from pedidos where id = ?").bind(Number(m[1])).first<{ titulo: string }>();
+      if (p) await avisarCom(env, { titulo: `${p.titulo} está quase pronta ✨`, corpo: "Falta você escolher como vai ser o vídeo", url: `/pedir?pedido=${m[1]}` });
+    }
     // o You & Me ficou pronto, ou um pedido não deu certo: avisa os celulares
     if (r.meta.changes && ["pronta", "não dá", "erro"].includes(estado)) {
       const p = await env.DB.prepare("select tipo, titulo, artista, slug from pedidos where id = ?").bind(Number(m[1]))
@@ -653,7 +686,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const { results: musicas } = await env.DB.prepare("select slug, titulo, artista, situacao, atualizada, capa, tocada, limpa from musicas order by coalesce(tocada, atualizada) desc").all();
     // (19/11/2026: com as fotos do vídeo de cada pedido; sem a coluna ainda, migração 0017 não aplicada, a lista sai sem elas)
     const consulta = (fotos: string) => env.DB.prepare(
-      `select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo${fotos} from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro', 'baixar no pc') order by id desc limit 30`).all();
+      `select id, slug, titulo, artista, estado, etapa, progresso, tentativas, capa, tipo, codigo, motivo${fotos} from pedidos where estado in ('esperando', 'preparando', 'não dá', 'tentar depois', 'erro', 'baixar no pc', 'escolher') order by id desc limit 30`).all();
     const { results: pedidos } = await consulta(", fotos").catch(() => consulta(""));
     const pc = await env.DB.prepare("select ultimo_sinal from pc where id = 1").first<{ ultimo_sinal: string }>();
     const computador = (!!pc && Date.now() - Date.parse(pc.ultimo_sinal) < PC_OFF_MS) || (await computadorLigado(env));
@@ -833,7 +866,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     if (!ids.length) return Response.json({ ja_tem: {}, a_caminho: {} });
     const marks = `(${ids.map(() => "?").join(",")})`;
     const { results: tem } = await env.DB.prepare(`select itunes_id, slug from musicas where itunes_id in ${marks}`).bind(...ids).all<{ itunes_id: number; slug: string }>();
-    const { results: vem } = await env.DB.prepare(`select itunes_id, id from pedidos where estado in ('esperando', 'preparando', 'tentar depois', 'baixar no pc') and itunes_id in ${marks}`)
+    const { results: vem } = await env.DB.prepare(`select itunes_id, id from pedidos where estado in ('esperando', 'preparando', 'tentar depois', 'baixar no pc', 'escolher') and itunes_id in ${marks}`)
       .bind(...ids).all<{ itunes_id: number; id: number }>();
     return Response.json({ ja_tem: Object.fromEntries(tem.map((x) => [x.itunes_id, x.slug])), a_caminho: Object.fromEntries(vem.map((x) => [x.itunes_id, x.id])) });
   }
@@ -843,27 +876,45 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const r = await env.DB.prepare("update pedidos set estado = 'tirado', atualizado = ? where id = ? and estado in ('não dá', 'erro')").bind(now(), Number(tirar[1])).run();
     return r.meta.changes ? Response.json({ ok: true }) : notFound();
   }
-  // 20/11/2026: o "Pronto ✨" da tela Montar o vídeo: as escolhas do começo (o You & Me junto, ou não). O vídeo espera
-  // este Pronto (até 5 min); o You & Me escolhido sai logo depois do karaokê
+  // 20/11/2026: o "🎬 Fazer o vídeo" da tela Montar o vídeo: as escolhas (o You & Me junto, ou não) e a aprovação. O vídeo só
+  // sai com ela; a música que já parou esperando ("escolher") volta para a fila, e a nuvem faz só o vídeo
   const escolhas = path.match(/^\/api\/pedidos\/(\d+)\/escolhas$/);
   if (escolhas && request.method === "POST") {
     const b = await body(request);
-    const p = await env.DB.prepare("select artista, fotos from pedidos where id = ? and tipo in ('musica', 'colar') and estado in ('baixar no pc', 'esperando', 'preparando', 'tentar depois')")
-      .bind(Number(escolhas[1])).first<{ artista: string; fotos: string | null }>();
+    const p = await env.DB.prepare("select artista, estado, fotos from pedidos where id = ? and tipo in ('musica', 'colar') and estado in ('baixar no pc', 'esperando', 'preparando', 'tentar depois', 'escolher')")
+      .bind(Number(escolhas[1])).first<{ artista: string; estado: string; fotos: string | null }>();
     if (!b || !p) return notFound();
     const f = JSON.parse(p.fotos ?? "{}") as Record<string, unknown>;
     const d = b.dueto as Record<string, unknown> | null | undefined;
     if (d) {
       const voiceparts = text(d.voiceparts, 60), you = text(d.you, 60);
-      const g = await perfil(env, typeof f.grupo === "string" ? f.grupo : grupoSlug(artistaPrincipal(p.artista)));
-      const membro = (x: string | null) => !!x && !!g?.members?.some((m) => m.id === x);
+      const g = f.modo === "grupo" ? await perfil(env, typeof f.grupo === "string" ? f.grupo : grupoSlug(artistaPrincipal(p.artista))) : null;
+      // de um grupo: os membros; sem grupo (solo, banda): as duas partes da letra
+      const membro = (x: string | null) => !!x && (g && (g.members?.length ?? 0) >= 2 ? g.members.some((m) => m.id === x) : VOZES.includes(x));
       if (!membro(voiceparts) || !membro(you)) return bad("não é um membro do grupo");
       if (voiceparts === you) return bad("escolha dois membros diferentes");
       f.dueto = { voiceparts, you };
     } else delete f.dueto;
     f.confirmado = now();
-    await env.DB.prepare("update pedidos set fotos = ? where id = ?").bind(JSON.stringify(f), Number(escolhas[1])).run();
+    await env.DB.prepare("update pedidos set fotos = ?, estado = case when estado = 'escolher' then 'esperando' else estado end, atualizado = ? where id = ?")
+      .bind(JSON.stringify(f), now(), Number(escolhas[1])).run();
     return Response.json({ ok: true, fotos: f });
+  }
+  // 20/11/2026: "Descartar": ela desistiu da música antes do vídeo. O pedido sai, e o que já foi feito é apagado (aqui, o
+  // áudio e a pasta da música, se ela não estiver na biblioteca; na nuvem do Modal, a pasta, no próximo ciclo da fila)
+  const descartar = path.match(/^\/api\/pedidos\/(\d+)\/descartar$/);
+  if (descartar && request.method === "POST") {
+    const id = Number(descartar[1]);
+    const p = await env.DB.prepare("select slug, fotos from pedidos where id = ? and tipo in ('musica', 'colar') and estado in ('baixar no pc', 'esperando', 'preparando', 'tentar depois', 'escolher')")
+      .bind(id).first<{ slug: string | null; fotos: string | null }>();
+    if (!p) return notFound();
+    const slug = p.slug ?? (JSON.parse(p.fotos ?? "{}") as { slug?: string }).slug ?? null;
+    // (a pasta só é apagada de música fora da biblioteca; sem pasta para apagar, o pedido já sai de vez: "tirado")
+    const apagar = !!slug && /^[a-z0-9-]+$/.test(slug) && !(await env.DB.prepare("select 1 from musicas where slug = ?").bind(slug).first());
+    await env.DB.prepare("update pedidos set estado = ?, etapa = null, progresso = null, atualizado = ? where id = ?").bind(apagar ? "descartado" : "tirado", now(), id).run();
+    await apagarPrefixo(env, `pedidos/${id}/`);
+    if (apagar) await apagarPrefixo(env, `musicas/${slug}/`);
+    return Response.json({ ok: true });
   }
   // 3.10: a tela do grupo: os membros (na ordem do perfil), a cor, a foto e a bias
   const grupo = path.match(/^\/api\/grupos\/([a-z0-9-]+)$/);
@@ -1047,7 +1098,8 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     const s = await env.FILES.get(`musicas/${dueto[1]}/song.json`);
     if (!m || !s) return notFound();
     const song = (await s.json()) as { members?: { id: string }[] };
-    const membro = (x: string | null) => !!x && /^[a-z0-9-]+$/.test(x) && !!song.members?.some((y) => y.id === x);
+    const ids = (song.members?.length ?? 0) >= 2 ? song.members!.map((y) => y.id) : VOZES;
+    const membro = (x: string | null) => !!x && /^[a-z0-9-]+$/.test(x) && ids.includes(x);
     if (!membro(voiceparts) || !membro(you)) return bad("não é um membro desta música");
     if (voiceparts === you) return bad("escolha dois membros diferentes");
     // 18/11/2026: a divisão que ela escolheu (os outros membros que ela quis do lado dela); sem ela, a equilibrada
@@ -1132,7 +1184,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     // já tem ou já pediu: não pede de novo
     const tem = await env.DB.prepare("select slug from musicas where itunes_id = ?").bind(b.itunes_id).first();
     if (tem) return Response.json({ ja_tem: tem.slug });
-    const aberto = await env.DB.prepare("select id from pedidos where itunes_id = ? and estado in ('esperando', 'preparando', 'baixar no pc')").bind(b.itunes_id).first();
+    const aberto = await env.DB.prepare("select id from pedidos where itunes_id = ? and estado in ('esperando', 'preparando', 'baixar no pc', 'escolher')").bind(b.itunes_id).first();
     if (aberto) return Response.json({ id: aberto.id });
     // a capa só do servidor de imagens da Apple (vem da busca do iTunes)
     const capa = text(b.capa, 300);

@@ -103,6 +103,9 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
         _run(rep, query, video, itunes_id, box, redo, pasted)
     except Stop as e:
         rep["parou_em"] = str(e)
+    except escolhas.Esperando as e:
+        # 20/11/2026: tudo pronto menos o vídeo, que espera o "Fazer o vídeo" dela
+        rep["esperando"] = str(e)
     except net.Unavailable as e:
         # um serviço de fora não respondeu: nada foi decidido, a música volta para a fila (1.32)
         rep["indisponivel"] = str(e)
@@ -116,7 +119,8 @@ def run(query: str, video: bool, itunes_id: int | None = None, redo: bool = Fals
     failed = [k for k, v in rep["verificacoes"].items() if not v["passou"]]
     # erro: defeito do programa; tentar depois: serviço fora do ar; não dá: parou numa bloqueante;
     # quase pronta: só falhas de qualidade, que ela confere (2.17)
-    rep["situacao"] = ("erro" if rep.get("erro") else "tentar depois" if rep.get("indisponivel") else "não dá" if rep.get("parou_em")
+    rep["situacao"] = ("erro" if rep.get("erro") else "tentar depois" if rep.get("indisponivel") else "escolher" if rep.get("esperando")
+                       else "não dá" if rep.get("parou_em")
                        else "quase pronta" if failed else "pronta")
     rep["passou_tudo"] = not failed
     rep["total_s"] = round(time.time() - t0, 1)

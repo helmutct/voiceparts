@@ -9,7 +9,7 @@
 import type { Membro } from "./Escalacao";
 import type { Song } from "./Karaoke";
 import { BRANCO, type Tema } from "./temas";
-import { palavras } from "./divisao";
+import { VOZES, palavras, vozes } from "./divisao";
 import { SUA_VEZ_S, adlibs, partesDe, showTime, type Line } from "./timing";
 
 export type Dueto = { voiceparts: string; you: string; lados: Record<string, "voiceparts" | "you">; fotos?: { voiceparts?: string; you?: string } };
@@ -17,9 +17,13 @@ export const LADOS = ["voiceparts", "you"] as const;
 export const JUNTAS = "all";
 const IDS = { voiceparts: ["voiceparts"], you: ["you"], juntas: [JUNTAS] } as const;
 
-export function virar(song: Song, d: Dueto, T: Tema): Song {
+// 20/11/2026: qualquer música. Sem os membros (solo, banda), as duas vozes das partes da letra (divisao.ts vozes): sem foto
+// escolhida, o YOU mostra a capa (quem canta a música), e o ME o selo
+export function virar(original: Song, d: Dueto, T: Tema): Song {
+  const song = vozes(original) as Song;
   const m = (id: string) => song.members?.find((x) => x.id === id);
-  const pessoa = (lado: "voiceparts" | "you", id: string, nome: string, cor: string): Membro => ({ id: lado, name: nome, color: cor, photo: d.fotos?.[lado] ?? m(id)?.photo });
+  const padrao = (id: string, lado: "voiceparts" | "you") => m(id)?.photo ?? ((VOZES as readonly string[]).includes(id) && lado === "you" ? "capa.jpg" : undefined);
+  const pessoa = (lado: "voiceparts" | "you", id: string, nome: string, cor: string): Membro => ({ id: lado, name: nome, color: cor, photo: d.fotos?.[lado] ?? padrao(id, lado) });
   // cada palavra com o lado dela. A frase com troca no meio (uma canta, a outra entra no fim) fica com os dois lados,
   // como no karaokê de sempre; NÓS quando cantam as mesmas palavras (ou num pedacinho curto no meio da outra)
   const pl = palavras(song, d.lados);

@@ -12,7 +12,6 @@ No pipeline, só quando o preparador pede (VP_ESCOLHAS=1): uma música refeita �
 import hashlib
 import json
 import os
-import time
 from io import BytesIO
 from pathlib import Path
 
@@ -133,38 +132,43 @@ def capa_do_video(folder: Path, pub: Path) -> bool:
     return False
 
 
-# 20/11/2026: ela escolhe tudo no começo (a tela Montar o vídeo), enquanto a música já é preparada; o vídeo espera o
-# "Pronto ✨" dela até este tanto, e depois sai com o que estiver escolhido (sair da tela já vale como Pronto)
-ESPERA_PRONTO_S = 5 * 60
-CONFERE_S = 5
+class Esperando(Exception):
+    """20/11/2026: o vídeo de uma música nova só sai com o "Fazer o vídeo" dela. Sem ele, o pipeline para antes do vídeo
+    (tudo o que já fez fica na pasta, e a segunda rodada reaproveita); a música fica em "escolher" até ela decidir"""
 
 
-def esperar_o_pronto(espera_s: float = ESPERA_PRONTO_S) -> float | None:
-    """o pedido de música nova (VP_PEDIDO, que o preparador passa): espera ela tocar em Pronto; quantos segundos esperou
-    (None: não é pedido dela, ou a nuvem não respondeu)"""
+def o_pedido() -> dict | None:
+    """o pedido de música nova (VP_PEDIDO, que o preparador passa): {"estado", "fotos"}; None se não é pedido dela, ou
+    se a nuvem não respondeu (aí o vídeo segue: quem decide é ela, e a nuvem fora do ar não pode prender a música)"""
     pid = os.environ.get("VP_PEDIDO")
     if not pid:
         return None
     from .preparador import BASE, _headers
-    t0 = time.monotonic()
-    while True:
-        try:
-            r = requests.get(f"{BASE}/api/pc/pedido/{pid}/fotos", headers=_headers(), timeout=30)
-            if r.status_code != 200 or ((r.json().get("fotos") or {}).get("confirmado")):
-                return round(time.monotonic() - t0, 1)
-        except (requests.RequestException, ValueError):
-            return None
-        if time.monotonic() - t0 >= espera_s:
-            return round(time.monotonic() - t0, 1)
-        time.sleep(CONFERE_S)
+    try:
+        r = requests.get(f"{BASE}/api/pc/pedido/{pid}/fotos", headers=_headers(), timeout=30)
+        return r.json() if r.status_code == 200 else None
+    except (requests.RequestException, ValueError):
+        return None
+
+
+def confirmar_ou_parar() -> str | None:
+    """o pedido foi aprovado ("Fazer o vídeo")? Segue. Não foi, ou foi descartado: para antes do vídeo"""
+    p = o_pedido()
+    if p is None:
+        return None
+    if p.get("estado") in ("descartado", "tirado"):
+        raise Esperando("descartado")
+    if not (p.get("fotos") or {}).get("confirmado"):
+        raise Esperando("esperando as escolhas dela")
+    return "aprovado"
 
 
 def antes_do_video(slug: str) -> dict:
-    """no pipeline, perto do vídeo: o Pronto dela, as fotos dos membros (todos os grupos mudados) e a capa desta música.
+    """no pipeline, perto do vídeo: o "Fazer o vídeo" dela (sem ele, para aqui), as fotos dos membros (todos os grupos mudados) e a capa desta música.
     Nunca para a música: o que não deu fica no relatório, e o vídeo sai com o que já estava aqui"""
     if not ligadas():
         return {}
-    out = {"esperou_o_pronto_s": esperar_o_pronto()}
+    out = {"aprovado": confirmar_ou_parar()}
     try:
         from .preparador import bring_groups
         out["grupos"] = bring_groups()

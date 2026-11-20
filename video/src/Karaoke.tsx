@@ -175,7 +175,7 @@ const Frase = ({ l, progress, T, membros, dueto, cor, atual }: { l: Line; progre
 export const Karaoke = ({ song: original, audioUrl, pasta = "", capaUrl, tema, dueto }: KaraokeProps) => {
   const T = acharTema(tema);
   // You & Me: a música vira de duas pessoas, ME e YOU, com as fotos de cada lado
-  const song = useMemo(() => (original && dueto && original.members ? virar(original, dueto, T) : original), [original, dueto, T]);
+  const song = useMemo(() => (original && dueto ? virar(original, dueto, T) : original), [original, dueto, T]);
   const vs = useMemo(() => (song && dueto ? vezes(song.lines) : []), [song, dueto]);
   const D = !!dueto;
   const [ready, setReady] = useState(false);
