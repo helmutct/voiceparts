@@ -12,14 +12,25 @@
   <link rel="stylesheet" href="/estilo.css">
   <style>
     /* 7.1: gravar o cover. Com fone, o karaokê (ou o You & Me) toca aqui e o app grava a voz. 17/11/2026: só a voz,
-       sem câmera (o rosto dela não vai nos vídeos, decisão 6.1 do PLANO.md). A gravação vai para a nuvem (R2) */
+       sem câmera (o rosto dela não vai nos vídeos, decisão 6.1 do PLANO.md).
+       08/12/2026: cada gravação fica guardada neste celular (IndexedDB) e é vista na hora com a música: o vídeo do
+       karaokê toca com a voz dela por cima, no tempo, aqui mesmo (sem enviar nem processar nada). Ela grava quantas
+       quiser e escolhe a que ficou boa: só essa vai para a nuvem, que acerta o tempo exato e monta o vídeo do cover
+       (app/cover.py). Antes, a prévia era só a voz, sem a música, e gravar de novo perdia a anterior */
     #karaoke { display: block; height: var(--alto-video, 52dvh); width: auto; max-width: 100%; aspect-ratio: 9 / 16; border-radius: 18px; background: #000; object-fit: contain; }
-    #eu { position: absolute; right: 10px; bottom: 10px; width: 28%; aspect-ratio: 9 / 16; border-radius: 12px; object-fit: cover; background: #000; transform: scaleX(-1); }
     .palco { position: relative; align-self: center; margin: 0 auto; }
+    .selo-previa { position: absolute; left: 10px; top: 10px; padding: 4px 12px; border-radius: 999px; background: rgba(0, 0, 0, .65); color: #fff; font: 900 14px Nunito, sans-serif; }
     .rec { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; color: #ff5c7a; }
     .rec i { width: 12px; height: 12px; border-radius: 50%; background: #ff5c7a; animation: pisca 1s infinite; }
     @keyframes pisca { 50% { opacity: .25; } }
+    @media (prefers-reduced-motion: reduce) { .rec i { animation: none; } }
     .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tomada { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px; border-radius: 16px; background: var(--surface-2); }
+    .tomada[aria-current="true"] { box-shadow: 0 0 0 2px var(--accent); }
+    .tomada .nome { font-weight: 900; }
+    .tomada .nome small { display: block; color: var(--muted); font-weight: 800; font-size: 14px; }
+    .tomada .acoes { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+    .tomada .btn { min-height: 44px; padding: 8px 12px; font-size: 16px; }
   </style>
 </head>
 <body>
@@ -27,13 +38,14 @@
     <div class="top"><a class="back" id="voltar" href="/" aria-label="Voltar" style="display:grid;place-items:center;text-decoration:none">‹</a>
       <div style="min-width:0"><div class="brand" id="marca">🎙️ Gravar</div><div id="titulo" class="muted" style="font-weight:800"></div></div></div>
     <div class="col-video">
-    <div class="palco"><video id="karaoke" playsinline preload="auto"></video><video id="eu" playsinline muted hidden></video></div>
+    <div class="palco"><video id="karaoke" playsinline preload="auto"></video><span class="selo-previa" id="selo-previa" hidden>🎧 Com a sua voz</span></div>
+    <audio id="voz-previa" preload="auto" hidden></audio>
     </div>
     <div class="col">
 
     <section class="card" id="inicio" style="gap:10px">
       <h3>🎧 Põe o fone e canta junto</h3>
-      <p class="muted" id="explica">O karaokê toca no fone, e eu gravo a sua voz. Depois eu junto a sua voz com a música, num vídeo seu, que aparece aqui embaixo pra você salvar ou mandar.</p>
+      <p class="muted" id="explica">O karaokê toca no fone, e eu gravo a sua voz. Grava quantas vezes quiser: cada uma fica aqui embaixo, e você vê como ficou com a música. Da que ficar boa, eu faço o seu vídeo.</p>
       <button class="btn" id="voz">🎙️ Gravar</button>
     </section>
     <section class="card" id="gravando" hidden style="gap:10px">
@@ -41,12 +53,18 @@
       <button class="btn danger" id="parar">⏹ Parar</button>
     </section>
     <section class="card" id="pronta" hidden style="gap:10px">
-      <h3>Ficou assim 👇</h3>
-      <audio id="ouvir" controls style="width:100%"></audio>
-      <button class="btn" id="enviar">✨ Usar esta</button>
-      <button class="btn soft" id="denovo">↩️ Gravar de novo</button>
+      <h3>Ficou assim 👆</h3>
+      <p class="muted" style="margin:0">É a sua voz com a música, no vídeo aí em cima. Gostou? Eu faço o seu vídeo com ela.</p>
+      <button class="btn" id="fazer-ultima">✨ Fazer o vídeo com esta</button>
+      <div class="two"><button class="btn soft" id="ver-ultima">▶ Ver de novo</button><button class="btn soft" id="outra">🎙️ Gravar outra</button></div>
     </section>
-    <section class="card" id="covers" hidden style="gap:12px"><h3>🎬 Seus covers</h3><div id="lista" style="display:flex;flex-direction:column;gap:12px"></div></section>
+
+    <section class="card" id="tomadas" hidden style="gap:12px">
+      <h3>🎙️ Suas gravações</h3>
+      <p class="muted" style="margin:0">Ficam só neste celular. Escolhe a que ficou melhor pra virar vídeo.</p>
+      <div id="lista-tomadas" style="display:flex;flex-direction:column;gap:10px"></div>
+    </section>
+    <section class="card" id="covers" hidden style="gap:12px"><h3>🎬 Seus vídeos</h3><div id="lista" style="display:flex;flex-direction:column;gap:12px"></div></section>
     </div>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -55,75 +73,175 @@
     const slug = new URLSearchParams(location.search).get("musica");
     const toast = (t, ms = 3500) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), ms); };
     const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-    const k = $("karaoke");
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const k = $("karaoke"), voz = $("voz-previa");
     // You & Me (v=dueto-<voiceparts>_<you>): grava por cima do dueto; no vídeo pronto, a voz dela fica só nas partes dela e
     // nas de ME & YOU, e quem recebe canta as de YOU
     const dueto = /^dueto-[a-z0-9-]+_[a-z0-9-]+$/.test(new URLSearchParams(location.search).get("v") ?? "") ? new URLSearchParams(location.search).get("v") : null;
+    const MUSICA = `${slug}${dueto ? `~${dueto}` : ""}`;   // (as gravações de cada vídeo ficam separadas)
     $("voltar").href = `/video?musica=${encodeURIComponent(slug)}${dueto ? `&v=${encodeURIComponent(dueto)}` : ""}`;
     k.src = `/files/musicas/${encodeURIComponent(slug)}/${dueto ? `video-${dueto}` : "video-karaoke"}.mp4`;
     if (dueto) {
       $("marca").textContent = "🎙️ Gravar a minha parte 💞";
-      $("explica").textContent = "O You & Me toca no fone, e você canta quando aparece ME (e no ME & YOU, que é dos dois). No vídeo pronto, a sua voz fica só nessas partes, e quem receber canta quando aparece YOU 🎤";
+      $("explica").textContent = "O You & Me toca no fone, e você canta quando aparece ME (e no ME & YOU, que é dos dois). Grava quantas vezes quiser; da que ficar boa, eu faço o vídeo, com a sua voz só nessas partes: quem receber canta quando aparece YOU 🎤";
     }
     fetch(`/files/musicas/${encodeURIComponent(slug)}/song.json`).then((r) => (r.ok ? r.json() : null)).then((s) => s && ($("titulo").textContent = `${s.title} · ${s.artist}`)).catch(() => {});
 
-    // o formato que este celular grava: webm/opus no Android e no PC, mp4 no iPhone
-    const formato = (camera) => (camera ? ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"] : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"])
-      .find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
-    const G = (window.cover = { blob: null, inicio: null, tipo: null, enviada: null });
-    let rec = null, stream = null, relogio = 0;
+    // ---------- as gravações neste celular (IndexedDB; sem ele, só enquanto a tela está aberta) ----------
+    const memoria = [];
+    const banco = (() => { let p; return () => (p ??= new Promise((ok, no) => {
+      const r = indexedDB.open("aos-gravacoes", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("tomadas", { keyPath: "id", autoIncrement: true }).createIndex("musica", "musica");
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    })); })();
+    const loja = async (modo) => (await banco()).transaction("tomadas", modo).objectStore("tomadas");
+    const pedido = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    async function tomadas() {
+      try { return (await pedido((await loja("readonly")).index("musica").getAll(MUSICA))).sort((a, b) => b.criada - a.criada); }
+      catch { return [...memoria].sort((a, b) => b.criada - a.criada); }
+    }
+    async function guardar(t) {
+      try { t.id = await pedido((await loja("readwrite")).put(t)); }
+      catch { t.id ??= Date.now(); const i = memoria.findIndex((x) => x.id === t.id); if (i >= 0) memoria[i] = t; else memoria.push(t); }
+      return t;
+    }
+    async function apagar(id) {
+      try { await pedido((await loja("readwrite")).delete(id)); } catch {}
+      const i = memoria.findIndex((x) => x.id === id); if (i >= 0) memoria.splice(i, 1);
+    }
 
-    async function gravar(camera) {
+    // ---------- gravar ----------
+    // o formato que este celular grava: webm/opus no Android e no PC, mp4 no iPhone
+    const formato = () => ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+    let rec = null, stream = null, relogio = 0, ultima = null, ctx = null;
+    // quanto o som demora para sair no fone (o atraso de saída do celular): ela canta junto com o que ouve, então a voz
+    // gravada vem esse tanto depois da música. Só para a prévia: o vídeo final acerta o tempo exato pela voz (cover.py)
+    const atrasoDeSaida = () => { try { ctx ??= new AudioContext(); return (ctx.outputLatency || 0) + (ctx.baseLatency || 0); } catch { return 0; } };
+
+    async function gravar() {
+      parar();
       try {
         // sem o tratamento de chamada (eco, ruído, volume automático): estragam a voz cantada
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          video: camera ? { facingMode: "user", width: 720, height: 1280 } : false });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
       } catch (e) {
         return toast(e.name === "NotAllowedError" ? "Preciso do microfone 🎤 — libera nas permissões e tenta de novo" : "Não achei o microfone 😢");
       }
-      if (camera) { $("eu").srcObject = stream; $("eu").hidden = false; $("eu").play().catch(() => {}); }
-      const tipo = formato(camera), partes = [];
-      rec = new MediaRecorder(stream, { mimeType: tipo || undefined, audioBitsPerSecond: 128000, videoBitsPerSecond: camera ? 2500000 : undefined });
+      const tipo = formato(), partes = [], saida = atrasoDeSaida();
+      let t0 = 0, comecou = null;
+      rec = new MediaRecorder(stream, { mimeType: tipo || undefined, audioBitsPerSecond: 128000 });
       rec.ondataavailable = (e) => e.data.size && partes.push(e.data);
-      rec.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop()); $("eu").hidden = true; k.pause(); clearInterval(relogio);
-        G.blob = new Blob(partes, { type: (rec.mimeType || tipo || "audio/webm").split(";")[0] });
-        $("ouvir").src = URL.createObjectURL(G.blob);
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop()); k.pause(); clearInterval(relogio);
+        const blob = new Blob(partes, { type: (rec.mimeType || tipo || "audio/webm").split(";")[0] });
+        // a voz gravada começa antes da música: o tanto que o vídeo levou para começar, mais o atraso do fone
+        const atraso = (comecou ?? 0) + saida;
+        ultima = await guardar({ musica: MUSICA, blob, tipo: "microfone", inicio: 0, atraso, duracao: (performance.now() - t0) / 1000, criada: Date.now(), cover: null });
         $("gravando").hidden = true; $("pronta").hidden = false;
+        await desenharTomadas();
+        ver(ultima);
       };
-      G.tipo = camera ? "camera" : "microfone";
-      k.currentTime = 0;
-      rec.onstart = () => { G.inicio = k.currentTime; k.play().catch(() => {}); };
+      k.currentTime = 0; k.muted = false; k.controls = false;
+      k.addEventListener("playing", () => { comecou = (performance.now() - t0) / 1000; }, { once: true });
+      rec.onstart = () => { t0 = performance.now(); k.play().catch(() => {}); };
       rec.start(1000);
       document.dispatchEvent(new Event("gravando"));   // (o tour sai da frente do "Parar")
-      $("inicio").hidden = true; $("gravando").hidden = false;
-      const t0 = Date.now();
-      relogio = setInterval(() => ($("tempo").textContent = mmss((Date.now() - t0) / 1000)), 500);
+      $("inicio").hidden = true; $("pronta").hidden = true; $("gravando").hidden = false;
+      const inicio = Date.now();
+      relogio = setInterval(() => ($("tempo").textContent = mmss((Date.now() - inicio) / 1000)), 500);
     }
-    $("voz").addEventListener("click", () => gravar(false));
+    $("voz").addEventListener("click", gravar);
+    $("outra").addEventListener("click", gravar);
     $("parar").addEventListener("click", () => rec?.state === "recording" && rec.stop());
     k.addEventListener("ended", () => rec?.state === "recording" && rec.stop());
-    $("denovo").addEventListener("click", () => { $("pronta").hidden = true; $("inicio").hidden = false; G.blob = null; });
 
-    async function enviar(blob, tipo, inicio) {
+    // ---------- ver uma gravação com a música: o vídeo do karaokê toca, e a voz dela junto, no tempo ----------
+    let tocando = null, sincronia = 0;
+    function parar() {
+      clearInterval(sincronia); voz.pause(); if (!rec || rec.state !== "recording") k.pause();
+      tocando = null; $("selo-previa").hidden = true; k.controls = false; desenharAtual();
+    }
+    const alvo = () => k.currentTime + tocando.atraso;   // onde a voz deve estar
+    function acertar() {
+      if (!tocando) return;
+      const t = alvo();
+      if (k.paused) { voz.pause(); return; }
+      if (t < 0 || t > (voz.duration || Infinity)) { voz.pause(); return; }
+      if (Math.abs(voz.currentTime - t) > 0.12) voz.currentTime = t;
+      if (voz.paused) voz.play().catch(() => {});
+    }
+    async function ver(t) {
+      parar();
+      tocando = t;
+      if (voz.dataset.id !== String(t.id)) { URL.revokeObjectURL(voz.src); voz.src = URL.createObjectURL(t.blob); voz.dataset.id = String(t.id); }
+      $("selo-previa").hidden = false; k.controls = true;
+      k.currentTime = 0;
+      await k.play().catch(() => {});
+      acertar();
+      sincronia = setInterval(acertar, 250);
+      desenharAtual();
+      k.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    // (os controles do vídeo mandam também na voz: pausar, voltar, avançar)
+    for (const ev of ["pause", "play", "seeked"]) k.addEventListener(ev, acertar);
+    k.addEventListener("ended", () => tocando && parar());
+    $("ver-ultima").addEventListener("click", () => ultima && ver(ultima));
+
+    // ---------- a lista ----------
+    const quando = (ms) => { const d = new Date(ms), hoje = new Date().toDateString() === d.toDateString();
+      return `${hoje ? "hoje" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`; };
+    function desenharAtual() { for (const el of document.querySelectorAll("[data-tomada]")) el.setAttribute("aria-current", String(el.dataset.tomada === String(tocando?.id))); }
+    async function desenharTomadas() {
+      const lista = await tomadas();
+      $("tomadas").hidden = !lista.length;
+      $("lista-tomadas").innerHTML = lista.map((t, i) => `<div class="tomada" data-tomada="${t.id}">
+        <span class="nome">Gravação ${lista.length - i}<small>${mmss(t.duracao)} · ${quando(t.criada)}${t.cover ? " · ✓ virou vídeo" : ""}</small></span>
+        <span class="acoes"><button class="btn soft" data-ver="${t.id}">▶ Ver</button><button class="btn ${t.cover ? "soft" : ""}" data-fazer="${t.id}">✨ Fazer o vídeo</button>
+          <button class="btn soft" data-apagar-tomada="${t.id}" aria-label="Apagar a gravação ${lista.length - i}">🗑️</button></span></div>`).join("");
+      desenharAtual();
+    }
+    $("lista-tomadas").addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-ver],[data-fazer],[data-apagar-tomada]");
+      if (!b) return;
+      const id = Number(b.dataset.ver ?? b.dataset.fazer ?? b.dataset.apagarTomada), t = (await tomadas()).find((x) => x.id === id);
+      if (!t) return;
+      if (b.dataset.ver) return ver(t);
+      if (b.dataset.fazer) return fazer(t);
+      // apagar pede um segundo toque
+      if (b.dataset.certeza !== "1") { b.dataset.certeza = "1"; b.textContent = "Apagar?"; setTimeout(() => { b.dataset.certeza = ""; b.textContent = "🗑️"; }, 4000); return; }
+      if (tocando?.id === id) parar();
+      await apagar(id);
+      if (ultima?.id === id) { ultima = null; $("pronta").hidden = true; $("inicio").hidden = false; }
+      toast("Gravação apagada");
+      desenharTomadas();
+    });
+
+    // ---------- fazer o vídeo: só a escolhida vai para a nuvem, que acerta o tempo e monta (cover.py) ----------
+    const jaAvisou = new Set();
+    async function fazer(t) {
+      // (a que já virou vídeo: o segundo toque faz outro, igual)
+      if (t.cover && !jaAvisou.has(t.id)) { jaAvisou.add(t.id); toast("Essa já virou vídeo (em Seus vídeos). Toca de novo pra fazer outro igual."); return; }
+      parar();
       toast("Enviando… 📤", 60000);
       try {
-        const q = new URLSearchParams({ musica: slug, tipo });
+        const q = new URLSearchParams({ musica: slug, tipo: t.tipo, inicio: String(t.inicio) });
         if (dueto) q.set("v", dueto);
-        if (inicio !== null && inicio !== undefined) q.set("inicio", String(inicio));
-        const r = await fetch(`/api/gravacoes?${q}`, { method: "POST", headers: { "Content-Type": blob.type || "application/octet-stream" }, body: blob });
+        const r = await fetch(`/api/gravacoes?${q}`, { method: "POST", headers: { "Content-Type": t.blob.type || "application/octet-stream" }, body: t.blob });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.erro || r.status);
-        G.enviada = d;
-        toast("Chegou! ✨ Agora eu monto o seu cover");
-        covers();
+        t.cover = d.id ?? true;
+        await guardar(t);
+        toast("Chegou! ✨ Agora eu faço o seu vídeo");
+        $("pronta").hidden = true; $("inicio").hidden = false;
+        desenharTomadas(); covers();
+        $("covers").scrollIntoView({ behavior: "smooth", block: "start" });
       } catch (e) {
-        toast(String(e.message) === "grande demais" ? "Esse vídeo é grande demais 😢 — tenta um mais curto" : navigator.onLine ? "Não consegui enviar agora 😢 — tenta de novo" : "Sem internet 📶");
+        toast(String(e.message) === "grande demais" ? "Essa gravação é grande demais 😢 — tenta uma mais curta" : navigator.onLine ? "Não consegui enviar agora 😢 — tenta de novo" : "Sem internet 📶");
       }
     }
-    // "Eu te aviso" só com o aviso ligado (ui.js); senão, como ligar
+    $("fazer-ultima").addEventListener("click", () => ultima && fazer(ultima));
+
+    // ---------- os vídeos prontos (na nuvem): ver, salvar ou mandar, apagar ----------
     const fraseDoAviso = async () => (await import("/ui.js")).fraseDoAviso();
-    // salvar e apagar um cover (apagar pede um segundo toque)
     const salvarCover = import("/salvar.js");
     $("lista").addEventListener("click", async (e) => {
       const s = e.target.closest("[data-salvar-cover]"), a = e.target.closest("[data-apagar-cover]");
@@ -135,37 +253,38 @@
       }
       if (a) {
         if (a.dataset.certeza !== "1") { a.dataset.certeza = "1"; a.textContent = "Toca de novo pra apagar"; setTimeout(() => { a.dataset.certeza = ""; a.textContent = "🗑️ Apagar"; }, 4000); return; }
-        try { const r = await fetch(`/api/gravacoes/${a.dataset.apagarCover}`, { method: "DELETE" }); if (!r.ok) throw new Error(r.status); toast("Cover apagado"); covers(); }
+        try { const r = await fetch(`/api/gravacoes/${a.dataset.apagarCover}`, { method: "DELETE" }); if (!r.ok) throw new Error(r.status); toast("Vídeo apagado"); covers(); }
         catch { toast("Não consegui apagar agora 😢"); }
       }
     });
-    // 7.2: os covers desta música: o PC monta e devolve; enquanto algum está montando, confere de novo a cada 10 s
-    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    // 7.2: os vídeos desta música: a nuvem monta e devolve; enquanto algum está montando, confere de novo a cada 10 s
     async function covers() {
       clearTimeout(covers.t);
       let lista = [];
       try { lista = (await (await fetch(`/api/gravacoes?musica=${encodeURIComponent(slug)}`, { cache: "no-store" })).json()).gravacoes || []; } catch { return; }
       $("covers").hidden = !lista.length;
       const aviso = lista.some((g) => !g.cover && !g.erro) ? await fraseDoAviso() : "";
-      // 13/11/2026: cada cover pronto com Salvar no celular e Apagar (antes, só dava para assistir)
       $("lista").innerHTML = lista.map((g) => g.cover
         ? `<div class="cover-item" data-cover="${g.id}">${g.chave.includes("~dueto-") ? `<b>💞 You & Me</b>` : ""}<video controls playsinline preload="metadata" src="/files/${esc(g.cover)}" style="width:100%;border-radius:14px;background:#000"></video>
             <div class="two"><button class="btn soft" data-salvar-cover="${esc(g.cover)}">📲 Salvar ou mandar</button><button class="btn soft" data-apagar-cover="${g.id}">🗑️ Apagar</button></div></div>`
-        : g.erro ? `<p class="muted" data-cover="${g.id}">Esse não deu pra montar 😢 Grava de novo aqui em cima.</p>`
-        : `<p class="muted" data-cover="${g.id}">Montando o seu cover… ⏳ ${esc(aviso)}</p>`).join("");
+        : g.erro ? `<p class="muted" data-cover="${g.id}">Esse não deu pra montar 😢 Escolhe outra gravação ou grava de novo.</p>`
+        : `<p class="muted" data-cover="${g.id}">Fazendo o seu vídeo… ⏳ ${esc(aviso)}</p>`).join("");
       if (lista.some((g) => !g.cover && !g.erro)) covers.t = setTimeout(covers, 10000);
     }
     covers();
-    $("enviar").addEventListener("click", () => G.blob && enviar(G.blob, G.tipo, G.inicio));
+    desenharTomadas();
+    // (para a conferência, video/check/gravar.mjs)
+    window.gravar = { tomadas, estado: () => ({ tocando: tocando?.id ?? null, atraso: tocando?.atraso ?? null, ultima: ultima?.id ?? null, enviada: ultima?.cover ?? null }) };
   </script>
   <script type="module">
     // 12/11/2026: a ajuda desta tela (o "❓" no topo e o tour da primeira vez) e a faixa do que está sendo preparado (ui.js)
     import { ajudaDaTela, faixaDeEstado } from "/ui.js";
     const q = (s) => document.querySelector(s);
     faixaDeEstado();
-    const tour = ajudaDaTela({ chave: "tourGravar", abrirAgora: false, passos: () => [
-      { id: "gravar", alvo: q("#voz"), texto: "🎙️ Põe o fone e toca em Gravar: a música toca nele, e eu gravo a sua voz. Depois junto com a música, num vídeo seu." },
-      { id: "mandar", alvo: q("#covers:not([hidden])") || q("#voz"), texto: "📲 Quando ficar pronto, aparece aqui embaixo: dá pra salvar no celular ou mandar pra alguém." },
+    const tour = ajudaDaTela({ chave: "tourGravar2", abrirAgora: false, passos: () => [
+      { id: "gravar", alvo: q("#voz"), texto: "🎙️ Põe o fone e toca em Gravar: a música toca nele, e eu gravo a sua voz." },
+      { id: "ver", alvo: q("#tomadas:not([hidden])") || q("#voz"), texto: "Cada gravação fica aqui. ▶ Ver mostra o vídeo com a sua voz, na hora. Da que ficar boa, ✨ Fazer o vídeo." },
+      { id: "mandar", alvo: q("#covers:not([hidden])") || q("#voz"), texto: "📲 O vídeo pronto aparece em Seus vídeos: dá pra salvar no celular ou mandar pra alguém." },
     ] });
     // 18/11/2026: o tour não abre por cima de uma gravação (o balão tapava o "⏹ Parar"), e sai da frente quando ela começa
     setTimeout(() => { if (q("#gravando").hidden) tour.abrir(); }, 2000);
