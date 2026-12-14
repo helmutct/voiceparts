@@ -29,9 +29,8 @@ def cpus() -> int:
 
 USER_AGENT = "voiceparts-on-stage/0.1 (https://github.com/helmutct/voiceparts-on-stage)"
 
-SEPARATION_MODEL = "vocals_mel_band_roformer.ckpt"
-ALIGN_MODEL = "MahmoudAshraf/mms-300m-1130-forced-aligner"
-WHISPER_MODEL = "openai/whisper-large-v3-turbo"
+# ⚠️ BOUNDARY (voiceparts): the separation/alignment/transcription models are
+# not part of this project; their outputs are inputs. See app/audit.py.
 
 # chaves do .env (sem sobrescrever o que já está no ambiente)
 _ENV = ROOT / ".env"

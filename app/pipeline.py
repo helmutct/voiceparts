@@ -16,8 +16,8 @@ import time
 from rapidfuzz import fuzz
 
 from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, net, official, palco, tema, resources, separate, separation_check, sync, traducao
-from . import align, escolhas, placa, render
-from .align import Aligner, load_voice
+from . import escolhas, render
+from .audio_io import load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, folder_name, key, pasta_da_musica, primary_artist, same_song_in_folder, slugify  # noqa: F401
 from .song import save as save_song
 
@@ -85,7 +85,7 @@ def provenance() -> dict:
     import importlib.metadata as md
     git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=config.ROOT, capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "app", "video/src"], cwd=config.ROOT, capture_output=True, text=True).stdout.strip())
-    pkgs = {p: md.version(p) for p in ("torch", "transformers", "audio-separator", "yt-dlp")}
+    pkgs = {p: md.version(p) for p in ("numpy", "librosa", "rapidfuzz")}
     return {"commit": git + ("+alterado" if dirty else ""), "pacotes": pkgs,
             "modelos": {"separacao": config.SEPARATION_MODEL, "alinhamento": config.ALIGN_MODEL, "juiz": config.WHISPER_MODEL},
             "banco_lrclib": config.LRCLIB_DB.name}
@@ -293,9 +293,8 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     def passo(nome):
         agora = time.time(); passos[nome] = round(agora - ultimo[0], 1); ultimo[0] = agora
     lang = "korean" if any(HANGUL.search(x) for x in texts) else "japanese" if any(KANA.search(x) for x in texts) else None
-    # na nuvem, tudo o que precisa de placa (separar, o vazamento, o Whisper, o alinhador) numa chamada só
-    if placa.remoto() and placa.preparar_voz(folder, lang):
-        passo("separação: placa (separar, vazamento, Whisper e alinhador)")
+    # ⚠️ BOUNDARY (voiceparts): the GPU stage (separation, leak check, transcript,
+    # forced alignment) is an INPUT to this project. See app/audit.py.
     vocals, inst = separate.separate(folder)
     # contrato da separação (1.19): voz que vazou no instrumental, guardado por música
     sep_cache = folder / "separacao.json"
@@ -326,18 +325,19 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     t = time.time()
     voice = load_voice(vocals)
     passo("sincronia: voz")
+    # ⚠️ BOUNDARY: the transcript is supplied, never produced here.
     cache = folder / "whisper.json"
-    if cache.exists():
-        heard = [tuple(x) for x in json.loads(cache.read_text(encoding="utf-8"))]
-    else:
-        heard = audit.heard_words(voice, lang)
-        cache.write_text(json.dumps(heard, ensure_ascii=False), encoding="utf-8")
-    passo("sincronia: Whisper")
+    if not cache.exists():
+        raise FileNotFoundError(
+            f"{cache} missing: voiceparts consumes a transcript, it does not "
+            "produce one. See the boundary note in app/audit.py.")
+    heard = [tuple(x) for x in json.loads(cache.read_text(encoding="utf-8"))]
+    passo("sincronia: transcript")
     # 20/11/2026: o alinhador só depende da voz separada: calculado uma vez por música (um ajuste não carrega o modelo)
-    g = align.guardado(folder)
-    al = Aligner(voice, *(g or (None, None)))
-    if g is None or g[1] is None:
-        align.guardar_logp(folder, al.logp, al.vocab)
+    # TODO(milestone 2): the aligner was the other half of the GPU stage. The
+    # scoring path below still expects one; giving it a model-free judge is the
+    # first real piece of engineering on this repo.
+    al = None
     passo("sincronia: alinhador")
     if cons.get("sem_tempo"):
         cons = sync.plain_consensus(texts, al, cons["ref_id"], duration)

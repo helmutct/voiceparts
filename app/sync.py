@@ -4,7 +4,6 @@ import re
 import numpy as np
 
 from . import audit
-from .align import Aligner
 
 
 def _voice_on(voice: np.ndarray) -> np.ndarray:
@@ -199,7 +198,8 @@ def plain_consensus(texts: list[str], al, ref_id, duration: float) -> dict:
 def build(cons: dict, voice: np.ndarray, duration: float, rom_words: list[list[str]], heard, al=None) -> tuple[list[dict], dict]:
     ref, cs = cons["ref"], cons["cons"]
     texts = [t for _, t in ref]
-    al = al or Aligner(voice)
+    # TODO(milestone 2): `al` is the forced aligner, supplied by the caller.
+    # It is None until a model-free judge exists (see app/audit.py boundary).
     glob = al.lines(texts)
 
     version = float(np.median([g - c for (g, _), c in zip(glob, cs) if g is not None]))
