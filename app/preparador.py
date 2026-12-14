@@ -21,7 +21,9 @@ from . import escolhas
 from .holdout import python_exe, run_isolated
 from .song import load as load_song
 
-BASE = "https://app.voiceparts.workers.dev"
+# The deployment this talks to. Override with VP_BASE; there is no default
+# pointing at anyone's account in this repository.
+BASE = os.environ.get("VP_BASE", "http://127.0.0.1:8787")
 # o que o celular precisa para cantar; a voz guia é o vídeo com voz
 FILES = ("song.json", "video-karaoke.mp4", "video-comvoz.mp4")
 # o que mais vai para a nuvem, se existir: o som original, para a prévia dos ajustes (2.20) e o "Ajustar uma frase"

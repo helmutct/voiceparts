@@ -2,6 +2,9 @@
 name = "voiceparts"
 version = "0.1.0"
 requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+description = "Decides which voice sings which passage, and renders it"
 dependencies = [
     "audioread>=3.1.0",
     "korean-romanizer>=0.28.0",

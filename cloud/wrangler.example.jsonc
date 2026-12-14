@@ -1,3 +1,10 @@
+// Copy to `wrangler.jsonc` and fill in your own ids. That file is gitignored:
+// a D1 database id and an R2 bucket name point at a specific account, and this
+// repository does not carry anyone's deployment.
+//
+//   cd cloud && cp wrangler.example.jsonc wrangler.jsonc
+//   npx wrangler d1 create voiceparts     # prints the database_id to paste below
+//   npx wrangler r2 bucket create voiceparts
 {
   "name": "app",
   "main": "src/index.ts",
@@ -13,13 +20,13 @@
   "observability": { "enabled": true },
   // 20/11/2026: a cada 5 min, com o preparo na nuvem, acorda a nuvem se ficou trabalho parado (vigiarNuvem)
   "triggers": { "crons": ["*/5 * * * *"] },
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "voiceparts-on-stage" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "REPLACE_WITH_YOUR_BUCKET" }],
   // pedidos, biblioteca e o último sinal do PC (2.2)
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "voiceparts-on-stage",
-      "database_id": "9280298f-ec31-4cba-ab70-572a9bd3c8f8",
+      "database_name": "REPLACE_WITH_YOUR_DATABASE",
+      "database_id": "REPLACE_WITH_YOUR_DATABASE_ID",
       "migrations_dir": "./migrations"
     }
   ]

@@ -1,34 +1,109 @@
-# VOICEPARTS ON STAGE
+# voiceparts
 
-O karaokê da Voiceparts: K-pop e outras músicas, com a letra no tempo certo (romanizada nas em coreano), o You & Me (a
-música do grupo vira um dueto) e covers gravados com a voz dela.
+Decides **which voice sings which passage**, and renders it as a karaoke video.
 
-## Como funciona
+Given a timed lyric and an isolated vocal track, it works out where each phrase
+and each word is actually sung, who sings it when a group shares a song, and how
+to split that song into two balanced parts so two people can sing it together.
 
-- **O app** é uma página web (PWA) aberta pelo link secreto, no celular ou no computador. Ela busca uma música, toca em
-  "Pedir", escolhe como vai ser o vídeo (Karaokê ou Karaokê + You & Me, e as fotos) e toca em "Pronto ✨". A música
-  fica pronta em alguns minutos.
-- **A nuvem** faz todo o resto:
-  - o Worker da Cloudflare (`cloud/`) guarda os pedidos (D1) e os arquivos (R2);
-  - o Modal (`nuvem/modal_app.py`) prepara a música: separa a voz, sincroniza a letra e faz os vídeos.
-- **Um computador de casa** só baixa o áudio das músicas novas, porque o YouTube não deixa a nuvem baixar. Ele manda o
-  áudio para a nuvem e apaga; nada fica no computador.
+## Where this came from
 
-## Ligar um computador para baixar
+This is a slice of a private application that has been running since October
+2026 and is used daily by one person. It was extracted so that it runs **without
+a GPU and without internet**, and published under MIT.
 
-Na página `/papai` do app, em "Computadores que baixam as músicas novas", toque em "➕ Conectar um computador". A página
-mostra o comando para colar no PowerShell (Windows) ou no Terminal (Mac). Ele instala o `uv`, guarda a chave do
-computador e liga o baixador junto com o computador. Para desligar um computador, use a mesma página.
+The dated notes throughout the code (`17/11/2026`, `20/11/2026`, and the
+threshold measurements) come from that application's development; they are not
+retrofitted.
 
-## Para quem mexe no código
+## The boundary: what this project does not do
 
-- **`.env`** (fora do git) guarda as chaves da Cloudflare, do app, do AcoustID e do Modal, e `PREPARO`:
-  - `PREPARO=nuvem`: a nuvem prepara tudo, e o PC do papai, se ligado, só baixa o áudio;
-  - `PREPARO=pc`: o PC prepara tudo, como antes. Precisa da placa de vídeo e do banco da LRCLIB.
-- **Configurar a nuvem**, depois de mudar o `.env` ou o código: `uv run python -m app.nuvem configurar`. Isso publica o
-  app do Modal e os segredos, leva `PREPARO` para o Worker e publica o código do baixador.
-- **Publicar o app** (o Worker e as páginas): `cd cloud && npx wrangler deploy`. Se houver migração nova do banco, rode
-  antes `npx wrangler d1 migrations apply voiceparts-on-stage --remote`.
-- **Testes:** `uv run pytest` (Python) e `cd cloud && node --test test/*.test.mjs` (Worker e páginas).
-- **Mais contexto:** `PLANO.md` (o que foi decidido e por quê), `HISTORICO.md` (o que mudou) e `OPEN-SOURCE.md` (os
-  modelos e as bibliotecas usados).
+⚠️ **Acquisition and machine listening are inputs here, not features.**
+
+Separating a vocal from a mix, transcribing it, and forced-aligning a lyric all
+need a GPU and a network. They stayed in the private application. `voiceparts`
+consumes what they produce:
+
+| input | shape |
+|---|---|
+| isolated vocal | `vocals.flac` and `instrumental.flac` in the song folder |
+| transcript | `whisper.json` — a list of `[timestamp, word]` pairs |
+| timed lyric | phrases with start times and per-word timings |
+
+Call something that needs one of these without supplying it and you get a clear
+error, never a silent attempt to produce it. The note at the top of
+`app/audit.py` states the boundary.
+
+## What is actually hard here
+
+Not the plumbing — these:
+
+- **Sustained vowels.** An aligner marks a word's end where the consonant stops,
+  but the singer holds the vowel. The thresholds that detect this (a 6 dB jump,
+  0.3 s minimum) come from measuring **3,953 phrases across 107 songs**: 9% of
+  phrases extend, median 0.66 s. See `app/sync.py`.
+- **Sources that disagree.** Lyric databases return several submissions for one
+  recording, synced against different masters and sometimes against a different
+  language's release. Choosing one, and being able to defend the choice, is
+  `app/lrclib.py` and `app/ccl.py`.
+- **Who sings what.** Member attribution is parsed out of colour-coded HTML,
+  where ad-libs nest inside parentheses and shared lines appear as bracketed
+  initials. A real HTML parser, not a regex. See `app/membros.py`.
+- **Splitting a group in two.** Every member goes whole to one side, chosen so
+  both sides end up with a similar number of sung seconds, with a minimum turn
+  length so two people can actually follow it. See `app/dueto.py`.
+
+## Running it
+
+```bash
+uv run pytest     # 420 tests, ~50 s, no setup required
+```
+
+The suite is green from a clean clone: the fixtures are generated rather than
+downloaded, and the test secrets fall back to placeholders.
+
+```bash
+uv run python -m scripts.make_fixtures    # regenerate the invented ground truth
+cd cloud && node --test test/*.test.mjs   # the Worker and its pages
+```
+
+⚠️ **The fixtures are fiction.** The real ground truth was a dump of 1,590 songs
+with word-level timings, plus photographs of real performers — third-party
+material that cannot be published. `scripts/make_fixtures.py` generates invented
+artists, invented words and deterministic timings in the same shapes, so the
+tests exercise the same code paths.
+
+## Layout
+
+| path | what it is |
+|---|---|
+| `app/` | the engine: sync, attribution, duet split, consensus, render driver (~7,000 lines) |
+| `cloud/` | Cloudflare Worker — requests, library, R2 storage, D1 (16 migrations), push |
+| `video/` | the Remotion player that draws the lyric |
+| `tests/` | 420 tests (~4,000 lines) |
+| `scripts/` | fixture generation |
+
+## Configuration
+
+Copy the examples; neither real file is committed:
+
+```bash
+cp .env.example .env
+cp cloud/wrangler.example.jsonc cloud/wrangler.jsonc
+```
+
+`.env` holds the application's own secrets. `wrangler.jsonc` needs a D1 database
+id and an R2 bucket name from your own Cloudflare account — this repository
+carries nobody's deployment.
+
+## Known gaps
+
+- Word-level scoring still expects a forced aligner (`al`), which is `None` now
+  that the models have gone. Giving it a judge that needs no model is the next
+  piece of work, and the reason several paths in `app/sync.py` are inert.
+- `app/render.py` drives Remotion through chunked parallel renders; running that
+  end to end needs ffmpeg and the Node toolchain.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

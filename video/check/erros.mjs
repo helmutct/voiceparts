@@ -2,7 +2,7 @@
 // Força: internet caindo com a biblioteca aberta; um pedido com falha no preparo (com o detalhe técnico na resposta)
 // e um "preparando" com o PC desligado; um vídeo que não abre. Reprova se aparecer termo técnico na tela, se faltar a
 // frase da tabela de estados, ou se o detalhe do vídeo não for para o registro do Worker.
-// Uso: node check/erros.mjs https://app.voiceparts.workers.dev
+// Uso: node check/erros.mjs <your-worker-url>
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import puppeteer from "puppeteer-core";

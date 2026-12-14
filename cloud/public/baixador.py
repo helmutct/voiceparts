@@ -10,9 +10,9 @@ o `uv` busca o Python e o que mais precisa, e este arquivo vem do endereço do a
 
 Instalar (a página /papai mostra o comando com a chave):
   Windows (PowerShell):  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-                         ~\\.local\\bin\\uv run https://app.voiceparts.workers.dev/baixador.py <chave> --ao-ligar
+                         ~\\.local\\bin\\uv run <your-worker-url>/baixador.py <chave> --ao-ligar
   Mac (Terminal):        curl -LsSf https://astral.sh/uv/install.sh | sh
-                         ~/.local/bin/uv run https://app.voiceparts.workers.dev/baixador.py <chave> --ao-ligar
+                         ~/.local/bin/uv run <your-worker-url>/baixador.py <chave> --ao-ligar
 
   <chave>          guarda a chave deste computador (só na primeira vez)
   --ao-ligar       liga o baixador junto com o computador (e já liga agora)
@@ -33,7 +33,7 @@ from pathlib import Path
 
 import requests
 
-BASE = os.environ.get("VP_BASE", "https://app.voiceparts.workers.dev")
+BASE = os.environ.get("VP_BASE", "http://127.0.0.1:8787")
 URL = f"{BASE}/baixador.py"
 FPCALC = "https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-fpcalc-1.6.2-{}"
 NOME = "voiceparts-on-stage"
