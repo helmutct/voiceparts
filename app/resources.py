@@ -8,6 +8,8 @@ tamanho medido dos passos.
 import ctypes
 import ctypes.wintypes as wt
 import shutil
+import pathlib
+import subprocess
 import sys
 
 from . import config, net
@@ -24,12 +26,29 @@ class _Perf(ctypes.Structure):
 
 
 def _meminfo() -> dict[str, float]:
-    """20/11/2026, na nuvem (Linux): a memória vem do /proc/meminfo, em GB"""
-    out = {}
-    for linha in open("/proc/meminfo", encoding="utf-8"):
-        nome, valor = linha.split(":", 1)
-        out[nome] = int(valor.split()[0]) / 2**20
-    return out
+    """20/11/2026, na nuvem (Linux): a memória vem do /proc/meminfo, em GB
+
+    macOS has no /proc, so there the free page count comes from `vm_stat`. The
+    RCS desktop is Linux, but the suite has to run for whoever is developing.
+    """
+    proc = pathlib.Path("/proc/meminfo")
+    if proc.exists():
+        out = {}
+        for linha in proc.read_text(encoding="utf-8").splitlines():
+            nome, valor = linha.split(":", 1)
+            out[nome] = int(valor.split()[0]) / 2**20
+        return out
+    if sys.platform == "darwin":
+        txt = subprocess.run(["vm_stat"], capture_output=True, text=True, check=False).stdout
+        size = 4096
+        if "page size of" in txt:
+            size = int(txt.split("page size of")[1].split("bytes")[0].strip())
+        free = 0
+        for linha in txt.splitlines():
+            if linha.startswith(("Pages free", "Pages inactive", "Pages speculative")):
+                free += int(linha.split(":")[1].strip().rstrip("."))
+        return {"MemAvailable": free * size / 2**30}
+    return {}
 
 
 def commit_free_gb() -> float:
