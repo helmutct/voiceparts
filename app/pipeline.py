@@ -87,7 +87,6 @@ def provenance() -> dict:
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "app", "video/src"], cwd=config.ROOT, capture_output=True, text=True).stdout.strip())
     pkgs = {p: md.version(p) for p in ("numpy", "librosa", "rapidfuzz")}
     return {"commit": git + ("+alterado" if dirty else ""), "pacotes": pkgs,
-            "modelos": {"separacao": config.SEPARATION_MODEL, "alinhamento": config.ALIGN_MODEL, "juiz": config.WHISPER_MODEL},
             "banco_lrclib": config.LRCLIB_DB.name}
 
 

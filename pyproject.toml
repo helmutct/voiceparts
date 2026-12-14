@@ -1,12 +1,13 @@
 [project]
-name = "voiceparts-on-stage"
+name = "voiceparts"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
-    "audio-separator[gpu]>=0.48.0",
     "audioread>=3.1.0",
-    "hf-xet>=1.8.0",
     "korean-romanizer>=0.28.0",
+    "librosa>=0.11",
+    "numpy>=2.0",
+    "soundfile>=0.13",
     "opencv-python-headless>=4.10,<5",
     "pillow>=13.0.0",
     "pystray>=0.19.5",
@@ -14,34 +15,11 @@ dependencies = [
     "rapidfuzz>=3.14.6",
     "requests>=2.34.2",
     "segno>=1.6.6",
-    "torch>=2.14.1",
-    "torchvision>=0.29.1",
-    "transformers>=5.22.1",
-    "yt-dlp[default]>=2026.10.26",
 ]
-
-[tool.uv.sources]
-torch = { index = "pytorch-cu130" }
-torchvision = { index = "pytorch-cu130" }
-
-[[tool.uv.index]]
-name = "pytorch-cu130"
-url = "https://download.pytorch.org/whl/cu130"
-explicit = true
 
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
-]
-
-[tool.uv]
-# o cache do uv fica no D:, porque o C: quase não tem espaço (1.53)
-cache-dir = "data/uv-cache"
-# o diffq (só dos modelos Demucs) não tem wheel para Python 3.14 e não compila; os Roformer não usam
-override-dependencies = [
-    "diffq-fixed; sys_platform == 'never'",
-    # o audio-separator trava beartype<0.19, que não entende as anotações do Python 3.14
-    "beartype>=0.23.1",
 ]
 
 [tool.pytest.ini_options]
