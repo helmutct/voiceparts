@@ -78,7 +78,7 @@ tests exercise the same code paths.
 | path | what it is |
 |---|---|
 | `app/` | the engine: sync, attribution, duet split, consensus, render driver (~7,000 lines) |
-| `cloud/` | Cloudflare Worker — requests, library, R2 storage, D1 (16 migrations), push |
+| `cloud/` | Cloudflare Worker — requests, library, R2 storage, D1 (18 migrations), push |
 | `video/` | the Remotion player that draws the lyric |
 | `tests/` | 420 tests (~4,000 lines) |
 | `scripts/` | fixture generation |
