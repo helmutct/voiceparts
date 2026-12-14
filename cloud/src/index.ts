@@ -10,7 +10,7 @@ interface Env {
   // 2.18: a chave VAPID do aviso "ficou pronta" (segredos do Worker; sem elas, o app só não avisa)
   VAPID_PUBLIC?: string;
   VAPID_PRIVATE_JWK?: string;
-  // 20/11/2026: onde as músicas são preparadas ("nuvem" ou "pc", do .env do papai) e o endereço que acorda a nuvem (Modal)
+  // 20/11/2026: onde as músicas são preparadas ("nuvem" ou "pc", do .env do dono) e o endereço que acorda a fila remota
   PREPARO?: string;
   MODAL_URL?: string;
   // a chave do AcoustID, que o baixador usa para conferir a gravação pelo som
@@ -1118,17 +1118,17 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     } while (cursor);
     return Response.json({ usado, arquivos, limite: LIMITE_R2 });
   }
-  // o Teste do papai (página /papai): o resultado de cada passo, por aparelho (computador, iPhone, Android); e o que já foi marcado
-  if (path === "/api/teste-papai" && request.method === "POST") {
+  // o auto-teste (página /owner): o resultado de cada passo, por aparelho (computador, iPhone, Android); e o que já foi marcado
+  if (path === "/api/self-test" && request.method === "POST") {
     const b = await body(request);
     const aparelho = text(b?.aparelho, 20), passo = text(b?.passo, 40), resultado = text(b?.resultado, 10);
     if (!aparelho || !passo || !resultado || !["ok", "nao"].includes(resultado)) return bad("resultado incompleto");
-    await env.DB.prepare("insert into teste_papai (aparelho, passo, resultado, nota, criado) values (?, ?, ?, ?, ?)")
+    await env.DB.prepare("insert into self_test (aparelho, passo, resultado, nota, criado) values (?, ?, ?, ?, ?)")
       .bind(aparelho, passo, resultado, text(b!.nota, 1000), now()).run();
     return Response.json({ ok: true });
   }
-  if (path === "/api/teste-papai" && request.method === "GET") {
-    const { results } = await env.DB.prepare("select aparelho, passo, resultado, nota, criado from teste_papai order by id").all();
+  if (path === "/api/self-test" && request.method === "GET") {
+    const { results } = await env.DB.prepare("select aparelho, passo, resultado, nota, criado from self_test order by id").all();
     return Response.json({ resultados: results });
   }
   // 2.24: o que ela fez no celular (as telas mandam; os ajustes a própria nuvem registra)
@@ -1140,7 +1140,7 @@ async function appApi(request: Request, env: Env, path: string): Promise<Respons
     return Response.json({ ok: true });
   }
   // diagnóstico de uma tela que se comporta diferente no aparelho de verdade e no Chrome sem janela (10/11/2026: a barra
-  // do player que não sumia no Chrome do papai): a tela manda o que viu; fica no R2, longe dos eventos dela (2.24)
+  // do player que não sumia no Chrome do dono): a tela manda o que viu; fica no R2, longe dos eventos de quem usa
   const diag = path.match(/^\/api\/diag\/([a-z0-9-]{1,40})$/);
   if (diag && request.method === "POST") {
     const corpo = await request.text();
@@ -1257,7 +1257,7 @@ export default {
     // start_url, que leva a chave e grava o cookie dele. Por isso o manifest só sai para quem já tem o cookie
     if (url.pathname === "/manifest.webmanifest") {
       return new Response(JSON.stringify({
-        id: "/", name: "VOICEPARTS ON STAGE", short_name: "Voiceparts On Stage", lang: "pt-BR",
+        id: "/", name: "voiceparts", short_name: "voiceparts", lang: "pt-BR",
         description: "O karaokê da Voiceparts, de K-pop e outras músicas: a letra no tempo certo (romanizada nas em coreano), You & Me (a música do grupo vira um dueto) e gravar a sua voz.",
         start_url: `/?k=${encodeURIComponent(env.APP_ACCESS_KEY)}`, scope: "/", display: "standalone",
         background_color: "#100b1f", theme_color: "#100b1f",

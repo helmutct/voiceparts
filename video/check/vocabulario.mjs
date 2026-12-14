@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PUB = join(import.meta.dirname, "..", "..", "cloud", "public");
-// as telas dela (as do papai e as de teste ficam de fora), o aviso do celular e as peças comuns
+// as telas dela (as do dono e as de teste ficam de fora), o aviso do celular e as peças comuns
 const ARQS = ["index.html", "video.html", "dueto.html", "ajustar.html", "ajustes.html", "grupo.html", "gravar.html", "fotos.html", "fotos-demo.js", "sw.js", "ui.js", "salvar.js"];
 // [proibido, o nome certo]
 const PROIBIDOS = [

@@ -35,7 +35,7 @@ await page.evaluate(() => { try { localStorage.removeItem("vistas"); } catch {} 
 await page.goto(BASE, { waitUntil: "networkidle0" });
 // (os totais medidos em 09/11/2026: música nova ~18 min; 40% feito → ~11)
 const esperado = { 1: "Já vai começar ✨", 2: "Ficando pronta… ~11 min", 3: "Ficando pronta… ~18 min", 4: "Ficando pronta… ~18 min",
-  5: "Essa ainda não deu certo 😢", 6: "Essa está difícil 😢 — já avisei o papai" };
+  5: "Essa ainda não deu certo 😢", 6: "Essa está difícil 😢 — já avisei o dono" };
 for (const [id, txt] of Object.entries(esperado)) check((await linha(id)) === txt, `PC ligado, pedido ${id}: "${await linha(id)}"`);
 check(await page.$('[data-pedido="2"] .bar') !== null, "preparando: com a barrinha");
 await page.tap('[data-pedido="2"]');

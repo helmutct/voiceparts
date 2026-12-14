@@ -1,5 +1,5 @@
 // Conferência dos botões do player que se explicam (12/11/2026), no app no ar, num Chrome sem janela, no celular e no
-// computador. O papai achou os botões "pobres": não dava para entender o que cada um faz. Confere:
+// computador. O dono achou os botões "pobres": não dava para entender o que cada um faz. Confere:
 // 1. na primeira vez, um tour curto aponta cada botão e diz o que ele faz; não trava a tela (o play funciona com ele
 //    aberto) e não volta depois de visto; dá para rever em "⋯ Mais" → "Como funciona";
 // 2. cada botão diz o que faz (ícone com texto) e responde ao toque com uma frase do que mudou;

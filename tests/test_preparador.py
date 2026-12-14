@@ -381,10 +381,10 @@ def test_gravacao_vira_cover_na_nuvem_ou_volta_com_o_motivo(monkeypatch, tmp_pat
                       ("/api/pc/gravacoes/8/montada", {"erro": "a música não está pronta neste computador"})]
 
 
-def test_erro_de_verdade_avisa_o_papai(monkeypatch):
-    """o app diz "já avisei o papai": uma música que dá erro chama o aviso da bandeja"""
+def test_erro_de_verdade_avisa_o_dono(monkeypatch):
+    """o app diz "já avisei o dono": uma música que dá erro chama o aviso da bandeja"""
     avisos, posts = [], []
-    monkeypatch.setattr(preparador, "AVISO_PAPAI", avisos.append)
+    monkeypatch.setattr(preparador, "AVISO_DONO", avisos.append)
     monkeypatch.setattr(preparador, "_post_until_sent", lambda path, body: posts.append(body))
     monkeypatch.setattr(preparador, "_stage", lambda *a: None)
     monkeypatch.setattr(preparador, "_awake", lambda on: None)

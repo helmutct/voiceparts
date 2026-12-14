@@ -100,7 +100,7 @@ def test_ganho_zero_dentro_e_fade_por_fora():
 def test_musicas_de_verdade(slug, a, b):
     f = REAL / slug / "song.json"
     if not f.exists():
-        pytest.skip("só no computador do papai")
+        pytest.skip("só no computador do dono")
     song = json.loads(f.read_text(encoding="utf-8"))
     ls = dueto.lados(song, a, b)
     seg = dueto.segundos(song)

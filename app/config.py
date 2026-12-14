@@ -27,7 +27,7 @@ def cpus() -> int:
     return int(os.environ.get("VP_CPUS") or os.cpu_count() or 4)
 
 
-USER_AGENT = "voiceparts-on-stage/0.1 (https://github.com/helmutct/voiceparts-on-stage)"
+USER_AGENT = "voiceparts/0.1 (https://github.com/helmutct/voiceparts)"
 
 # ⚠️ BOUNDARY (voiceparts): the separation/alignment/transcription models are
 # not part of this project; their outputs are inputs. See app/audit.py.

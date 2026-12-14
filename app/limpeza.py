@@ -1,4 +1,4 @@
-"""A limpeza semanal (8.1), autorizada pelo papai em 08/11/2026.
+"""A limpeza semanal (8.1), autorizada pelo dono em 08/11/2026.
 
 No PC: o `audio.wav` (o maior arquivo de cada música, ~30–50 MB) das músicas não tocadas há 60 dias sai; o original
 (`audio.m4a`) fica, e o pipeline refaz o WAV dele quando a música for refeita (`separate.separate`). Nada mais é

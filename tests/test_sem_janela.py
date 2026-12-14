@@ -1,5 +1,5 @@
 """20/11/2026: a bandeja roda com pythonw (sem console). Baixando para a nuvem, cada yt-dlp e fpcalc chamado dali abria
-uma janela preta na tela do papai. Os programas de console chamados no caminho do download vão sem janela."""
+uma janela preta na tela do dono. Os programas de console chamados no caminho do download vão sem janela."""
 import subprocess
 import sys
 

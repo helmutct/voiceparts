@@ -103,6 +103,10 @@ carries nobody's deployment.
   piece of work, and the reason several paths in `app/sync.py` are inert.
 - `app/render.py` drives Remotion through chunked parallel renders; running that
   end to end needs ffmpeg and the Node toolchain.
+- Code comments and internal identifiers are in Portuguese, inherited from the
+  private application this was split from — as are the `(N.NN)` markers, which
+  referenced a design document that is not part of this repository.
+  Internationalising the codebase is a planned milestone.
 
 ## License
 

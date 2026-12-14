@@ -124,7 +124,7 @@ def rodar(base: str, chave: str) -> None:
                 time.sleep(ESPERA_S)
         except requests.HTTPError as e:
             if e.response is not None and e.response.status_code == 404 and "/pedidos" in (e.request.url if e.request else ""):
-                raise SystemExit("esta chave não vale mais (o computador foi desligado na /papai): pegue um comando novo lá")
+                raise SystemExit("esta chave não vale mais (o computador foi desligado na /owner): pegue um comando novo lá")
             print(f"a nuvem recusou ({e}); tento de novo em {ESPERA_S} s", flush=True)
             time.sleep(ESPERA_S)
         except requests.RequestException as e:

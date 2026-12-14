@@ -1,6 +1,6 @@
 // Conferência do player (2.7): no Chrome sem janela, em tamanho de iPhone e de Android, o vídeo de uma música da
 // biblioteca toca pelo play enorme, os botões somem em 3 s e voltam com um toque, pula para qualquer ponto, chega ao
-// fim com "Daebak! 🎉" (música em coreano) ou "Arrasou! 🎉" (as outras), e "Cantar de novo" volta ao começo. O som de verdade fica no Teste do papai (2.27).
+// fim com "Daebak! 🎉" (música em coreano) ou "Arrasou! 🎉" (as outras), e "Cantar de novo" volta ao começo. O som de verdade fica no Teste do dono (2.27).
 // Uso: node check/player.mjs <url> <slug>
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";

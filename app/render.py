@@ -77,7 +77,7 @@ def _em_pedacos(out: Path, props: dict) -> None:
     outros_audios = {f"{a}.m4a" for a in ("instrumental", "original", "guia")} - {f"{props['audio']}.m4a"}
     arquivos = {f.name: f.read_bytes() for f in pub.iterdir() if f.is_file() and f.name not in outros_audios
                 and f.suffix in (".json", ".jpg", ".png", ".m4a") and f.name != "fonte.json"}
-    fazer = modal.Function.from_name("voiceparts-on-stage", "render_pedaco")
+    fazer = modal.Function.from_name("voiceparts", "render_pedaco")
     faixas = pedacos(total)
     with tempfile.TemporaryDirectory(dir=config.TMP) as d:
         partes = []

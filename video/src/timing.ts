@@ -28,7 +28,7 @@ export type Line = {
 // o destaque vem um pouco antes da voz: o olho lê antes de cantar
 export const LEAD = 0.18;
 // depois de uma pausa (e na primeira frase), a frase já está na tela há tempo de ser lida, e a cor vira o sinal de
-// começar: vem junto com a voz (12/11/2026, o papai: "a frase é colorida antes de a pessoa cantar, quando tem espaço
+// começar: vem junto com a voz (12/11/2026, o dono: "a frase é colorida antes de a pessoa cantar, quando tem espaço
 // antes"; medido em 630 frases depois de pausa de 107 músicas, a voz começa em média 0,05 s antes do início marcado, e
 // com o LEAD inteiro a cor chegava 0,13 s antes dela)
 export const LEAD_PAUSA = 0.05;

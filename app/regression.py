@@ -13,7 +13,7 @@ import numpy as np
 
 from . import config, pipeline
 
-# as músicas do placar (topo do PLANO.md)
+# as músicas do placar: o conjunto de regressão que cada mudança precisa manter
 PLACAR = ["aespa Supernova", "LE SSERAFIM UNFORGIVEN", "Stray Kids MANIAC", "NewJeans Super Shy", "STAYC ASAP"]
 REF = config.DATA / "regressao"
 RANK = {"pronta": 0, "quase pronta": 1, "não dá": 2}

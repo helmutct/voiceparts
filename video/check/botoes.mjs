@@ -37,7 +37,7 @@ const nova = async () => {
 
 // 1. os "não dá"
 const FRASES = { sem_oficial: "Não achei a gravação oficial dessa 😢", sem_letra: "Não achei a letra dessa 😢", japones: "Ainda não sei cantar em japonês 😢",
-  letra_errada: "A letra que achei não bate com a música 😢", defeito: "Essa está difícil 😢 — já avisei o papai" };
+  letra_errada: "A letra que achei não bate com a música 😢", defeito: "Essa está difícil 😢 — já avisei o dono" };
 {
   const page = await nova();
   const tirados = [];

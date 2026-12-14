@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#100b1f">
-  <title>Para o papai · VOICEPARTS ON STAGE</title>
+  <title>Owner · voiceparts</title>
   <link rel="icon" href="/icone-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Nunito:wght@700;800;900&family=Jua&display=swap">
   <link rel="stylesheet" href="/estilo.css">
   <style>
-    /* O que falta do papai, numa página só (revisão de 09/11/2026): no computador, o que nada substitui, como uso de
+    /* O que falta conferir, numa página só (revisão de 09/11/2026): no computador, o que nada substitui, como uso de
        verdade; no celular, uma vez só, no fim do app, e só se ela for usar no celular. O resto já foi provado sozinho
        (Chrome sem janela, medidas, a bandeja de verdade); ele não precisa julgar vozes nem detalhes de áudio */
     .passo { gap: 10px; }
@@ -30,11 +30,11 @@
 </head>
 <body>
   <main class="app">
-    <div><div class="brand">Para o papai</div><h1>O que falta testar</h1></div>
+    <div><div class="brand">Owner</div><h1>O que falta testar</h1></div>
     <p class="muted">Quase tudo já foi testado sozinho. Aqui fica só o que precisa de alguém usando de verdade. Marque cada passo; se algo não deu certo, escreva em poucas palavras o que aconteceu: vira uma task.</p>
 
     <section class="card" id="problemas" hidden style="gap:8px;border-color:var(--danger)"><h3>⚠️ Músicas com problema</h3>
-      <p class="muted">O que não deu certo de vez (o app dela mostra "já avisei o papai"). O motivo técnico, para o Claude ou o /ama-erro.</p>
+      <p class="muted">O que não deu certo de vez (o app mostra "já avisei o dono"). O motivo técnico, para o Claude ou o /ama-erro.</p>
       <ul id="problemas-lista" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px"></ul></section>
 
     <h2>💻 No computador, agora <span class="progresso" id="prog-pc"></span></h2>
@@ -65,7 +65,7 @@
       </div>
     </section>
 
-    <!-- 8.1: quanto da nuvem grátis está em uso (saiu do Início dela em 12/11/2026: é coisa do papai) -->
+    <!-- 8.1: quanto da nuvem grátis está em uso (saiu do Início em 12/11/2026: é coisa do dono) -->
     <p id="espaco" class="muted" hidden></p>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -79,7 +79,7 @@
     const toast = (t) => { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($("toast").hidden = true), 2500); };
     // [id, título, como fazer, o que conferir]
     const PC = [
-      ["pc-abrir", "Abrir o app no computador", ["Perto do relógio, ache o ícone do VOICEPARTS ON STAGE. Se não aparecer, clique na setinha ^ ao lado dos ícones.", "Botão direito nele → \"Abrir o app\"."],
+      ["pc-abrir", "Abrir o app no computador", ["Perto do relógio, ache o ícone do voiceparts. Se não aparecer, clique na setinha ^ ao lado dos ícones.", "Botão direito nele → \"Abrir o app\"."],
         "Abre no navegador \"Oi, Voiceparts! O que vamos cantar?\", com as músicas dela."],
       ["pc-pedir", "Pedir uma música nova", ["Em \"Buscar música ou colar link\", procure uma música de grupo que ainda não está na lista e toque em \"Pedir essa música\".", "Na tela Montar o vídeo, escolha Karaokê ou Karaokê + You & Me, veja as fotos e toque em \"Pronto ✨\" (a música já começa a ser preparada enquanto você escolhe).", "Se o app perguntar sobre avisar quando ficar pronta, tanto faz: o aviso é para o celular (no computador, o Windows pode bloquear os avisos do Chrome).", "Espere: uma música nova leva uns 4 minutos na nuvem (15 a 20 no computador), e o You & Me sai logo depois."],
         "A música aparece em \"Preparando\" com o tempo que falta, e depois no começo da lista, pronta para cantar."],
@@ -129,18 +129,18 @@
       const b = e.target.closest("[data-resultado]"); if (!b) return;
       const sec = b.closest("[data-passo]"), nota = sec.querySelector("textarea").value.trim();
       const reg = { aparelho: sec.dataset.ap, passo: sec.dataset.passo, resultado: b.dataset.resultado, nota };
-      const r = await fetch("/api/teste-papai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(reg) }).catch(() => null);
+      const r = await fetch("/api/self-test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(reg) }).catch(() => null);
       if (!r?.ok) return toast("Não consegui guardar agora 😢");
       feitos.push(reg); desenhar(); toast("Guardado ✅");
     });
     // as músicas que não deram de vez, com o motivo
     fetch("/api/musicas", { cache: "no-store" }).then((r) => r.json()).then((d) => {
-      // (13/11/2026: também os "não dá" por defeito, que dizem a ela "já avisei o papai")
+      // (13/11/2026: também os "não dá" por defeito, que dizem "já avisei o dono")
       const ruins = (d.pedidos || []).filter((p) => p.estado === "erro" || (p.estado === "não dá" && p.codigo === "defeito"));
       $("problemas").hidden = !ruins.length;
       $("problemas-lista").innerHTML = ruins.map((p) => `<li><b>${esc(p.artista)} — ${esc(p.titulo)}</b><br><span class="muted">${esc((p.motivo || "sem motivo").slice(0, 300))}</span></li>`).join("");
     }).catch(() => {});
-    fetch("/api/teste-papai", { cache: "no-store" }).then((r) => r.json()).then((d) => { feitos = d.resultados || []; desenhar(); }).catch(desenhar);
+    fetch("/api/self-test", { cache: "no-store" }).then((r) => r.json()).then((d) => { feitos = d.resultados || []; desenhar(); }).catch(desenhar);
     // 20/11/2026: os computadores que baixam as músicas novas
     const BASE = location.origin;
     async function baixadores() {

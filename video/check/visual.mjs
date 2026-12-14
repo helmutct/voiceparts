@@ -2,7 +2,7 @@
 // frases e confere área segura, no máximo 3 linhas e caracteres que existem nas fontes.
 // 19/11/2026 (o vídeo branco): a letra fica no espaço dela (y de 720 a 1450, x de 70 a 1010), na ordem Hangul > como
 // cantar > inglês, sem uma linha por cima da outra; o Hangul e o inglês do mesmo tamanho, menores que a linha do meio;
-// e nenhum quadro (do começo, das frases e do fim) mostra "VOICEPARTS ON STAGE".
+// e nenhum quadro (do começo, das frases e do fim) mostra "voiceparts".
 // Com --video <mp4> (uma música), confere também quadros do vídeo pronto contra a
 // página: o que ela vê tem que ser o que foi conferido (1.34).
 // Com --tema <id> (5.2), confere no tema em que o vídeo vai sair (as fontes mudam a largura das frases).
@@ -65,12 +65,12 @@ for (const file of args) {
     if (m.hangul && m.en && Math.abs(m.hangul.fontSize - m.en.fontSize) > 0.5) problems.push(`frase ${i}: Hangul (${m.hangul.fontSize}px) e inglês (${m.en.fontSize}px) de tamanhos diferentes`);
     if (l.en && !m.en) problems.push(`frase ${i}: a tradução não aparece`);
   }
-  // a marca: nenhum quadro mostra "VOICEPARTS ON STAGE" (o começo, umas frases e o fim)
+  // a marca: nenhum quadro mostra "voiceparts" (o começo, umas frases e o fim)
   const ultimo = song.lines.at(-1);
   for (const f of [15, Math.round((song.lines[0]?.start ?? 1) * 15), Math.round(((ultimo?.sungEnd ?? ultimo?.end ?? 0) + off + 3) * FPS), Math.round(song.duration * FPS) - 2]) {
     await page.evaluate((x) => window.__measure(x), f);
     const txt = await page.evaluate(() => document.body.innerText);
-    if (/voiceparts\s*on\s*stage/i.test(txt)) problems.push(`quadro ${f}: aparece "VOICEPARTS ON STAGE"`);
+    if (/voiceparts\s*on\s*stage/i.test(txt)) problems.push(`quadro ${f}: aparece "voiceparts"`);
   }
   const text = song.lines.map((l) => l.text).join(" "), rom = song.lines.map((l) => l.rom + " " + (l.en ?? "")).join(" ");
   const missing = [...(await page.evaluate((t) => window.__glyphs(t, window.__temaFontes.hangul), text)), ...(await page.evaluate((t) => window.__glyphs(t, window.__temaFontes.rom), rom))];

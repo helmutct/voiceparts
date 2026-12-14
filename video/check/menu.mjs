@@ -50,7 +50,7 @@ check(topo > 300, `computador: o meio da tela fica fora da região da barra (a b
 await page.mouse.move(caixa.x, caixa.y); await wait(4500);
 check(!(await escondido(page)), "computador: com o mouse parado em cima da barra, ela fica (4,5 s)");
 // o mouse sai e continua mexendo fora da barra, como a mão de verdade (10/11/2026: o mouse do robô mexia uma vez e
-// parava, e a barra que só sumia com o mouse parado passava aqui e nunca sumia no Chrome do papai): fecha logo
+// parava, e a barra que só sumia com o mouse parado passava aqui e nunca sumia no Chrome do dono): fecha logo
 await page.mouse.move(683, 200);
 for (let k = 0; k < 5; k++) { await wait(200); await page.mouse.move(600 + k * 40, 200 + (k % 2) * 30); }
 check(await escondido(page), "computador: o mouse sai da barra e continua mexendo fora dela, e ela fecha em 1 s");

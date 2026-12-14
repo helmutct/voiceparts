@@ -1,5 +1,5 @@
 """O preparador sem janela (2.13): um ícone perto do relógio, com Abrir o app, o QR code do link secreto, Atualizar o
-app (8.2, só para o papai) e Sair.
+app (8.2, só para o dono) e Sair.
 Roda com `pythonw` (sem janela preta); o registro vai para data/logs/preparador.log.
 
 uso: uv run pythonw -m app.bandeja
@@ -13,7 +13,7 @@ import webbrowser
 
 from . import atualizar, config, preparador
 
-TASK = "VOICEPARTS ON STAGE"
+TASK = "voiceparts"
 LOG = config.DATA / "logs" / "preparador.log"
 # fora do Git (data/tmp está no .gitignore): o QR leva a chave de acesso
 QR = config.DATA / "tmp" / "qr-link-secreto.png"
@@ -53,7 +53,7 @@ def main():
     # um preparador só: o atalho aberto com a tarefa do login já rodando não abre outro
     import ctypes
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    _mutex = k32.CreateMutexW(None, False, "Local\\voiceparts-on-stage-preparador")
+    _mutex = k32.CreateMutexW(None, False, "Local\\voiceparts-preparador")
     if ctypes.get_last_error() == 183:   # ERROR_ALREADY_EXISTS
         return
     LOG.parent.mkdir(parents=True, exist_ok=True)
@@ -75,10 +75,10 @@ def main():
                 r = atualizar.update()
             except Exception as e:
                 print(f"atualizar o app: não deu ({e}); veja {atualizar.LOG}", flush=True)
-                icon.notify(f"Não deu para atualizar: veja {atualizar.LOG.name}", "VOICEPARTS ON STAGE")
+                icon.notify(f"Não deu para atualizar: veja {atualizar.LOG.name}", "voiceparts")
                 return
             if not r["novos"]:
-                icon.notify("O app já está na versão mais nova", "VOICEPARTS ON STAGE")
+                icon.notify("O app já está na versão mais nova", "voiceparts")
                 return
             print(f"atualizado: {r['novos']} mudança(s); recomeçando", flush=True)
             subprocess.Popen(["powershell", "-NoProfile", "-Command", f"Start-Sleep 5; Start-ScheduledTask -TaskName '{TASK}'"],
@@ -92,11 +92,11 @@ def main():
                         pystray.MenuItem("Sair", quit_))
     def ready(icon):
         icon.visible = True
-        # o "já avisei o papai" do app passa a ser verdade: uma música que não deu aparece aqui
-        preparador.AVISO_PAPAI = lambda texto: icon.notify(texto, "VOICEPARTS ON STAGE")
+        # o "já avisei o dono" do app passa a ser verdade: uma música que não deu aparece aqui
+        preparador.AVISO_DONO = lambda texto: icon.notify(texto, "voiceparts")
         print(f"ícone perto do relógio (processo {os.getpid()}, {os.path.basename(sys.executable)})", flush=True)
 
-    pystray.Icon("voiceparts-on-stage", _image(), "VOICEPARTS ON STAGE", menu).run(setup=ready)
+    pystray.Icon("voiceparts", _image(), "voiceparts", menu).run(setup=ready)
 
 
 if __name__ == "__main__":

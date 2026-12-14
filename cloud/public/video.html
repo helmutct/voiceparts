@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#100b1f">
-  <title>VOICEPARTS ON STAGE</title>
+  <title>voiceparts</title>
   <link rel="icon" href="/icone-192.png">
   <!-- 2.15: o app na tela inicial; o manifest é pedido com o cookie (sem ele, o Worker não entrega) -->
   <link rel="apple-touch-icon" href="/icone-180.png">
@@ -216,7 +216,7 @@
       $("fimtexto").textContent = `Chegou no fim de ${s.title}! 🎤`;
       // 18/11/2026: "Daebak!" só em música com letra em coreano; nas outras, em português
       if (s.lines?.some((l) => l.hasHangul)) { $("fim-titulo").textContent = "Daebak! 🎉"; $("fim-coreano").hidden = false; }
-      document.title = `${s.title} · VOICEPARTS ON STAGE`;
+      document.title = `${s.title} · voiceparts`;
     }).catch(() => {});
 
     const PLAY = `<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
@@ -227,7 +227,7 @@
     // o mouse em cima da barra de botões (conferido a cada movimento, não só na entrada e na saída: o mouse que sai da
     // janela por cima da barra nem sempre avisa, e a barra ficava aberta para sempre, 10/11/2026)
     let mouseNaBarra = false;
-    // diagnóstico (10/11/2026: no Chrome do papai a barra não sumia, e no Chrome sem janela sumia): os últimos 40 passos
+    // diagnóstico (10/11/2026: no Chrome do dono a barra não sumia, e no Chrome sem janela sumia): os últimos 40 passos
     // da barra (movimentos do mouse, quem reabriu o prazo e por quê); se ela fica 10 s aberta com a música tocando, a
     // tela manda isso uma vez para a nuvem (/api/diag/menu)
     const passos = [];
@@ -245,7 +245,7 @@
     // tempo e a linha de progresso mudam o tempo todo), e cada um reabria o prazo: a barra nunca sumia (10/11/2026).
     // Com a tela em 125% a posição tem fração e o movimento falso pode vir arredondado (600,8 → 601): conta só o que
     // andou 3 px ou mais desde o último movimento contado
-    // 10/11/2026, do jeito que o papai pediu: um menu de passar o mouse. Entrou na região dos botões (a barra de baixo ou
+    // 10/11/2026, do jeito que o dono pediu: um menu de passar o mouse. Entrou na região dos botões (a barra de baixo ou
     // a de cima), abre e fica; saiu, fecha logo. Mexer o mouse fora dela não segura nada (antes, qualquer movimento em
     // qualquer lugar reabria o prazo, e a mão de verdade nunca deixa o mouse parado: a barra nunca sumia). Só a entrada e
     // a saída contam, então os "movimentos" falsos do Chrome com o mouse parado também não fazem nada

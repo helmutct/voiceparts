@@ -3,7 +3,7 @@
 // de prova que deixe uma música pronta (o mesmo caminho do preparador) e confere: a mensagem chegou ao Chrome (o
 // registro do gcm-internals), e o service worker, com a página fechada, perguntou à nuvem qual música ficou pronta
 // (o registro do Worker) sem erro. O Chrome sem janela não guarda avisos na tela (nem um mostrado direto aparece em
-// getNotifications), então ver o aviso é o Teste do papai (2.27).
+// getNotifications), então ver o aviso é o Teste do dono (2.27).
 // Uso: node check/aviso.mjs <url> <perfil temporário> <comando que deixa uma música pronta>
 import { execSync, spawn } from "node:child_process";
 import puppeteer from "puppeteer-core";

@@ -20,7 +20,7 @@ let r = await fetch(`${BASE}/manifest.webmanifest`);
 check(r.status === 404, `sem o cookie, o manifest não sai (${r.status})`);
 r = await fetch(`${BASE}/manifest.webmanifest`, { headers: { Cookie: COOKIE } });
 const m = r.ok ? await r.json() : {};
-check(r.ok && m.display === "standalone" && m.name === "VOICEPARTS ON STAGE", `com o cookie: ${m.name} (${m.display})`);
+check(r.ok && m.display === "standalone" && m.name === "voiceparts", `com o cookie: ${m.name} (${m.display})`);
 check(new URL(m.start_url, BASE).searchParams.get("k") === process.env.APP_ACCESS_KEY, "o start_url leva o acesso");
 for (const i of m.icons || []) {
   const ic = await fetch(new URL(i.src, BASE));
@@ -37,7 +37,7 @@ const browser = await puppeteer.launch({ executablePath: chrome(), args: ["--no-
   const cdp = await page.createCDPSession();
   const app = await cdp.send("Page.getAppManifest");
   const lido = app.data ? JSON.parse(app.data) : {};
-  check(!app.errors.length && lido.name === "VOICEPARTS ON STAGE", `o Chrome leu o manifest da página (${app.errors.map((e) => e.message).join("; ") || "sem erros"})`);
+  check(!app.errors.length && lido.name === "voiceparts", `o Chrome leu o manifest da página (${app.errors.map((e) => e.message).join("; ") || "sem erros"})`);
   await page.close();
 }
 // 3. o app da tela inicial: um navegador sem cookie nenhum abre o start_url

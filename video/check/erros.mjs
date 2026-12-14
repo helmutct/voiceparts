@@ -56,7 +56,7 @@ const seen = (page) => page.evaluate(() => document.body.innerText);
   });
   await page.goto(BASE, { waitUntil: "networkidle0" });
   const text = await seen(page);
-  check(text.includes("Essa está difícil 😢 — já avisei o papai"), "falha no preparo: frase amigável");
+  check(text.includes("Essa está difícil 😢 — já avisei o dono"), "falha no preparo: frase amigável");
   check((text.match(/Fica pronta quando o computador ligar 💻/g) || []).length === 2, "PC desligado: preparando e tentar depois viram 'Fica pronta quando o computador ligar'");
   check(!TECH.test(text), "falha no preparo: nenhum termo técnico");
   await page.close();

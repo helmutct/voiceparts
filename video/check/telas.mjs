@@ -1,5 +1,5 @@
 // Conferência das telas do app (2.3): cada página, no Chrome sem janela, em tamanho de iPhone, de Android e de computador
-// (o computador entrou em 09/11/2026: é onde o papai testa e onde se canta melhor).
+// (o computador entrou em 09/11/2026: é onde o dono testa e onde se canta melhor).
 // Reprova: erro na página; rolagem para o lado; texto de leitura ou de botão menor que 16 px (o mínimo que se lê sem
 // zoom, e abaixo dele o iPhone dá zoom nos campos); qualquer texto menor que 12 px; área de toque menor que 44 px
 // (o mínimo da Apple). Com o cookie do link secreto (APP_ACCESS_KEY no ambiente), abre as páginas protegidas.

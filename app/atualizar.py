@@ -1,4 +1,4 @@
-"""Atualizar o app (8.2), pelo item do menu da bandeja, só para o papai: traz do GitHub o que mudou, instala, compila a
+"""Atualizar o app (8.2), pelo item do menu da bandeja, só para o dono: traz do GitHub o que mudou, instala, compila a
 prévia, publica a nuvem quando ela mudou, e recomeça o preparador. Cada passo vai para data/logs/atualizar.log.
 
 uso: uv run python -m app.atualizar   (o mesmo que o item da bandeja, sem recomeçar o preparador)
@@ -54,7 +54,7 @@ def update(publish: bool = True) -> dict:
         _run("compilar as conferências", "npm run build:check", cwd=config.VIDEO)
     published = False
     if publish and (changed(old, new, "cloud") or changed(old, new, "video")):
-        _run("migrações da nuvem", "npx wrangler d1 migrations apply voiceparts-on-stage --remote", cwd=config.ROOT / "cloud", input="y\n")
+        _run("migrações da nuvem", "npx wrangler d1 migrations apply voiceparts --remote", cwd=config.ROOT / "cloud", input="y\n")
         _run("publicar a nuvem", "npx wrangler deploy", cwd=config.ROOT / "cloud")
         published = True
     _log(f"FIM {len(commits)} mudança(s) {old[:7]}→{new[:7]}" + (", nuvem publicada" if published else ""))

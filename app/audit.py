@@ -8,7 +8,8 @@ which words are distinctive enough to check, and matching a word against a
 transcript by time and fuzzy text.
 
 `heard` is a list of `(timestamp, word_key)` pairs. Callers obtain it from a
-fixture or from whatever produced the transcript; see `docs/` for the shape.
+fixture or from whatever produced the transcript — see `scripts/make_fixtures.py`
+for a worked example, and `tests/` for the cases it has to satisfy.
 """
 from rapidfuzz import fuzz
 

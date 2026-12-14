@@ -1,5 +1,5 @@
 // Peças de tela compartilhadas (12/11/2026): o tour de primeira vez e as folhas de baixo.
-// O papai achou os botões "pobres": não dava para entender o que cada um faz. O tour aponta cada botão e diz numa frase
+// O dono achou os botões "pobres": não dava para entender o que cada um faz. O tour aponta cada botão e diz numa frase
 // o que ele faz; não trava a tela (o resto continua tocável) e não volta depois de visto. Sem tooltip de passar o mouse:
 // no celular ele não existe.
 
@@ -189,7 +189,7 @@ export const NAO_DA = {
   sem_letra: ["Não achei a letra dessa 😢", "Ninguém publicou a letra dessa música ainda. Dá pra colar a letra de outro lugar, ou tentar outra versão."],
   japones: ["Ainda não sei cantar em japonês 😢", "Essa versão é cantada em japonês. Tenta procurar a versão em coreano!"],
   letra_errada: ["A letra que achei não bate com a música 😢", "A única letra que achei é de outra versão. Dá pra colar a letra certa, ou tentar outra versão."],
-  defeito: ["Essa está difícil 😢 — já avisei o papai", "Deu um problema do meu lado. Ela aparece na lista do papai, e ele vai olhar."],
+  defeito: ["Essa está difícil 😢 — já avisei o dono", "Deu um problema do meu lado. Ela aparece na lista do dono, que vai olhar."],
   outro: ["Essa ainda não deu certo 😢", "Dá pra procurar outra versão da música."],
 };
 // 2.6: o tempo que falta, pela fração da etapa e pelo total medido de cada tipo (09/11/2026, neste PC): música nova ~18 min,
@@ -198,18 +198,18 @@ const ehDueto = (p) => String(p.tipo || "").startsWith("dueto:");
 const total = (p) => minutosDe(ehDueto(p) ? "dueto" : ["ajuste", "refazer"].includes(p.tipo) ? "refazer" : "musica");
 const falta = (p) => `${ehDueto(p) ? "Ficando pronto" : "Ficando pronta"}… ~${Math.max(1, Math.round(total(p) * (1 - (p.progresso || 0))))} min`;
 // 18/11/2026: um You & Me que não deu certo não é uma música que não deu: não tem "outra versão" nem letra para colar
-export const NAO_DEU_DUETO = ["O vídeo do You & Me não saiu 😢", "Deu um problema no computador do papai; ele vai ver. Dá pra tentar de novo."];
+export const NAO_DEU_DUETO = ["O vídeo do You & Me não saiu 😢", "Deu um problema no computador do dono; ele vai ver. Dá pra tentar de novo."];
 export const ABERTOS = ["esperando", "preparando", "tentar depois", "baixar no pc", "escolher"];
 // 20/11/2026: uma música nova cujo vídeo ela ainda não mandou fazer ("🎬 Fazer o vídeo", na tela Montar o vídeo)
 export const semAprovar = (p) => ["musica", "colar", undefined, null].includes(p.tipo) && (() => { try { return !JSON.parse(p.fotos || "null")?.confirmado; } catch { return true; } })();
 // `antes`: quantos pedidos dela estão na frente deste (o computador faz um de cada vez, do mais antigo)
-// `computador` (20/11/2026, preparo na nuvem): se o computador do papai, que só baixa o áudio das novas, está ligado
+// `computador` (20/11/2026, preparo na nuvem): se o computador do dono, que só baixa o áudio das novas, está ligado
 export function linhaDoPedido(p, ligado, antes = 0, computador = ligado) {
   if (p.estado === "não dá") return (NAO_DA[p.codigo] || NAO_DA.outro)[0];
   if (p.estado === "erro") return NAO_DA.defeito[0];
   if (p.estado === "escolher") return "Falta você escolher como vai ser o vídeo ✨";
   if (semAprovar(p) && p.estado !== "baixar no pc") return "Preparando a música enquanto você escolhe ✨";
-  if (p.estado === "baixar no pc") return p.etapa ? "Baixando a música… ⏳" : computador ? "Já vai começar ✨" : "Começa quando o computador do papai ligar 💻";
+  if (p.estado === "baixar no pc") return p.etapa ? "Baixando a música… ⏳" : computador ? "Já vai começar ✨" : "Começa quando o computador do dono ligar 💻";
   if (p.estado === "esperando" && /^A nuvem não respondeu/.test(p.motivo || "")) return "A nuvem está demorando a responder: tento de novo sozinho ⏳";
   if (!ligado) return OFF;
   if (p.estado === "esperando" && !p.tentativas && antes) return `Esperando a vez: ${antes === 1 ? "tem 1 antes" : `tem ${antes} antes`} ✨`;

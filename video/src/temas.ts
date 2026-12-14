@@ -18,7 +18,7 @@ export type Tema = {
   hangul: string;                             // o Hangul (o que ela não tem vem da fonte da romanização)
   hangulPeso: string;
   texto: string;                              // a letra antes de ser cantada
-  cheio: string;                              // a letra cantada, o "VOICEPARTS ON STAGE" e a barra; no You & Me, o EU
+  cheio: string;                              // a letra cantada, o "voiceparts" e a barra; no You & Me, o EU
   par: string;                                // You & Me: a cor do VOCÊ
   brilho?: string;                            // brilho em volta da letra cantada
   base: string;                               // a cor por baixo de tudo (o palco)

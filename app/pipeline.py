@@ -1,4 +1,4 @@
-"""Uma música de ponta a ponta, com as verificações automáticas do topo do PLANO.md.
+"""Uma música de ponta a ponta, com as verificações automáticas (os `gate(...)` abaixo).
 
 uso: uv run python -m app.pipeline "aespa Supernova" [--video]
 """
@@ -33,7 +33,7 @@ CASE_RULES = {
     "letra_termina_antes_do_fim": True,  # Children of Bodom: nenhuma letra chega perto do fim
     "titulo_em_outra_lingua": False,  # o som não tem nome para comparar; a letra já precisa de prova
 }
-MOVED_S = 1.0  # um erro de 1 s já é muito (decisão do papai)
+MOVED_S = 1.0  # um erro de 1 s já é muito (decisão do dono)
 
 
 def case_rules(letter: dict, identity: str | None, moved: float, ended_early: bool, translated: bool) -> list[str]:
@@ -367,7 +367,7 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
     rep["presenca_voz"] = round(separation_check.presence(voice, lines), 3)
     probs = sync.time_problems(lines, duration)
     gate("Tempos", not probs, "; ".join(probs[:3]) or "em ordem e dentro do áudio")
-    # pronta = nenhuma frase duvidosa (decisão do papai, 1.44); com alguma, já dá para cantar em versão simples
+    # pronta = nenhuma frase duvidosa (decisão do dono, 1.44); com alguma, já dá para cantar em versão simples
     gate("Sincronia", m["frases_duvidosas"] == 0, f"{m['frases_duvidosas']}/{m['frases']} frases duvidosas ({m['pct_duvidosas']}%), sem duas provas entre pessoas, "
                                               f"alinhamento e Whisper; desvio geral da letra {m['versao_s']:+.2f}s", blocking=False)
     # a letra é desta gravação (1.40): no mesmo áudio e nos mesmos tempos, ela tem que vencer as letras

@@ -60,7 +60,7 @@ async function tourDaTela(nome, minimo = 2) {
 // 1. primeiro acesso: a apresentação do app
 await page.goto(BASE, { waitUntil: "networkidle2" });
 await tourDaTela("Início", 4);
-check((await texto("#pc")).includes("computador do papai"), `o Início diz o papel do computador: "${await texto("#pc")}"`);
+check((await texto("#pc")).includes("computador do dono"), `o Início diz o papel do computador: "${await texto("#pc")}"`);
 // o mapa do app: o "❓" do Início
 await page.tap("#inicio [data-ajuda]"); await wait(600);
 const mapa = await texto("#folha-mapa");

@@ -1,4 +1,4 @@
-// 20/11/2026: o baixador de qualquer computador. A chave nasce na /papai (aparece uma vez), só abre as rotas de baixar
+// 20/11/2026: o baixador de qualquer computador. A chave nasce na /owner (aparece uma vez), só abre as rotas de baixar
 // músicas novas, só aceita os três arquivos e só para um pedido que espera o áudio; desligada, não abre mais nada. O
 // programa (baixador.py) é público: não tem segredo. Uso: node --test test/*.test.mjs
 import assert from "node:assert/strict";
@@ -26,7 +26,7 @@ const novaChave = async (nome = "notebook") => (await (await app("/api/baixadore
 const pedido = async (estado = "baixar no pc") => (await env.DB.prepare("insert into pedidos (itunes_id, titulo, artista, estado, criado, atualizado) values (5, 'Música', 'Grupo', ?, ?, ?) returning id")
   .bind(estado, new Date().toISOString(), new Date().toISOString()).first()).id;
 
-test("a chave nasce na /papai, aparece uma vez e só fica guardada como hash", async () => {
+test("a chave nasce na /owner, aparece uma vez e só fica guardada como hash", async () => {
   const r = await novaChave();
   assert.match(r.chave, /^[0-9a-f]{48}$/);
   const guardada = await env.DB.prepare("select chave_hash from baixadores where id = ?").bind(r.id).first();
@@ -89,7 +89,7 @@ test("não achou a gravação oficial: o pedido vira \"não dá\" (sem a oficial
   assert.deepEqual({ ...p }, { estado: "não dá", codigo: "sem_oficial" });
 });
 
-test("desligado na /papai, a chave não abre mais nada", async () => {
+test("desligado na /owner, a chave não abre mais nada", async () => {
   const { id, chave } = await novaChave("velho");
   assert.equal((await dev(chave, "/api/baixador/pedidos")).status, 200);
   assert.equal((await app(`/api/baixadores/${id}`, { method: "DELETE" })).status, 200);
@@ -102,5 +102,5 @@ test("o programa do baixador é público (sem cookie), o resto do app não", asy
   const r = await mf.fetch("/baixador.py");
   assert.equal(r.status, 200);
   assert.match(await r.text(), /\/\/\/ script/);
-  assert.equal((await mf.fetch("/papai")).status, 404);
+  assert.equal((await mf.fetch("/owner")).status, 404);
 });

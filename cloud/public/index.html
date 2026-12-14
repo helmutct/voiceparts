@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#100b1f">
-  <title>VOICEPARTS ON STAGE</title>
+  <title>voiceparts</title>
   <link rel="icon" href="/icone-192.png">
   <!-- 2.15: o app na tela inicial; o manifest é pedido com o cookie (sem ele, o Worker não entrega) -->
   <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
@@ -75,14 +75,14 @@
 <body>
   <main class="app larga" id="inicio">
     <header class="cabeca">
-      <div><div class="marca-linha"><div class="brand">VOICEPARTS ON STAGE</div></div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
+      <div><div class="marca-linha"><div class="brand">voiceparts</div></div><h1>Oi, Voiceparts! 🎤<br>O que vamos cantar?</h1></div>
       <a class="search" href="#buscar" style="text-decoration:none"><span aria-hidden="true">🔍</span><span style="min-height:44px;display:flex;align-items:center">Buscar música ou colar link</span></a>
     </header>
     <a id="destaque" class="destaque" hidden></a>
     <!-- 12/11/2026: o que não deu certo fica separado, com o motivo e as saídas à vista (antes, um item apagadinho no
          meio do "Preparando", e o motivo só aparecia tocando nele) -->
     <section id="nao-deu" class="secao" hidden><h2>Não deu certo 😢</h2><div id="lista-nao-deu" class="nao-deu"></div></section>
-    <section id="preparando" class="secao" hidden><h2>Preparando</h2><p class="muted nota" id="preparando-nota">O computador do papai está preparando. Toca numa pra ver em que parte está.</p><div id="lista-pedidos" class="strip"></div></section>
+    <section id="preparando" class="secao" hidden><h2>Preparando</h2><p class="muted nota" id="preparando-nota">O computador do dono está preparando. Toca numa pra ver em que parte está.</p><div id="lista-pedidos" class="strip"></div></section>
     <section class="secao"><div class="secao-topo"><h2>Minhas músicas</h2></div><div id="grupos" class="chips" role="group" aria-label="Filtrar por grupo" hidden></div>
       <p id="legenda" class="muted nota" hidden></p><div id="musicas" class="grid"></div><p id="vazio" class="muted" hidden>Ainda não tem música aqui. Busca a primeira lá em cima: em alguns minutos ela fica pronta ✨</p></section>
     <!-- as gravações dela (antes, só apareciam dentro do Gravar) -->
@@ -100,11 +100,11 @@
        dois jeitos de cantar, gravar, pedir e consertar); o resto fica no ⋯ Mais do player -->
   <div class="scrim" id="folha-mapa" hidden><div class="sheet mapa" role="dialog" aria-label="O que dá pra fazer aqui">
     <div class="folha-topo"><h3>O que dá pra fazer aqui 🎤</h3><button class="fechar" type="button" aria-label="Fechar">✕</button></div>
-    <p class="muted">Eu sou o VOICEPARTS ON STAGE, o seu karaokê: K-pop e outras músicas. Você pede uma música, eu preparo (em alguns minutos), e você canta com a letra no tempo certo. Nas músicas em coreano, a letra vem também romanizada (o coreano escrito com as nossas letras).</p>
+    <p class="muted">Eu sou o voiceparts, o seu karaokê: K-pop e outras músicas. Você pede uma música, eu preparo (em alguns minutos), e você canta com a letra no tempo certo. Nas músicas em coreano, a letra vem também romanizada (o coreano escrito com as nossas letras).</p>
     <div class="recurso"><i aria-hidden="true">🎤</i><span><b>Karaokê</b><small>A música sem a voz, com a letra acendendo no tempo. Nas músicas de grupo, mostra quem canta cada parte. <em>Quando usar:</em> sempre que quiser cantar. <em>Onde:</em> toca na capa da música. 🎧 Voz guia: a voz original baixinho, pra quando você ainda não sabe a música.</small></span></div>
     <div class="recurso"><i aria-hidden="true">💞</i><span><b>You & Me</b><small>Nas músicas de grupo: a música vira um dueto. As suas partes aparecem como ME, as da sua dupla como YOU, e a letra mostra de quem é a vez. <em>Quando usar:</em> pra cantar com alguém, junto ou mandando a sua parte. <em>Onde:</em> no player, embaixo; os prontos aparecem na capa com 💞.</small></span></div>
     <div class="recurso"><i aria-hidden="true">🎙️</i><span><b>Gravar e mandar</b><small>Você grava a sua voz cantando, e eu monto um vídeo seu. No You & Me, a sua voz fica só nas suas partes (ME), e quem receber canta quando aparece YOU. <em>Quando usar:</em> pra ter um vídeo seu, ou chamar alguém pra cantar com você. <em>Onde:</em> no player, embaixo.</small></span></div>
-    <div class="recurso"><i aria-hidden="true">🔍</i><span><b>Pedir uma música</b><small>Você busca, escolhe a versão certa, e eu preparo no computador do papai. <em>Quando usar:</em> quando a música ainda não está nas suas. <em>Onde:</em> na busca, lá em cima.</small></span></div>
+    <div class="recurso"><i aria-hidden="true">🔍</i><span><b>Pedir uma música</b><small>Você busca, escolhe a versão certa, e eu preparo no computador do dono. <em>Quando usar:</em> quando a música ainda não está nas suas. <em>Onde:</em> na busca, lá em cima.</small></span></div>
     <div class="recurso"><i aria-hidden="true">🛠️</i><span><b>Algo errado?</b><small>A letra fora do tempo ou com palavras erradas: no player, em ⋯ Mais, tem 🚩 Fora do tempo (marca a parte) e os Ajustes da música. Lá também tem o 🐢 Treinar, pra cantar mais devagar ou repetir um pedaço.</small></span></div>
     <button class="btn soft" type="button" id="mapa-tour">▶ Ver o passo a passo desta tela</button>
   </div></div>
@@ -168,10 +168,10 @@
       }).join("");
       // 20/11/2026: com o preparo na nuvem, ela não depende do computador (só as músicas novas esperam ele baixar o áudio)
       document.getElementById("pc").textContent = preparo === "nuvem"
-        ? (pc.computador ? "☁️ As músicas são preparadas na nuvem: uma nova fica pronta em alguns minutos" : "☁️ As músicas são preparadas na nuvem. As novas começam quando o computador do papai ligar (ele baixa a música)")
-        : pc.ligado ? "💻 O computador do papai está ligado: uma música nova fica pronta em uns 20 minutos" : "💻 O computador do papai está desligado: as músicas pedidas esperam ele ligar";
+        ? (pc.computador ? "☁️ As músicas são preparadas na nuvem: uma nova fica pronta em alguns minutos" : "☁️ As músicas são preparadas na nuvem. As novas começam quando o computador do dono ligar (ele baixa a música)")
+        : pc.ligado ? "💻 O computador do dono está ligado: uma música nova fica pronta em uns 20 minutos" : "💻 O computador do dono está desligado: as músicas pedidas esperam ele ligar";
       document.getElementById("preparando-nota").textContent = (preparo === "nuvem" ? "Sendo preparadas na nuvem, uma de cada vez. Toca numa pra ver em que parte está."
-        : pc.ligado ? "O computador do papai está preparando, uma de cada vez. Toca numa pra ver em que parte está." : "O computador do papai está desligado: elas começam quando ele ligar.")
+        : pc.ligado ? "O computador do dono está preparando, uma de cada vez. Toca numa pra ver em que parte está." : "O computador do dono está desligado: elas começam quando ele ligar.")
         + (musicas.length ? " Enquanto isso, canta uma das suas 👇" : "");
       desenharExtras();
       if (location.hash === "#buscar" && !$("q").value && $("exemplos")) $("resultados").innerHTML = AJUDA();
@@ -454,9 +454,9 @@
       const mapa = m.ligarFolha($("folha-mapa"));
       tourInicio = m.ajudaDaTela({ chave: "tourInicio", onde: document.querySelector("#inicio .marca-linha"), abrirAgora: false, aoAjuda: () => mapa.abrir(),
         aoTerminar: () => perguntarAviso().catch(() => {}), passos: () => [
-          { id: "oi", alvo: document.querySelector("#inicio h1"), texto: "🎤 Oi! Eu sou o VOICEPARTS ON STAGE, o seu karaokê: K-pop e outras músicas. Você pede uma música, eu preparo, e você canta com a letra no tempo certo (nas em coreano, também romanizada: o coreano escrito com as nossas letras)." },
+          { id: "oi", alvo: document.querySelector("#inicio h1"), texto: "🎤 Oi! Eu sou o voiceparts, o seu karaokê: K-pop e outras músicas. Você pede uma música, eu preparo, e você canta com a letra no tempo certo (nas em coreano, também romanizada: o coreano escrito com as nossas letras)." },
           { id: "busca", alvo: document.querySelector("#inicio .cabeca .search"), texto: "🔍 Busca pelo nome da música ou do grupo, ou cola um link do YouTube." },
-          { id: "pc", alvo: $("pc"), texto: UI.minutosDe("musica") < 10 ? "☁️ Eu preparo as músicas na nuvem. Uma música nova fica pronta em uns " + UI.minutosDe("musica") + " minutos (o computador do papai só baixa a música). Enquanto isso, ela aparece em Preparando." : "💻 Eu preparo as músicas no computador do papai. Uma música nova fica pronta em uns 20 minutos, e o computador precisa estar ligado. Enquanto isso, ela aparece em Preparando." },
+          { id: "pc", alvo: $("pc"), texto: UI.minutosDe("musica") < 10 ? "☁️ Eu preparo as músicas na nuvem. Uma música nova fica pronta em uns " + UI.minutosDe("musica") + " minutos (o computador do dono só baixa a música). Enquanto isso, ela aparece em Preparando." : "💻 Eu preparo as músicas no computador do dono. Uma música nova fica pronta em uns 20 minutos, e o computador precisa estar ligado. Enquanto isso, ela aparece em Preparando." },
           { id: "capa2", alvo: document.querySelector("#musicas .cell"), texto: "▶ Toca na capa pra cantar no karaokê. Nas músicas de grupo em que eu sei quem canta cada parte, o ⋯ tem o 💞 You & Me: a música vira um dueto, você e a sua dupla." },
           { id: "mapa2", alvo: document.querySelector("#inicio [data-ajuda]"), texto: "❓ Aqui tem o mapa do app: karaokê, You & Me, gravar e mandar, e o que fazer quando algo está errado." },
         ] });

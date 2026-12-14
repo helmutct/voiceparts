@@ -9,7 +9,7 @@ async function vapid(privateJwk: string, audience: string): Promise<string> {
   const jwk = JSON.parse(privateJwk) as JsonWebKey;
   const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const corpo = `${texto(JSON.stringify({ typ: "JWT", alg: "ES256" }))}.${texto(JSON.stringify({
-    aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "https://github.com/helmutct/voiceparts-on-stage" }))}`;
+    aud: audience, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "https://github.com/helmutct/voiceparts" }))}`;
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(corpo));
   return `${corpo}.${b64u(sig)}`;
 }

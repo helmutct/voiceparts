@@ -3,7 +3,10 @@
 // repository does not carry anyone's deployment.
 //
 //   cd cloud && cp wrangler.example.jsonc wrangler.jsonc
-//   npx wrangler d1 create voiceparts     # prints the database_id to paste below
+//   npx wrangler d1 create voiceparts     # prints the real database_id to paste below
+//
+// The values below are valid-but-fake, so the Worker tests run as-is; the
+// all-zero database_id is not a real database.
 //   npx wrangler r2 bucket create voiceparts
 {
   "name": "app",
@@ -20,13 +23,13 @@
   "observability": { "enabled": true },
   // 20/11/2026: a cada 5 min, com o preparo na nuvem, acorda a nuvem se ficou trabalho parado (vigiarNuvem)
   "triggers": { "crons": ["*/5 * * * *"] },
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "REPLACE_WITH_YOUR_BUCKET" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "voiceparts-files" }],
   // pedidos, biblioteca e o último sinal do PC (2.2)
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "REPLACE_WITH_YOUR_DATABASE",
-      "database_id": "REPLACE_WITH_YOUR_DATABASE_ID",
+      "database_name": "voiceparts",
+      "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "./migrations"
     }
   ]

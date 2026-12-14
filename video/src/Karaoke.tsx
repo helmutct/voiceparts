@@ -1,4 +1,4 @@
-// O vídeo do karaokê. 19/11/2026, "o vídeo branco" (o protótipo aprovado pelo papai):
+// O vídeo do karaokê. 19/11/2026, "o vídeo branco" (o protótipo aprovado pelo dono):
 //  - fundo branco; nada de MV, luz, barra do andamento nem marca;
 //  - a faixa do alto (0–720): a fila do grupo em colunas (karaokê), as duas fotos ME e YOU (You & Me) ou a capa (sem
 //    membros), com quem canta se alargando e ganhando a borda na cor dele;

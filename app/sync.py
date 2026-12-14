@@ -18,8 +18,8 @@ def _db(voice: np.ndarray) -> np.ndarray:
     return 20 * np.log10(np.sqrt(np.convolve(voice ** 2, np.ones(160) / 160, "same")[::160]) + 1e-9)
 
 
-# a última palavra esticada ("kukiiii"): o alinhador marca o fim onde a consoante acaba, e a vogal continua (12/11/2026, o
-# papai na Cookie: a frase sumia no meio do "kuki" de 2,7 s). Depois do fim marcado, o canto continua enquanto a voz
+# a última palavra esticada: o alinhador marca o fim onde a consoante acaba, e a vogal continua (12/11/2026: numa
+# sustentação de 2,7 s, a frase sumia no meio da palavra). Depois do fim marcado, o canto continua enquanto a voz
 # soa sem pausa de 0,1 s, só se ela para antes da próxima frase (senão é canto emendado, não sustentação) e sem nenhuma
 # voz nova no meio (um salto de 6 dB: ad-lib ou vocal de fundo, não a mesma vogal). Medido em 3.953 frases de 107
 # músicas: 361 (9%) se estendem, mediana 0,66 s

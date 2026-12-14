@@ -1,5 +1,5 @@
 // Conferência do "Salvar na galeria" (2.10): no Chrome sem janela, em tamanho de iPhone, o botão entrega ao menu de
-// compartilhar do celular (simulado aqui; salvar de verdade é o Teste do papai, 2.27) o MP4 que está tocando, com o
+// compartilhar do celular (simulado aqui; salvar de verdade é o Teste do dono, 2.27) o MP4 que está tocando, com o
 // tamanho do arquivo no ar. Também: o celular recusa abrir o menu depois do download (iPhone) → o segundo toque abre;
 // com a voz guia ligada, vai o vídeo com voz guia.
 // Uso: node check/salvar.mjs <url> <slug>

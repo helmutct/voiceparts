@@ -2,13 +2,13 @@
 # requires-python = ">=3.14"
 # dependencies = ["yt-dlp[default]>=2026.10.26", "deno", "requests"]
 # ///
-"""Voiceparts On Stage: o baixador das músicas novas (20/11/2026), para qualquer computador Windows ou Mac.
+"""voiceparts: o baixador das músicas novas (20/11/2026), para qualquer computador Windows ou Mac.
 
 O YouTube não deixa a nuvem baixar as músicas; um computador de casa, sim. Este programa baixa só o áudio das músicas
 novas que ela pedir, manda para a nuvem (que faz o resto) e apaga: nada fica no computador. Não depende de pasta nenhuma:
 o `uv` busca o Python e o que mais precisa, e este arquivo vem do endereço do app.
 
-Instalar (a página /papai mostra o comando com a chave):
+Instalar (a página /owner mostra o comando com a chave):
   Windows (PowerShell):  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
                          ~\\.local\\bin\\uv run <your-worker-url>/baixador.py <chave> --ao-ligar
   Mac (Terminal):        curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -36,7 +36,7 @@ import requests
 BASE = os.environ.get("VP_BASE", "http://127.0.0.1:8787")
 URL = f"{BASE}/baixador.py"
 FPCALC = "https://github.com/acoustid/chromaprint/releases/download/v1.6.2/chromaprint-fpcalc-1.6.2-{}"
-NOME = "voiceparts-on-stage"
+NOME = "voiceparts"
 
 
 def _pasta(tipo: str) -> Path:
@@ -61,7 +61,7 @@ def _uv() -> str:
 def ao_ligar(ligar: bool) -> str:
     """liga (ou tira) o baixador junto com o computador"""
     if sys.platform == "win32":
-        f = Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "Voiceparts On Stage - baixador.vbs"
+        f = Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "voiceparts - baixador.vbs"
         if not ligar:
             f.unlink(missing_ok=True)
             return "não liga mais junto com o computador"
@@ -143,15 +143,15 @@ def main():
     if novas:
         chave_arq.write_text(novas[0].strip(), encoding="utf-8")
     if not chave_arq.exists():
-        sys.exit("falta a chave deste computador: pegue o comando na página /papai do app")
+        sys.exit("falta a chave deste computador: pegue o comando na página /owner do app")
     chave = chave_arq.read_text(encoding="utf-8").strip()
     if "--ao-ligar" in args:
         print(ao_ligar(True), flush=True)
     s = requests.Session()
-    s.headers.update({"Authorization": f"Bearer {chave}", "User-Agent": "voiceparts-on-stage-baixador/1.0"})
+    s.headers.update({"Authorization": f"Bearer {chave}", "User-Agent": "voiceparts-baixador/1.0"})
     r = s.get(f"{BASE}/api/baixador/config", timeout=60)
     if r.status_code == 404:
-        sys.exit("esta chave não vale mais (o computador foi desligado na /papai): pegue um comando novo lá")
+        sys.exit("esta chave não vale mais (o computador foi desligado na /owner): pegue um comando novo lá")
     r.raise_for_status()
     cfg = r.json()
     if not cfg.get("codigo"):

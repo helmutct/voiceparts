@@ -2,7 +2,8 @@
 
 ⚠️ BOUNDARY (voiceparts): the separated vocal is an INPUT. This module only
 reads and resamples it; nothing here produces it. It was lifted out of the
-removed `align.py`, where it was the one model-free helper.
+GPU stage that stayed in the private application, where it was the one helper
+that needed no model.
 """
 import librosa
 import numpy as np
