@@ -332,7 +332,6 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             "produce one. See the boundary note in app/audit.py.")
     heard = [tuple(x) for x in json.loads(cache.read_text(encoding="utf-8"))]
     passo("sincronia: transcript")
-    # 20/11/2026: o alinhador só depende da voz separada: calculado uma vez por música (um ajuste não carrega o modelo)
     # TODO(milestone 2): the aligner was the other half of the GPU stage. The
     # scoring path below still expects one; giving it a model-free judge is the
     # first real piece of engineering on this repo.

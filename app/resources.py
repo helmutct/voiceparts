@@ -1,9 +1,15 @@
-"""Folga de disco e de memória antes de preparar uma música (1.53).
+"""Disk and memory headroom before preparing a song.
 
-Sem folga, a placa de vídeo falha com mensagens enganosas ("out of memory" com a placa livre, "unknown
-error", "resource already mapped"): a placa também depende da memória comprometida do Windows (RAM +
-arquivo de paginação). Medido: uma separação usa ~6,5 GB dela. Nada aqui é escolhido olhando músicas: são o
-tamanho medido dos passos.
+Without headroom the render fails with misleading messages ("out of memory"
+while memory looks free, "unknown error", "resource already mapped"). On Windows
+it also depends on committed memory (RAM + page file).
+
+⚠️ The 7 GB figure was measured against the separation step, which left with the
+GPU stage (see app/audit.py). It is kept as a conservative floor for the render,
+which is now the heaviest step; it has not been re-measured.
+
+Nothing here is tuned by looking at songs: these are the measured sizes of the
+steps.
 """
 import ctypes
 import ctypes.wintypes as wt
@@ -14,7 +20,7 @@ import sys
 
 from . import config, net
 
-COMMIT_NEEDED_GB = 7.0  # uma separação compromete ~6,5 GB
+COMMIT_NEEDED_GB = 7.0  # measured against the separation (~6.5 GB); see the note above
 DISK_NEEDED_GB = {"projeto": 5.0, "sistema": 1.0}  # uma música ocupa ~1 GB, com o vídeo; o C: guarda a paginação
 
 

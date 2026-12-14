@@ -1,4 +1,6 @@
--- 2.27: o Teste do dono nos dois celulares de verdade: cada passo do roteiro, o resultado e a nota dele
+-- 2.27: the self-test on two real phones: each step of the script, its result and the note.
+-- Renamed from teste_papai when the project was split out; the filename keeps the
+-- original spelling because applied migrations are not renamed.
 create table self_test (
   id integer primary key autoincrement,
   aparelho text not null,

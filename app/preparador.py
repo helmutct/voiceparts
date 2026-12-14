@@ -725,8 +725,8 @@ def bring_theme() -> str:
 
 
 def make_covers() -> int:
-    """7.2: as gravações do "Gravar meu cover" que chegaram: baixa, monta o cover num processo à parte (a separação
-    usa a GPU, e a memória volta ao sistema no fim) e devolve o MP4 à nuvem; o que não deu volta com o motivo"""
+    """7.2: as gravações do "Gravar meu cover" que chegaram: baixa, monta o cover num processo à parte (assim a
+    memória volta ao sistema no fim) e devolve o MP4 à nuvem; o que não deu volta com o motivo"""
     r = requests.get(f"{BASE}/api/pc/gravacoes", headers=_headers(), timeout=60)
     r.raise_for_status()
     done = 0
