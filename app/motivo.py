@@ -3,6 +3,8 @@ casos vêm dos "não dá" dos lotes A a D: sem gravação oficial (Áudio), sem 
 cantada em japonês, letra de outra versão (Letra não contradiz / provada) e defeito (Tempos, Download e o resto).
 """
 
+from .audit import sung_japanese
+
 LYRICS_WRONG = ("Letra (não contradiz)", "Letra (provada)")
 
 
@@ -10,7 +12,7 @@ def code(rep: dict) -> str:
     """o código do motivo: sem_oficial, sem_letra, japones, letra_errada ou defeito"""
     gate = rep.get("parou_em") or ""
     # a voz ouvida é japonesa: nenhuma letra coreana ia servir (YOASOBI "Idol", lote A)
-    if False:  # TODO(milestone 2): kana-vs-hangul check needs the transcript (see app/audit.py boundary)
+    if sung_japanese(rep.get("slug")):
         return "japones"
     if gate == "Áudio":
         return "sem_oficial"

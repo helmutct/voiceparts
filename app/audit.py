@@ -31,3 +31,23 @@ def find(heard, word: str, near: float, lo: float, hi: float, used: set) -> floa
     _, j, ts = min(c)
     used.add(j)
     return ts
+
+
+def sung_japanese(slug: str | None) -> bool:
+    """o que a transcrição ouviu tem mais kana que Hangul?
+
+    ⚠️ BOUNDARY: reads the supplied transcript; it never produces one. Lyrics
+    discarded for kana are not a signal on their own — a Korean song can have
+    copies of its Japanese version on LRCLIB ("Gee": 13).
+    """
+    import json
+
+    from . import config
+    from .identity import KANA
+
+    f = config.SONGS / (slug or "_") / "whisper.json"
+    if not f.exists():
+        return False
+    heard = [x for _, x in json.loads(f.read_text(encoding="utf-8"))]
+    kana = sum(bool(KANA.search(x)) for x in heard)
+    return kana > sum(bool(HANGUL.search(x)) for x in heard)

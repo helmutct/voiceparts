@@ -26,8 +26,16 @@ def versions() -> dict:
 
 
 def update() -> dict:
-    """atualiza os dois e devolve {pacote: (antes, depois)}; sem o uv, só confere"""
+    """atualiza os dois e devolve {pacote: (antes, depois)}; sem o uv, só confere
+
+    ⚠️ BOUNDARY (voiceparts): acquiring the audio is an INPUT to this project,
+    so the downloader is not installed here and there is nothing to upgrade.
+    Self-updating also needs the network, which the workspace does not have —
+    it would block for the full 600 s timeout instead of failing.
+    """
     before = versions()
+    if not any(before.values()):
+        return {p: (None, None) for p in PACKAGES}
     uv = shutil.which("uv")
     if uv:
         upgrade = [a for p in PACKAGES for a in ("--upgrade-package", p)]

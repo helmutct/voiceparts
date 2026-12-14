@@ -48,11 +48,19 @@ def test_so_sai_o_wav_da_musica_parada_e_com_o_original(pc, monkeypatch):
     assert json.loads(limpeza.STATE.read_text(encoding="utf-8"))["ultima"] == now + 8 * DIA
 
 
-def test_wav_apagado_volta_do_original_com_a_separacao_em_cache(tmp_path):
-    import subprocess
+def test_a_separacao_em_cache_e_devolvida_sem_refazer(tmp_path):
+    """⚠️ BOUNDARY: separation is an input. `separate()` locates the stems it was
+    given; it no longer rebuilds audio.wav or re-runs a separator."""
     from app import separate
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-c:a", "aac", str(tmp_path / "audio.m4a")], check=True)
     for f in ("vocals.flac", "instrumental.flac"):
         (tmp_path / f).write_bytes(b"cache")
     assert separate.separate(tmp_path) == (tmp_path / "vocals.flac", tmp_path / "instrumental.flac")
-    assert (tmp_path / "audio.wav").stat().st_size > 100000 and (tmp_path / "vocals.flac").read_bytes() == b"cache"
+    assert (tmp_path / "vocals.flac").read_bytes() == b"cache"
+
+
+def test_separacao_ausente_falha_dizendo_que_e_entrada(tmp_path):
+    import pytest
+
+    from app import separate
+    with pytest.raises(FileNotFoundError, match="does not produce one"):
+        separate.separate(tmp_path)

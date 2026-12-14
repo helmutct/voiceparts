@@ -25,6 +25,18 @@ class _Perf(ctypes.Structure):
                 ("PageSize", ctypes.c_size_t), ("HandleCount", wt.DWORD), ("ProcessCount", wt.DWORD), ("ThreadCount", wt.DWORD)]
 
 
+def _read_vm_stat() -> str:
+    try:
+        return subprocess.run(["vm_stat"], capture_output=True, text=True, check=False).stdout
+    except OSError:
+        return ""
+
+
+# Read once, at import: the free-page count is only ever a hint, and resolving
+# it lazily meant an unrelated test's subprocess mock intercepted `vm_stat`.
+_VM_STAT = _read_vm_stat() if sys.platform == "darwin" else ""
+
+
 def _meminfo() -> dict[str, float]:
     """20/11/2026, na nuvem (Linux): a memória vem do /proc/meminfo, em GB
 
@@ -39,7 +51,7 @@ def _meminfo() -> dict[str, float]:
             out[nome] = int(valor.split()[0]) / 2**20
         return out
     if sys.platform == "darwin":
-        txt = subprocess.run(["vm_stat"], capture_output=True, text=True, check=False).stdout
+        txt = _VM_STAT
         size = 4096
         if "page size of" in txt:
             size = int(txt.split("page size of")[1].split("bytes")[0].strip())

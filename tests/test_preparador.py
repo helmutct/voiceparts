@@ -165,6 +165,9 @@ def test_lrclib_fora_do_ar_nao_segura_a_fila_e_tenta_de_novo_depois(monkeypatch)
 
 def test_o_laco_retoma_atualiza_e_pega_pedidos_ate_parar(monkeypatch):
     posted, stop = [], preparador.threading.Event()
+    # ⚠️ limpar_descartados() does a real GET with a 60 s timeout. Unmocked it
+    # hangs the suite — and the RCS workspace has no network at all.
+    monkeypatch.setattr(preparador, "limpar_descartados", lambda: posted.append("descartados"))
     monkeypatch.setattr(preparador, "daily", lambda: posted.append("dia"))
     monkeypatch.setattr(preparador, "bring_marks", lambda: posted.append("marcas"))
     monkeypatch.setattr(preparador, "bring_events", lambda: posted.append("eventos"))
@@ -176,7 +179,7 @@ def test_o_laco_retoma_atualiza_e_pega_pedidos_ate_parar(monkeypatch):
     monkeypatch.setattr(preparador, "_post", lambda path, body=None: posted.append(path) or {"retomados": 1})
     monkeypatch.setattr(preparador, "once", lambda: stop.set())
     preparador.loop(stop)
-    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia", "marcas", "eventos", "tema", "grupos", "covers", "limpeza"]
+    assert posted == ["/api/pc/retomar", "yt-dlp (início)", "yt-dlp", "dia", "descartados", "marcas", "eventos", "tema", "grupos", "covers", "limpeza"]
 
 
 def test_falha_no_preparo_deixa_o_erro_inteiro_no_registro_do_pc(monkeypatch, tmp_path):
