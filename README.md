@@ -64,7 +64,16 @@ downloaded, and the test secrets fall back to placeholders.
 
 ```bash
 uv run python -m scripts.make_fixtures    # regenerate the invented ground truth
-cd cloud && node --test test/*.test.mjs   # the Worker and its pages
+```
+
+The Worker suite (50 tests) needs its own dependencies and a config, because
+`wrangler.jsonc` is gitignored:
+
+```bash
+cd cloud
+npm install
+cp wrangler.example.jsonc wrangler.jsonc   # valid-but-fake ids; no account needed
+node --test test/*.test.mjs
 ```
 
 ⚠️ **The fixtures are fiction.** The real ground truth was a dump of 1,590 songs
@@ -80,7 +89,7 @@ tests exercise the same code paths.
 | `app/` | the engine: sync, attribution, duet split, consensus, render driver (~7,000 lines) |
 | `cloud/` | Cloudflare Worker — requests, library, R2 storage, D1 (18 migrations), push |
 | `video/` | the Remotion player that draws the lyric |
-| `tests/` | 420 tests (~4,000 lines) |
+| `tests/` | 420 Python tests (~4,000 lines); 50 more in `cloud/test/` |
 | `scripts/` | fixture generation |
 
 ## Configuration
