@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.14"
+# requires-python = ">=3.12"
 # dependencies = ["yt-dlp[default]>=2026.10.26", "deno", "requests"]
 # ///
 """voiceparts: o baixador das músicas novas (20/11/2026), para qualquer computador Windows ou Mac.
