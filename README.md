@@ -6,6 +6,15 @@ Given a timed lyric and an isolated vocal track, it works out where each phrase
 and each word is actually sung, who sings it when a group shares a song, and how
 to split that song into two balanced parts so two people can sing it together.
 
+**No model runs here.** Speech recognition and vocal separation happen upstream,
+outside this repository; what is committed reads the files they leave behind.
+The dependency list in `pyproject.toml` is the proof — `numpy`, `librosa`,
+`soundfile`, `rapidfuzz`, `pillow`, `opencv`: signal processing and text
+matching, with no inference runtime of any kind. `whisper.json` names an **input
+file**, and the mentions of Whisper and "the aligner" throughout the code mark
+where those inputs come from and how far they can be trusted. See
+[the boundary](#the-boundary-what-this-project-does-not-do).
+
 ## Where this came from
 
 This is a slice of a private application that has been running since October
@@ -33,6 +42,14 @@ consumes what they produce:
 Call something that needs one of these without supplying it and you get a clear
 error, never a silent attempt to produce it. The note at the top of
 `app/audit.py` states the boundary.
+
+⚠️ **So a search for `whisper` or `aligner` in this code finds consumers, never
+a model.** Both names stay because they identify *which upstream tool wrote a
+given input* — the engine weighs those sources against each other and has to
+name them to do so. The two functions that actually ran a speech model,
+`heard_words` and `ouvir_local`, left with the GPU stage and are not in this
+history. The tests prove the point: they run on generated fixtures, download
+nothing and load nothing.
 
 ## What is actually hard here
 
