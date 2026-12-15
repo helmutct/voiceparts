@@ -17,6 +17,7 @@ from rapidfuzz import fuzz
 
 from . import ajustes, audit, ccl, config, fingerprint, fotos, grupo, history, lrclib, lyric_check, media_check, membros, net, official, palco, tema, resources, separate, separation_check, sync, traducao
 from . import escolhas, render
+from . import judge
 from .audio_io import load_voice
 from .identity import HANGUL, KANA, clean_artist, clean_title, folder_name, key, pasta_da_musica, primary_artist, same_song_in_folder, slugify  # noqa: F401
 from .song import save as save_song
@@ -332,10 +333,12 @@ def _run(rep: dict, query: str, video: bool, itunes_id, box: dict, redo: bool = 
             "produce one. See the boundary note in app/audit.py.")
     heard = [tuple(x) for x in json.loads(cache.read_text(encoding="utf-8"))]
     passo("sincronia: transcript")
-    # TODO(milestone 2): the aligner was the other half of the GPU stage. The
-    # scoring path below still expects one; giving it a model-free judge is the
-    # first real piece of engineering on this repo.
-    al = None
+    # The forced aligner left with the GPU stage; EnergyJudge answers the same
+    # three questions from the vocal's energy envelope alone. It is weaker on
+    # purpose and reports low confidence, so the votes below discount it and
+    # more phrases land in `doubts` — the engine says "not sure" rather than
+    # inventing word timings. See app/judge.py.
+    al = judge.EnergyJudge(voice)
     passo("sincronia: alinhador")
     if cons.get("sem_tempo"):
         cons = sync.plain_consensus(texts, al, cons["ref_id"], duration)

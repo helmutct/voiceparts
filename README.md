@@ -56,7 +56,7 @@ Not the plumbing — these:
 ## Running it
 
 ```bash
-uv run pytest     # 420 tests, ~50 s, no setup required
+uv run pytest     # 430 tests, ~55 s, no setup required
 ```
 
 The suite is green from a clean clone: the fixtures are generated rather than
@@ -89,7 +89,7 @@ tests exercise the same code paths.
 | `app/` | the engine: sync, attribution, duet split, consensus, render driver (~7,000 lines) |
 | `cloud/` | Cloudflare Worker — requests, library, R2 storage, D1 (18 migrations), push |
 | `video/` | the Remotion player that draws the lyric |
-| `tests/` | 420 Python tests (~4,000 lines); 50 more in `cloud/test/` |
+| `tests/` | 430 Python tests (~4,100 lines); 50 more in `cloud/test/` |
 | `scripts/` | fixture generation |
 
 ## Configuration
@@ -107,9 +107,12 @@ carries nobody's deployment.
 
 ## Known gaps
 
-- Word-level scoring still expects a forced aligner (`al`), which is `None` now
-  that the models have gone. Giving it a judge that needs no model is the next
-  piece of work, and the reason several paths in `app/sync.py` are inert.
+- The forced aligner left with the GPU stage. `app/judge.py` stands in for it
+  using the vocal's energy envelope, so the pipeline runs end to end — but it
+  only knows *when* someone sang, never *which* word, and it says so through a
+  low confidence. More phrases therefore land in "doubt" and lose their
+  per-word timings than a real aligner would cause. A model-free aligner that
+  identifies words is the open piece of work.
 - `app/render.py` drives Remotion through chunked parallel renders; running that
   end to end needs ffmpeg and the Node toolchain.
 - Code comments and internal identifiers are in Portuguese, inherited from the
